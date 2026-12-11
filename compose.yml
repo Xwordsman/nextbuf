@@ -1,6 +1,6 @@
 services:
   nextbuf:
-    image: ${NEXTBUF_IMAGE:-ghcr.io/Xwordsman/nextbuf:v2.0.0}
+    image: ${NEXTBUF_IMAGE:-ghcr.io/Xwordsman/nextbuf:latest}
     restart: unless-stopped
     depends_on:
       db:

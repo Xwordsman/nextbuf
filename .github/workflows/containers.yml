@@ -7,6 +7,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_latest:
+        description: Update latest from the highest stable version already built
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,6 +19,7 @@ permissions:
 jobs:
   verify:
     name: Verify on ${{ matrix.runner }}
+    if: github.event_name != 'workflow_dispatch' || !inputs.publish_latest
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
@@ -103,3 +109,36 @@ jobs:
             --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" --push .
           docker buildx imagetools inspect "$image"
+
+  latest:
+    name: Update the latest image tag
+    needs: publish
+    if: >-
+      !cancelled() && github.repository == 'Xwordsman/nextbuf' &&
+      (needs.publish.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_latest))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: nextbuf-ghcr-latest
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Copy the stable image index to latest
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          stable=$(git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY.git" 'refs/tags/v*' \
+            | awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ { sub(/^refs\/tags\//, "", $2); print $2 }' \
+            | sort -V | tail -n 1)
+          test -n "$stable"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != "$stable" ]]; then
+            echo "Latest is reserved for $stable."
+            exit 0
+          fi
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$image:latest" "$image:$stable"
+          docker buildx imagetools inspect "$image:latest"

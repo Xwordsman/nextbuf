@@ -4,7 +4,7 @@ NextBuf 是一个用 Go 和 PostgreSQL 构建的论坛。首次部署通过网�
 
 ## Docker 部署
 
-服务器需要 Docker Engine 和 Docker Compose v2。GitHub Actions 构建适用于 `linux/amd64` 和 `linux/arm64` 的正式镜像。新安装从本版本下载 `compose.yml` 和 `.env.example`。
+服务器需要 Docker Engine 和 Docker Compose v2。GitHub Actions 构建适用于 `linux/amd64` 和 `linux/arm64` 的镜像。`ghcr.io/Xwordsman/nextbuf:latest` 指向最新的 Go 正式版，预发布版使用自己的版本标签。新安装从版本发布页下载 `compose.yml` 和 `.env.example`。
 
 ```sh
 mkdir -p nextbuf && cd nextbuf
@@ -31,7 +31,7 @@ Compose 默认只将论坛端口发布到宿主机的 `127.0.0.1:8223`。在远�
 | `nextbuf-uploads` | 上传的附件、头像及图片 |
 | `nextbuf-data` | 安装的主题和第三方插件文件 |
 
-升级前备份数据库、上传、主题插件数据和 `.env`。在 `.env` 中把 `NEXTBUF_IMAGE` 改为目标版本，再执行 `docker compose pull nextbuf` 和 `docker compose up -d --wait`。程序启动时应用数据库迁移。日常重启保留三个数据卷。`docker compose down --volumes` 会删除这些卷，只适用于要清空的环境。
+升级前备份数据库、上传、主题插件数据和 `.env`。使用 `latest` 时执行 `docker compose pull nextbuf` 和 `docker compose up -d --wait` 来获取并启动最新正式版。需要固定版本时，在 `.env` 中把 `NEXTBUF_IMAGE` 设为对应的版本标签，再执行同样的命令。程序启动时应用数据库迁移。日常重启保留三个数据卷。`docker compose down --volumes` 会删除这些卷，只适用于要清空的环境。
 
 `v2.0.0` 使用 Go 版的数据库结构。已有 Next.js 或 PHP 站点需要单独迁移数据，新安装应使用空库。Next.js 源码和历史版本可以从原仓库查看。 [旧版源码](https://github.com/Xwordsman/nextbuf/tree/legacy/nextjs) · [旧版 v1.0.2](https://github.com/Xwordsman/nextbuf/releases/tag/v1.0.2)
 
