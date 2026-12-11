@@ -188,7 +188,7 @@ func (app *web) login(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	writeSessionCookie(w, r, token, int(sessionAge.Seconds()))
+	app.writeSessionCookie(w, r, token, int(sessionAge.Seconds()))
 	if authDialogRequest(r) {
 		w.Header().Set("Cache-Control", "no-store")
 		if enrollTOTP {
@@ -392,7 +392,7 @@ func (app *web) logout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeSessionCookie(w, r, "", -1)
+	app.writeSessionCookie(w, r, "", -1)
 	seeOther(w, r, "/")
 }
 
@@ -474,15 +474,25 @@ func (s store) sessionWithCounts(ctx context.Context, r *http.Request, withCount
 	return actor, nil
 }
 
-func writeSessionCookie(w http.ResponseWriter, r *http.Request, token string, maxAge int) {
+func (app *web) writeSessionCookie(w http.ResponseWriter, r *http.Request, token string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Value: token, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, Secure: app.secureSessionCookie(r), SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (app *web) secureSessionCookie(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
 	host := r.Host
 	if hostname, _, err := net.SplitHostPort(host); err == nil {
 		host = hostname
 	}
 	ip := net.ParseIP(strings.Trim(host, "[]"))
-	loopback := strings.EqualFold(host, "localhost") || ip.IsLoopback()
-	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookie, Value: token, Path: "/", MaxAge: maxAge,
-		HttpOnly: true, Secure: r.TLS != nil || !loopback, SameSite: http.SameSiteLaxMode,
-	})
+	if strings.EqualFold(host, "localhost") || ip.IsLoopback() {
+		return false
+	}
+	addr, err := netip.ParseAddrPort(r.Host)
+	return err != nil || addr != app.httpSessionAddr || app.isTrustedProxy(connectionIP(r))
 }

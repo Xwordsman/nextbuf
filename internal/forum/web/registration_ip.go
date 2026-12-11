@@ -19,17 +19,22 @@ func configuredTrustedProxies() []netip.Prefix {
 	return prefixes
 }
 
-func (app *web) clientIP(r *http.Request) netip.Addr {
+func connectionIP(r *http.Request) netip.Addr {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return netip.Addr{}
 	}
 	ip, _ := netip.ParseAddr(host)
-	ip = ip.WithZone("").Unmap()
-	trusted := func(ip netip.Addr) bool {
-		return slices.ContainsFunc(app.trustedProxies, func(prefix netip.Prefix) bool { return prefix.Contains(ip) })
-	}
-	if !trusted(ip) {
+	return ip.WithZone("").Unmap()
+}
+
+func (app *web) isTrustedProxy(ip netip.Addr) bool {
+	return slices.ContainsFunc(app.trustedProxies, func(prefix netip.Prefix) bool { return prefix.Contains(ip) })
+}
+
+func (app *web) clientIP(r *http.Request) netip.Addr {
+	ip := connectionIP(r)
+	if !app.isTrustedProxy(ip) {
 		return ip
 	}
 	values := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
@@ -39,7 +44,7 @@ func (app *web) clientIP(r *http.Request) netip.Addr {
 			return netip.Addr{}
 		}
 		ip = forwarded.Unmap()
-		if !trusted(ip) {
+		if !app.isTrustedProxy(ip) {
 			break
 		}
 	}

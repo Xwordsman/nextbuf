@@ -46,6 +46,7 @@ type web struct {
 	store            store
 	registrationMail *mail.Mailer
 	trustedProxies   []netip.Prefix
+	httpSessionAddr  netip.AddrPort
 	searchLimiter    searchLimiter
 	captcha          turnstile
 	themeFiles       *themes.Files
@@ -65,9 +66,11 @@ func NewRealtimeHandler(ctx context.Context, pool *pgxpool.Pool, cache *redis.Cl
 }
 
 func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Handler {
+	httpSessionAddr, _ := netip.ParseAddrPort(strings.TrimSpace(os.Getenv("NEXTBUF_HTTP_SESSION_ADDR")))
 	app := &web{
 		store: store{pool: pool}, registrationMail: mail.FromEnvironment(), trustedProxies: configuredTrustedProxies(),
-		captcha: configuredTurnstile(), themeFiles: configuredThemeFiles(), plugins: plugins.NewStore(pool, os.Getenv("NEXTBUF_PLUGIN_DIR")),
+		httpSessionAddr: httpSessionAddr,
+		captcha:         configuredTurnstile(), themeFiles: configuredThemeFiles(), plugins: plugins.NewStore(pool, os.Getenv("NEXTBUF_PLUGIN_DIR")),
 		live: hub, cache: cache,
 	}
 	mux := http.NewServeMux()

@@ -134,7 +134,7 @@ func (app *web) updateMemberAccount(w http.ResponseWriter, r *http.Request, acto
 			return
 		}
 		if currentDevice {
-			writeSessionCookie(w, r, "", -1)
+			app.writeSessionCookie(w, r, "", -1)
 			seeOther(w, r, "/login")
 			return
 		}
@@ -240,7 +240,7 @@ func (app *web) updateMemberAccount(w http.ResponseWriter, r *http.Request, acto
 		return
 	}
 	if action == "close" {
-		writeSessionCookie(w, r, "", -1)
+		app.writeSessionCookie(w, r, "", -1)
 		seeOther(w, r, "/login?closed=1")
 		return
 	}
@@ -297,7 +297,7 @@ func (app *web) memberAccountError(w http.ResponseWriter, r *http.Request, actor
 	case errors.Is(err, errAuthInvalid), isAuthLocked(err):
 		status, form.Error = authErrorStatus(w, err), authIssue(err)
 	case errors.Is(err, errMemberSession):
-		writeSessionCookie(w, r, "", -1)
+		app.writeSessionCookie(w, r, "", -1)
 		seeOther(w, r, authURL("/login", memberSettingsPath))
 		return
 	case errors.Is(err, errMemberStaff), errors.Is(err, errMemberTOTP), errors.Is(err, errMemberTOTPState):
