@@ -6259,6 +6259,32 @@ a.member-record-title:hover, .bookmark-meta a:hover { text-decoration: underline
 }
 .private-window-inbox, .private-window-find-body, .private-window-stream { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .private-window-inbox { flex: 1; padding: 0 8px 8px; }
+.private-window-channels { padding: 13px 8px 0; flex: none; }
+.private-window-channels .private-window-section-title { padding: 0 8px 6px; }
+.private-window .private-window-section-title { font-size: 12px; color: var(--text-secondary); }
+.private-window-sidebar-header { min-height: 43px; padding-block: 4px; }
+.private-window-channel-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  font-size: 17px;
+  font-weight: 700;
+}
+.private-window-channel-count {
+  grid-column: 2;
+  padding: 1px 5px;
+  border-radius: 10px;
+  color: var(--accent-on);
+  background: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+.private-window-channel-count.is-muted { color: var(--text-secondary); background: var(--bg-hover); }
 .private-window-list, .private-window-messages { margin: 0; padding: 0; list-style: none; }
 .private-window-list { display: grid; gap: 2px; }
 .private-window-row {
@@ -6314,6 +6340,28 @@ a.member-record-title:hover, .bookmark-meta a:hover { text-decoration: underline
 .private-window-message.is-located .private-window-bubble { outline: 2px solid var(--accent); }
 .private-window-message-meta { display: flex; align-items: center; gap: 7px; min-height: 24px; color: var(--text-muted); font-size: 11px; }
 .private-window-message-meta strong { color: var(--text-secondary); }
+.private-window-channel-message {
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 9px;
+}
+.private-window-channel-avatar { grid-column: 1; grid-row: span 2; }
+.private-window-channel-message :is(.private-window-message-meta, .private-window-bubble) { grid-column: 2; }
+.private-window-channel-message .private-window-bubble { max-width: 100%; }
+.private-window-message-author { color: var(--text-primary); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+a.private-window-message-author:hover { text-decoration: underline; }
+.private-window-new-marker {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
+}
 .private-window-message-action {
   display: inline-flex;
   align-items: center;
@@ -6356,7 +6404,9 @@ a.member-record-title:hover, .bookmark-meta a:hover { text-decoration: underline
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.private-message-quote > a { justify-self: start; font-weight: 650; }
+.private-message-quote > :is(a, button) { justify-self: start; font-weight: 650; }
+.private-message-quote > button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; cursor: pointer; }
+.private-message-quote > button:hover { text-decoration: underline; }
 .private-message-image { display: block; width: fit-content; max-width: 100%; border-radius: var(--radius-sm); }
 .private-message-image img { display: block; max-width: 100%; max-height: 260px; width: auto; height: auto; border-radius: inherit; object-fit: contain; }
 .private-window-bubble .private-message-image img { max-height: min(180px, 34dvh); }
@@ -6379,6 +6429,15 @@ a.member-record-title:hover, .bookmark-meta a:hover { text-decoration: underline
 .private-window-compose .btn-primary-sm { min-height: 34px; white-space: nowrap; }
 .private-window-compose-tools { display: flex; gap: 3px; align-items: center; }
 .private-window-compose-tools .btn-primary-sm { margin-inline-start: auto; }
+.private-window[data-channel-active] .private-window-compose {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.private-window[data-channel-active] .private-window-draft { grid-column: 1 / -1; }
+.private-window[data-channel-active] .private-window-compose textarea { padding-block: 8px; min-height: 42px; }
+.private-window[data-channel-active] .private-window-compose-tools { padding-bottom: 4px; }
+.private-window[data-channel-active] .private-window-emoji-grid { inset: auto 0 calc(100% + 6px) auto; }
 .private-window-image-picker { cursor: pointer; }
 .private-window-image-picker:has(input:focus-visible) { outline: 2px solid var(--accent); }
 .private-window-emoji-grid { inset: auto auto calc(100% + 6px) max(-42px, calc(-50vw + 140px)); display: grid; grid-template-columns: repeat(6, 31px); gap: 2px; padding: 6px; }

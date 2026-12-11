@@ -34,6 +34,7 @@ const (
 	liveMessages
 	liveOffline
 	liveFeedPreference
+	liveChat
 )
 
 type liveSubscriber struct {
@@ -144,6 +145,8 @@ func (h *liveHub) receive(ctx context.Context, pool *pgxpool.Pool, conn *pgx.Con
 		switch {
 		case strings.HasPrefix(key, "m:"):
 			h.signal("u:"+key[2:], liveMessages)
+		case strings.HasPrefix(key, "c:") && len(key) > 2:
+			h.signal("u:"+key[2:], liveChat)
 		case strings.HasPrefix(key, "n:"):
 			if err := h.nodeNotice(ctx, pool, parseAdminNodeID(key[2:])); err != nil {
 				return err
@@ -256,6 +259,9 @@ func (app *web) liveEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	if id != 0 {
 		keys["u:"+strconv.FormatInt(id, 10)] = liveMember
+		if query.Get("chat") == "1" {
+			keys["c:"] = liveChat
+		}
 		if query.Get("feed") != "" {
 			keys["p:"+strconv.FormatInt(id, 10)] = liveFeed | liveFeedPreference
 		}
@@ -309,7 +315,7 @@ func (app *web) liveEvents(w http.ResponseWriter, r *http.Request) {
 			if flags&liveOffline != 0 {
 				return
 			}
-			if flags&(liveMember|liveFeedPreference) != 0 {
+			if flags&(liveMember|liveFeedPreference|liveChat) != 0 {
 				ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 				current, err := app.store.liveIdentity(ctx, r)
 				cancel()

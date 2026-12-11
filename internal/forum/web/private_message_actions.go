@@ -29,7 +29,7 @@ func readPrivateImage(r *http.Request) (messages.Image, error) {
 	}
 	files := r.MultipartForm.File["image"]
 	if len(files) != 1 || len(r.MultipartForm.File) != 1 {
-		return result, errors.New("每条私信可发送一张图片。")
+		return result, errors.New("每条消息可发送一张图片。")
 	}
 	file := files[0]
 	if file.Filename == "" || file.Size == 0 {

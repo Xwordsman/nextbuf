@@ -47,15 +47,16 @@ type privatePanelItem struct {
 
 type privatePanelMessage struct {
 	privatePanelTime
-	ID          string             `json:"id"`
-	Body        string             `json:"body"`
-	Mine        bool               `json:"mine"`
-	Hidden      bool               `json:"hidden"`
-	Deleted     bool               `json:"deleted"`
-	ImageURL    string             `json:"imageURL,omitempty"`
-	ImageWidth  int                `json:"imageWidth,omitempty"`
-	ImageHeight int                `json:"imageHeight,omitempty"`
-	Quote       *privatePanelQuote `json:"quote,omitempty"`
+	Author      *privatePanelMember `json:"author,omitempty"`
+	ID          string              `json:"id"`
+	Body        string              `json:"body"`
+	Mine        bool                `json:"mine"`
+	Hidden      bool                `json:"hidden"`
+	Deleted     bool                `json:"deleted"`
+	ImageURL    string              `json:"imageURL,omitempty"`
+	ImageWidth  int                 `json:"imageWidth,omitempty"`
+	ImageHeight int                 `json:"imageHeight,omitempty"`
+	Quote       *privatePanelQuote  `json:"quote,omitempty"`
 }
 
 type privatePanelQuote struct {

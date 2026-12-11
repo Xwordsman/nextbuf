@@ -94,6 +94,7 @@ func loadPageTemplates() *template.Template {
 		"dateTime":                  dateTime,
 		"privateInboxPath":          func() string { return messages.Path },
 		"privatePanelPath":          func() string { return privatePanelPath },
+		"communityChatPath":         func() string { return communityChatPath },
 		"shopLabel":                 shop.Label,
 		"shopNumberCategory":        shop.NumberCategoryLabel,
 		"shopStock":                 func(p shop.Product) int { return p.Stock - p.Sold },

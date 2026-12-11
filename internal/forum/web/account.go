@@ -356,10 +356,14 @@ func (app *web) adminAccess(handler func(http.ResponseWriter, *http.Request, ses
 }
 
 func (app *web) memberOnly(handler func(http.ResponseWriter, *http.Request, sessionUser)) http.HandlerFunc {
+	return app.memberRoute(handler, true)
+}
+
+func (app *web) memberRoute(handler func(http.ResponseWriter, *http.Request, sessionUser), withCounts bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 		defer cancel()
-		actor, err := app.store.session(ctx, r)
+		actor, err := app.store.sessionWithCounts(ctx, r, withCounts)
 		if err != nil {
 			app.databaseError(w, r, err)
 			return

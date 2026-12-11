@@ -36,7 +36,7 @@
     </form>
     {{if and .User.ID .Site.Open}}
     {{$unread := .User.UnreadConversations}}
-    <a class="icon-btn" href="{{privateInboxPath}}" title="私信" aria-label="私信{{if $unread}}，{{if ge $unread 100}}超过 99{{else}}{{$unread}}{{end}} 个未读会话{{end}}" data-private-open="inbox" data-private-topbar{{if eq .Kind "private-inbox"}} aria-current="page"{{end}}>
+    <a class="icon-btn" href="{{privateInboxPath}}" title="聊天" aria-label="聊天{{if $unread}}，{{if ge $unread 100}}超过 99{{else}}{{$unread}}{{end}} 个未读私信会话{{end}}" data-private-open="inbox" data-private-topbar{{if eq .Kind "private-inbox"}} aria-current="page"{{end}}>
       {{template "icon-message"}}
       {{if $unread}}<span class="topbar-count" aria-hidden="true">{{if ge $unread 100}}99+{{else}}{{$unread}}{{end}}</span>{{end}}
     </a>

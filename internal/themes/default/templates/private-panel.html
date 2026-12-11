@@ -1,17 +1,30 @@
 {{define "private-panel"}}
-<section id="private-panel" class="private-window" role="dialog" aria-labelledby="private-window-title" data-private-panel="{{privatePanelPath}}" data-inbox="{{privateInboxPath}}"{{if and .Site.UserCardEnabled (not .AdminPage)}} data-private-user-cards{{end}} hidden>
+<section id="private-panel" class="private-window" role="dialog" aria-labelledby="private-window-title" data-private-panel="{{privatePanelPath}}" data-inbox="{{privateInboxPath}}" data-channel-url="{{communityChatPath}}"{{if and .Site.UserCardEnabled (not .AdminPage)}} data-private-user-cards{{end}} hidden>
   <header class="private-window-header">
-    <h2 id="private-window-title" tabindex="-1">私信</h2>
+    <h2 id="private-window-title" tabindex="-1">聊天</h2>
     <div class="private-window-controls">
-      <button class="icon-btn private-window-size" type="button" aria-label="放大私信窗口" title="放大私信窗口" aria-pressed="false" data-private-size><span data-size-expand>{{template "icon-maximize"}}</span><span data-size-restore hidden>{{template "icon-minimize"}}</span></button>
-      <button class="icon-btn" type="button" aria-label="折叠私信窗口" title="折叠私信窗口" data-private-fold>{{template "icon-chevron"}}</button>
-      <button class="icon-btn" type="button" aria-label="关闭私信窗口" title="关闭私信窗口" data-private-close>{{template "icon-close"}}</button>
+      <button class="icon-btn private-window-size" type="button" aria-label="放大聊天窗口" title="放大聊天窗口" aria-pressed="false" data-private-size><span data-size-expand>{{template "icon-maximize"}}</span><span data-size-restore hidden>{{template "icon-minimize"}}</span></button>
+      <button class="icon-btn" type="button" aria-label="折叠聊天窗口" title="折叠聊天窗口" data-private-fold>{{template "icon-chevron"}}</button>
+      <button class="icon-btn" type="button" aria-label="关闭聊天窗口" title="关闭聊天窗口" data-private-close>{{template "icon-close"}}</button>
     </div>
   </header>
   <div class="private-window-body">
     <section class="private-window-sidebar" aria-labelledby="private-window-inbox-title">
+      <div class="private-window-channels">
+        <h3 class="private-window-section-title" id="private-window-channel-title">频道</h3>
+        <button class="private-window-row" type="button" data-private-channel aria-labelledby="private-window-channel-name" aria-describedby="private-window-channel-state">
+          <span class="private-window-channel-glyph" aria-hidden="true">#</span>
+          <span class="private-window-row-text"><strong id="private-window-channel-name">社区聊天室</strong><span data-private-channel-preview>社区公共聊天频道</span></span>
+          <span class="private-window-row-meta">
+            <time data-private-channel-time hidden></time>
+            <span class="icon ti-bell-off" title="免打扰" aria-hidden="true" data-private-channel-muted hidden></span>
+            <span class="private-window-channel-count" aria-hidden="true" data-private-channel-count hidden></span>
+          </span>
+          <span class="sr-only" id="private-window-channel-state" data-private-channel-state></span>
+        </button>
+      </div>
       <header class="private-window-sidebar-header">
-        <h3 id="private-window-inbox-title" tabindex="-1">会话</h3>
+        <h3 class="private-window-section-title" id="private-window-inbox-title" tabindex="-1">私信</h3>
         <div class="private-window-controls">
           <button class="icon-btn" type="button" aria-label="发起聊天" title="发起聊天" data-private-start>{{template "icon-plus"}}</button>
           <details class="private-window-popover">
@@ -30,7 +43,7 @@
     <section class="private-window-main" aria-label="聊天" data-private-main>
       <div class="private-window-welcome" data-private-welcome>
         <span class="private-window-illustration" aria-hidden="true">{{template "icon-message"}}</span>
-        <button class="btn-primary-sm" type="button" data-private-start>发起聊天</button>
+        <button class="btn-primary-sm" type="button" data-private-start>发起私信</button>
       </div>
       <section class="private-window-finder" data-private-finder hidden>
         <header class="private-window-chat-header">
@@ -47,6 +60,10 @@
         <header class="private-window-chat-header">
           <button class="icon-btn private-window-mobile-back" type="button" aria-label="返回会话列表" title="返回会话列表" data-private-back>{{template "icon-prev"}}</button>
           <a class="private-window-peer" data-private-peer></a>
+          <div class="private-window-peer" data-private-channel-heading hidden>
+            <span class="private-window-channel-glyph" aria-hidden="true">#</span>
+            <span class="private-window-row-text"><strong>社区聊天室</strong><span>公共频道</span></span>
+          </div>
           <span class="private-window-muted icon ti-bell-off" role="img" aria-label="免打扰已开启" title="免打扰已开启" data-private-muted hidden></span>
           <details class="private-window-popover" data-private-chat-menu hidden>
             <summary class="icon-btn" aria-label="更多会话操作" title="更多会话操作">{{template "icon-more"}}</summary>
@@ -82,8 +99,8 @@
   </div>
   <dialog class="private-window-delete" aria-labelledby="private-window-delete-title" data-private-delete-dialog>
     <form method="dialog">
-      <h3 id="private-window-delete-title">删除这条私信？</h3>
-      <p>双方的会话中都会显示「此消息已删除」。</p>
+      <h3 id="private-window-delete-title">删除这条消息？</h3>
+      <p data-private-delete-note></p>
       <div class="private-window-delete-actions"><button class="btn-outline-sm" value="cancel" autofocus>取消</button><button class="btn-primary-sm" value="delete">删除</button></div>
     </form>
   </dialog>
@@ -91,5 +108,5 @@
   <div class="private-window-grip" data-private-resize="start" aria-hidden="true"></div>
   <div class="private-window-grip" data-private-resize="end" aria-hidden="true"></div>
 </section>
-<button class="private-window private-window-tab" type="button" aria-controls="private-panel" aria-expanded="false" data-private-reopen hidden>{{template "icon-message"}}<span>私信</span><span class="private-window-tab-count" data-private-tab-count hidden></span>{{template "icon-maximize"}}</button>
+<button class="private-window private-window-tab" type="button" aria-controls="private-panel" aria-expanded="false" data-private-reopen hidden>{{template "icon-message"}}<span>聊天</span><span class="private-window-tab-count" data-private-tab-count hidden></span>{{template "icon-maximize"}}</button>
 {{end}}

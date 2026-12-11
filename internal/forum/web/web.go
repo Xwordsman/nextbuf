@@ -170,6 +170,7 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	mux.HandleFunc("POST "+notificationsPath+"/checkin/{id}/open", app.memberOnly(app.openCheckInNotification))
 	mux.HandleFunc("POST "+notificationsPath+"/trust/{id}/open", app.memberOnly(app.openTrustNotification))
 	app.registerPrivateMessageRoutes(mux)
+	app.registerCommunityChatRoutes(mux)
 	mux.HandleFunc("POST "+notificationsPath+"/message/{id}/open", app.memberOnly(privateRoute(app.openPrivateNotification)))
 	mux.HandleFunc("POST "+notificationsPath+"/badge/{id}/open", app.memberOnly(app.openBadgeNotification))
 	mux.HandleFunc("POST "+notificationsPath+"/legacy/{id}/open", app.memberOnly(app.openLegacyNotification))

@@ -5,6 +5,7 @@
   const find = selector => panel.querySelector(selector);
   const endpoint = panel.dataset.privatePanel;
   const inboxURL = panel.dataset.inbox;
+  const channelURL = panel.dataset.channelUrl;
   const userCards = panel.hasAttribute('data-private-user-cards');
   const title = find('#private-window-title');
   const inboxTitle = find('#private-window-inbox-title');
@@ -19,6 +20,10 @@
   const results = find('[data-private-results]');
   const chat = find('[data-private-chat]');
   const peerHeading = find('[data-private-peer]');
+  const channelButton = find('[data-private-channel]');
+  const channelHeading = find('[data-private-channel-heading]');
+  const channelName = find('#private-window-channel-name').textContent;
+  const channelCount = find('[data-private-channel-count]');
   const fullPage = find('[data-private-page]');
   const chatMenu = find('[data-private-chat-menu]');
   const mute = find('[data-private-mute]');
@@ -46,6 +51,8 @@
 
   const drafts = new Map();
   const pendingSends = new Set();
+  const reading = new WeakSet();
+  const channelTarget = { channel: true };
   let screen = 'welcome';
   let conversation;
   let failedTarget;
@@ -57,7 +64,10 @@
   let inboxItems = [];
   let olderInbox = '';
   let loadedOlderInbox = false;
-  let reading = false;
+  let privateUnread = 0;
+  let channelStatus;
+  let channelSignal = 0;
+  let syncingChannel = false;
   let syncing = false;
   let pendingSync = false;
   let pendingMessages = false;
@@ -74,7 +84,7 @@
     const data = response.headers.get('content-type')?.includes('application/json') ? await response.json() : null;
     if (response.ok && data !== null) return data;
     throw new Error(data?.message || (response.type === 'opaqueredirect' || response.status === 403
-      ? '当前无法访问私信，请确认登录状态。' : '暂时无法连接私信，请重试。'));
+      ? '当前无法访问聊天，请确认登录状态。' : '暂时无法连接聊天，请重试。'));
   }
 
   function element(tag, className, text) {
@@ -114,9 +124,36 @@
     return label;
   }
 
+  function countLabel(count) {
+    return count >= 100 ? '99+' : String(count);
+  }
+
+  function updateTabCount() {
+    const count = privateUnread + Number(Boolean(channelStatus?.unread && !channelStatus.muted));
+    tabCount.hidden = !count;
+    tabCount.textContent = countLabel(count);
+    tab.setAttribute('aria-label', count ? `展开聊天，${countLabel(count)} 项未读` : '展开聊天');
+  }
+
+  function renderChannelStatus(data) {
+    channelStatus = data;
+    find('[data-private-channel-preview]').textContent = data.preview || '社区公共聊天频道';
+    const time = find('[data-private-channel-time]');
+    time.hidden = !data.dateTime;
+    time.dateTime = data.dateTime || '';
+    time.title = data.timeTitle || '';
+    time.textContent = data.time || '';
+    channelCount.hidden = !data.unread;
+    channelCount.textContent = countLabel(data.unread);
+    channelCount.classList.toggle('is-muted', data.muted);
+    find('[data-private-channel-muted]').hidden = !data.muted;
+    find('[data-private-channel-state]').textContent = [data.unread ? `${countLabel(data.unread)} 条未读消息` : '', data.muted ? '免打扰' : ''].filter(Boolean).join('，');
+    updateTabCount();
+  }
+
   function updateCounts(data) {
     for (const [selector, value, label, unit, tag, className] of [
-      ['[data-private-topbar]', data.unread, '私信', '个未读会话', 'span', 'topbar-count'],
+      ['[data-private-topbar]', data.unread, '聊天', '个未读私信会话', 'span', 'topbar-count'],
       ['[data-private-quick]', data.unread, '私信', '个未读会话', 'small', ''],
     ]) {
       document.querySelectorAll(selector).forEach(link => {
@@ -132,12 +169,13 @@
       });
     }
     document.dispatchEvent(new CustomEvent('nextbuf:notification-count', { detail: data.notifications }));
-    tabCount.hidden = !data.unread;
-    tabCount.textContent = data.unread >= 100 ? '99+' : String(data.unread || '');
-    tab.setAttribute('aria-label', data.unread ? `展开私信，${data.unread >= 100 ? '超过 99' : data.unread} 个未读会话` : '展开私信');
+    privateUnread = data.unread;
+    updateTabCount();
   }
 
   function updateSelection() {
+    if (screen === 'chat' && conversation?.channel) channelButton.setAttribute('aria-current', 'true');
+    else channelButton.removeAttribute('aria-current');
     for (const button of list.querySelectorAll('[data-conversation]')) {
       if (screen === 'chat' && conversation?.id === button.dataset.conversation) button.setAttribute('aria-current', 'true');
       else button.removeAttribute('aria-current');
@@ -248,7 +286,7 @@
 
   function setWindowExpanded(expanded) {
     panel.classList.toggle('is-expanded', expanded);
-    const label = expanded ? '还原私信窗口大小' : '放大私信窗口';
+    const label = expanded ? '还原聊天窗口大小' : '放大聊天窗口';
     sizeButton.setAttribute('aria-pressed', String(expanded));
     sizeButton.setAttribute('aria-label', label);
     sizeButton.title = label;
@@ -264,6 +302,8 @@
   }
 
   function show(source) {
+    const wasHidden = panel.hidden;
+    const wasClosed = panel.hidden && tab.hidden;
     if (panel.hidden && source !== tab) trigger = source;
     panel.hidden = false;
     if (desktopWindow.matches) positionWindow();
@@ -275,6 +315,8 @@
     if (!inboxItems.length) inboxNote.textContent = '正在加载会话…';
     if (screen === 'chat') void syncLive(true);
     else void loadInbox();
+    if (wasClosed) document.dispatchEvent(new CustomEvent('nextbuf:watch-chat', { detail: true }));
+    if (wasHidden) void syncChannel();
   }
 
   function hide(fold) {
@@ -285,6 +327,7 @@
     tab.setAttribute('aria-expanded', 'false');
     if (fold) tab.focus({ preventScroll: true });
     else {
+      document.dispatchEvent(new CustomEvent('nextbuf:watch-chat', { detail: false }));
       display('welcome');
       const source = trigger?.getClientRects().length ? trigger : document.querySelector('[data-private-topbar]');
       source?.focus({ preventScroll: true });
@@ -331,6 +374,7 @@
   }
 
   function conversationPath(target) {
+    if (target.channel) return channelURL;
     return target.id ? `${endpoint}/${target.id}` : `${endpoint}/peer?to=${encodeURIComponent(target.username)}`;
   }
 
@@ -338,7 +382,10 @@
     chatNote.textContent = '正在加载消息…';
     peerHeading.removeAttribute('href');
     delete peerHeading.dataset.userCard;
-    peerHeading.textContent = '私信';
+    peerHeading.textContent = '正在加载…';
+    peerHeading.hidden = false;
+    channelHeading.hidden = true;
+    panel.removeAttribute('data-channel-active');
     chatMenu.hidden = true;
     find('[data-private-muted]').hidden = true;
     form.hidden = older.hidden = latest.hidden = retry.hidden = true;
@@ -349,10 +396,33 @@
 
   function renderMessage(message) {
     const item = element('li', 'private-window-message');
-    if (message.mine) item.classList.add('is-mine');
+    if (message.mine && !conversation.channel) item.classList.add('is-mine');
     item.dataset.message = message.id;
     const meta = element('div', 'private-window-message-meta');
-    meta.append(element('strong', '', message.mine ? '我' : conversation.name), timeLabel(message));
+    const author = message.author;
+    if (author) {
+      item.classList.add('private-window-channel-message');
+      const name = memberLabel(author.profileURL ? 'a' : 'span', author, author.name);
+      name.className = 'private-window-message-author';
+      const image = avatar(author);
+      if (author.profileURL) {
+        name.href = author.profileURL;
+        const profile = memberLabel('a', author);
+        profile.href = author.profileURL;
+        profile.className = 'private-window-channel-avatar';
+        profile.setAttribute('aria-label', author.name);
+        profile.tabIndex = -1;
+        profile.append(image);
+        item.append(profile);
+      } else {
+        image.classList.add('private-window-channel-avatar');
+        item.append(image);
+      }
+      meta.append(name);
+    } else {
+      meta.append(element('strong', '', message.mine ? '我' : conversation.name));
+    }
+    meta.append(timeLabel(message));
     const bubble = element('div', 'private-window-bubble');
     item.append(meta, bubble);
     if (message.deleted || message.hidden) {
@@ -363,8 +433,9 @@
     if (message.quote) {
       const quote = element('blockquote', 'private-message-quote');
       if (message.quote.name) {
-        const link = element('a', '', message.quote.name);
-        link.href = `${conversation.path}?at=${message.quote.id}#message-${message.quote.id}`;
+        const link = element(conversation.channel ? 'button' : 'a', '', message.quote.name);
+        if (conversation.channel) link.type = 'button';
+        else link.href = `${conversation.path}?at=${message.quote.id}#message-${message.quote.id}`;
         link.dataset.locateQuote = message.quote.id;
         quote.append(link);
       }
@@ -377,10 +448,10 @@
       link.href = message.imageURL;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.setAttribute('aria-label', '在新标签页查看私信原图');
+      link.setAttribute('aria-label', '在新标签页查看原图');
       const image = element('img');
       image.src = message.imageURL;
-      image.alt = '私信图片';
+      image.alt = '聊天图片';
       image.width = message.imageWidth;
       image.height = message.imageHeight;
       image.decoding = 'async';
@@ -396,7 +467,7 @@
       action.append(icon('quote'));
       meta.append(action);
     }
-    if (message.mine) {
+    if (message.mine || conversation.moderate) {
       const action = element('button', 'private-window-message-action', '删除');
       action.type = 'button';
       action.dataset.deleteMessage = message.id;
@@ -426,19 +497,31 @@
   }
 
   function changeDraft(changes) {
-    if (!conversation || pendingSends.has(conversation.username)) return;
-    const draft = { ...drafts.get(conversation.username), ...changes, submission: undefined };
-    drafts.set(conversation.username, draft);
+    if (!conversation || pendingSends.has(conversation.key)) return;
+    const draft = { ...drafts.get(conversation.key), ...changes, submission: undefined };
+    drafts.set(conversation.key, draft);
     showDraft(draft);
   }
 
   function updateComposer(hint) {
     form.hidden = Boolean(hint);
     feedback.textContent = hint || '';
-    const pending = pendingSends.has(conversation.username);
+    const pending = pendingSends.has(conversation.key);
     body.readOnly = send.disabled = imageInput.disabled = pending;
     find('[data-private-remove-quote]').disabled = find('[data-private-remove-image]').disabled = pending;
     send.textContent = pending ? '发送中…' : '发送';
+  }
+
+  function renderUnreadMarker(firstUnread, locate = false) {
+    if (!conversation?.channel) return;
+    const marker = history.querySelector('.private-window-new-marker');
+    const first = firstUnread ? BigInt(firstUnread) : 0n;
+    const item = first ? Array.from(history.children).find(message => BigInt(message.dataset.message) >= first) : undefined;
+    if (item !== marker?.parentElement) {
+      marker?.remove();
+      item?.prepend(element('span', 'private-window-new-marker', '以下是新消息'));
+    }
+    if (item && locate && !panel.hidden) stream.scrollTop = Math.max(0, item.offsetTop - 10);
   }
 
   function positionMessages(at) {
@@ -456,33 +539,54 @@
     }
   }
 
-  async function openConversation(target, { focus = true, prepare = true } = {}) {
+  async function openConversation(target, { focus = true, prepare = true, followLatest = false } = {}) {
     const version = prepare ? display('chat') : viewVersion;
+    const signal = channelSignal;
     if (prepare) resetChat();
     const suffix = target.at ? `?at=${target.at}` : '';
     try {
       const data = await request(conversationPath(target) + suffix);
       if (version !== viewVersion) return;
+      if (target.channel) {
+        data.channel = true;
+        data.path = channelURL;
+        data.sendURL = `${channelURL}/send`;
+        data.name = channelName;
+        data.key = channelURL;
+        lastConversation = channelTarget;
+        peerHeading.hidden = true;
+        channelHeading.hidden = false;
+        panel.setAttribute('data-channel-active', '');
+        renderChannelStatus(data);
+      } else {
+        data.key = data.username;
+        lastConversation = { id: data.id, username: data.username };
+        const peerText = element('span', 'private-window-row-text');
+        peerText.append(element('strong', '', data.name), element('span', '', `@${data.username}`));
+        peerHeading.href = data.profileURL;
+        if (userCards) peerHeading.dataset.userCard = data.username;
+        peerHeading.replaceChildren(avatar(data), peerText);
+        fullPage.href = data.path;
+      }
       conversation = data;
-      lastConversation = { id: data.id, username: data.username };
-      const peerText = element('span', 'private-window-row-text');
-      peerText.append(element('strong', '', data.name), element('span', '', `@${data.username}`));
-      peerHeading.href = data.profileURL;
-      if (userCards) peerHeading.dataset.userCard = data.username;
-      peerHeading.replaceChildren(avatar(data), peerText);
-      fullPage.href = data.path;
-      chatMenu.hidden = !data.id;
+      fullPage.hidden = Boolean(data.channel);
+      chatMenu.hidden = !(data.channel || data.id);
+      body.placeholder = data.channel ? `在 #${channelName} 发消息` : '输入消息';
       updateMute();
       history.replaceChildren(...data.messages.map(renderMessage));
       chatNote.textContent = data.messages.length ? '' : '还没有消息';
       older.hidden = !data.older;
       latest.hidden = data.latest;
-      body.value = drafts.get(data.username)?.text || '';
+      body.value = drafts.get(data.key)?.text || '';
       imageInput.value = '';
-      showDraft(drafts.get(data.username));
+      showDraft(drafts.get(data.key));
       updateComposer(data.sendHint);
       updateSelection();
       positionMessages(target.at || '');
+      if (data.channel) {
+        renderUnreadMarker(data.firstUnread, !target.at && !followLatest);
+        if (signal !== channelSignal) void syncChannel();
+      }
       if (focus && !panel.hidden) (target.at || form.hidden ? stream : body).focus({ preventScroll: true });
       void markRead();
     } catch (error) {
@@ -500,12 +604,18 @@
   async function markRead() {
     const current = conversation;
     const through = history.lastElementChild?.dataset.message;
-    if (reading || panel.hidden || document.hidden || screen !== 'chat' || !current?.id || !current.latest || !through || !isAtBottom()) return;
+    if (!(current?.channel || current?.id) || reading.has(current) || panel.hidden || document.hidden || screen !== 'chat' || !current.latest || !through || !isAtBottom()) return;
     if (current.readThrough && BigInt(through) <= BigInt(current.readThrough)) return;
-    reading = true;
+    reading.add(current);
     try {
-      await request(`${endpoint}/read`, { method: 'POST', body: new URLSearchParams({ conversation: current.id, through }) });
+      const payload = new URLSearchParams({ through });
+      if (!current.channel) payload.set('conversation', current.id);
+      await request(`${current.channel ? channelURL : endpoint}/read`, { method: 'POST', body: payload });
       current.readThrough = through;
+      if (current.channel) {
+        void syncChannel();
+        return;
+      }
       void loadInbox({ summary: panel.hidden });
       for (const item of current.messages) {
         if (BigInt(item.id) > BigInt(through)) break;
@@ -514,7 +624,7 @@
     } catch {
       // Retry while the latest messages remain visible.
     } finally {
-      reading = false;
+      reading.delete(current);
     }
   }
 
@@ -530,6 +640,7 @@
       current.messages.unshift(...data.messages);
       current.older = data.older;
       older.hidden = !data.older;
+      renderUnreadMarker(current.firstUnread);
       stream.scrollTop = top + stream.scrollHeight - height;
       if (older.hidden) stream.focus({ preventScroll: true });
     } catch (error) {
@@ -552,7 +663,7 @@
   async function refreshMessages(current) {
     const first = history.firstElementChild?.dataset.message;
     const last = history.lastElementChild?.dataset.message;
-    if (!current.id) {
+    if (!current.id && !current.channel) {
       const data = await request(conversationPath(current));
       if (current === conversation && !panel.hidden && screen === 'chat' && data.id) {
         await openConversation(data, { focus: false });
@@ -568,9 +679,12 @@
     }
     const data = await request(`${conversationPath(current)}?${query}`);
     if (current !== conversation || panel.hidden || screen !== 'chat') return;
-    if (first !== history.firstElementChild?.dataset.message || last !== history.lastElementChild?.dataset.message) return;
+    if (first !== history.firstElementChild?.dataset.message || last !== history.lastElementChild?.dataset.message) {
+      if (current.channel) void syncChannel();
+      return;
+    }
     if (data.reload) {
-      await openConversation({ id: current.id }, { focus: false });
+      await openConversation(current, { focus: false });
       return;
     }
     if (!mute.disabled) {
@@ -591,23 +705,63 @@
         if (item.contains(document.activeElement)) stream.focus({ preventScroll: true });
         item.replaceWith(replacement);
       }
-      const draft = drafts.get(current.username);
+      const draft = drafts.get(current.key);
       const source = changes.get(draft?.quote?.id);
       if (source?.deleted || source?.hidden) changeDraft({ quote: undefined });
       if (atBottom) stream.scrollTop = stream.scrollHeight;
     }
+    if (current.channel) {
+      renderChannelStatus(mute.disabled ? { ...data, muted: current.muted } : data);
+      current.firstUnread = data.firstUnread;
+      if (data.sendHint !== current.sendHint) {
+        current.sendHint = data.sendHint;
+        updateComposer(current.sendHint);
+      }
+    }
     if (!data.messages.length) {
+      renderUnreadMarker(current.firstUnread);
       void markRead();
       return;
     }
     history.append(...data.messages.map(renderMessage));
     current.messages.push(...data.messages);
+    renderUnreadMarker(current.firstUnread);
     chatNote.textContent = '';
     latest.hidden = data.latest && atBottom;
-    if (atBottom && data.latest) stream.scrollTop = stream.scrollHeight;
+    const catchingUp = current.channel && atBottom && query.has('newer') && !data.latest;
+    if (atBottom && (data.latest || catchingUp)) stream.scrollTop = stream.scrollHeight;
     if (data.latest) void markRead();
+    else if (catchingUp) void syncChannel();
     else current.latest = false;
-    if (!current.muted && data.messages.some(message => !message.mine)) announcement.textContent = `${current.name} 发来新消息`;
+    if (!current.muted && data.messages.some(message => !message.mine)) {
+      announcement.textContent = current.channel ? `${current.name}有新消息` : `${current.name} 发来新消息`;
+    }
+  }
+
+  async function syncChannel() {
+    channelSignal++;
+    if (syncingChannel || document.hidden) return;
+    syncingChannel = true;
+    try {
+      let processed;
+      do {
+        if (document.hidden || panel.hidden && tab.hidden) return;
+        processed = channelSignal;
+        try {
+          if (!panel.hidden && conversation?.channel) {
+            if (refreshing?.current === conversation) await refreshing.promise.catch(() => {});
+            if (!panel.hidden && conversation?.channel) await refreshConversation();
+          } else {
+            const status = await request(`${channelURL}?summary=1`);
+            if (!conversation?.channel || panel.hidden) renderChannelStatus(status);
+          }
+        } catch {
+          // The shared live connection retries after changes or reconnection.
+        }
+      } while (processed !== channelSignal);
+    } finally {
+      syncingChannel = false;
+    }
   }
 
   async function syncLive(messages) {
@@ -617,7 +771,7 @@
     syncing = true;
     try {
       while (pendingSync && !document.hidden) {
-        const refreshChat = pendingMessages && !panel.hidden && screen === 'chat';
+        const refreshChat = pendingMessages && !panel.hidden && screen === 'chat' && !conversation?.channel;
         const summary = panel.hidden;
         pendingSync = pendingMessages = false;
         if (refreshChat && refreshing?.current && refreshing.current === conversation) await refreshing.promise.catch(() => {});
@@ -659,8 +813,8 @@
     if (peer) {
       document.dispatchEvent(new Event('nextbuf:private-open'));
       void openConversation(target);
-    } else if (screen === 'welcome' && lastConversation) {
-      void openConversation(lastConversation, { focus: false });
+    } else if (screen === 'welcome' && desktopWindow.matches) {
+      void openConversation(lastConversation || channelTarget, { focus: false });
     }
   });
 
@@ -722,21 +876,24 @@
 
   mute.addEventListener('click', async () => {
     const current = conversation;
-    if (!current?.id) return;
+    if (!(current?.channel || current?.id)) return;
     const enabled = !current.muted;
     mute.disabled = true;
     chatMenu.querySelector('summary').focus();
     closePopovers();
     try {
       await request(`${current.path}/preferences`, { method: 'POST', body: new URLSearchParams({ kind: 'mute', enabled }) });
-      if (conversation?.id === current.id) {
+      if (conversation?.key === current.key) {
         conversation.muted = enabled;
         updateMute();
       }
       announcement.textContent = enabled ? '已开启免打扰' : '已关闭免打扰';
-      void loadInbox({ summary: panel.hidden });
+      if (current.channel) {
+        if (channelStatus) renderChannelStatus({ ...channelStatus, muted: enabled });
+        void syncChannel();
+      } else void loadInbox({ summary: panel.hidden });
     } catch (error) {
-      if (conversation?.id === current.id) feedback.textContent = error.message;
+      if (conversation?.key === current.key) feedback.textContent = error.message;
     } finally {
       mute.disabled = false;
     }
@@ -807,9 +964,13 @@
 
   panel.querySelectorAll('[data-private-start]').forEach(button => button.addEventListener('click', startChat));
   panel.querySelectorAll('[data-private-back]').forEach(button => button.addEventListener('click', () => {
+    const wasChannel = conversation?.channel;
     display('welcome');
-    inboxTitle.focus({ preventScroll: true });
+    (wasChannel ? channelButton : inboxTitle).focus({ preventScroll: true });
   }));
+  channelButton.addEventListener('click', () => {
+    if (!conversation?.channel) void openConversation(channelTarget);
+  });
   list.addEventListener('click', event => {
     const item = event.target.closest('[data-conversation]');
     if (item) void openConversation({ id: item.dataset.conversation });
@@ -832,7 +993,13 @@
     if (failedTarget) void openConversation(failedTarget);
   });
   latest.addEventListener('click', () => {
-    if (conversation?.id) void openConversation({ id: conversation.id }, { focus: false });
+    if (conversation?.channel && conversation.latest) {
+      positionMessages('');
+      stream.focus({ preventScroll: true });
+      void markRead();
+    } else if (conversation?.channel || conversation?.id) {
+      void openConversation(conversation, { focus: false, followLatest: true });
+    }
   });
   stream.addEventListener('scroll', () => {
     if (conversation?.latest && isAtBottom()) latest.hidden = true;
@@ -850,17 +1017,19 @@
         positionMessages(locateQuote);
         stream.focus({ preventScroll: true });
       } else {
-        void openConversation({ id: conversation.id, at: locateQuote });
+        void openConversation({ channel: conversation.channel, id: conversation.id, at: locateQuote });
       }
     } else if (quoteMessage) {
-      if (pendingSends.has(conversation.username)) return;
+      if (pendingSends.has(conversation.key)) return;
       const message = conversation.messages.find(item => item.id === quoteMessage);
       if (!message || message.hidden || message.deleted) return;
       const preview = message.body ? Array.from(message.body).slice(0, 120).join('') : '[图片]';
-      changeDraft({ quote: { id: message.id, name: message.mine ? '我' : conversation.name, preview } });
+      changeDraft({ quote: { id: message.id, name: message.author?.name || (message.mine ? '我' : conversation.name), preview } });
       body.focus({ preventScroll: true });
     } else {
       deleteTarget = { id: deleteMessage, current: conversation };
+      find('[data-private-delete-note]').textContent = conversation.channel
+        ? '频道中会显示「此消息已删除」。' : '双方的会话中都会显示「此消息已删除」。';
       deletion.returnValue = '';
       deletion.showModal();
     }
@@ -876,7 +1045,8 @@
         if (refreshing?.current === conversation) await refreshing.promise.catch(() => {});
         await refreshConversation();
       }
-      void loadInbox({ summary: panel.hidden });
+      if (target.current.channel) void syncChannel();
+      else void loadInbox({ summary: panel.hidden });
     } catch (error) {
       if (conversation === target.current) feedback.textContent = error.message;
     }
@@ -935,15 +1105,15 @@
     event.preventDefault();
     const current = conversation;
     const text = body.value;
-    if (!current || pendingSends.has(current.username)) return;
-    const draft = drafts.get(current.username) || { text };
+    if (!current || pendingSends.has(current.key)) return;
+    const draft = drafts.get(current.key) || { text };
     if (!text.trim() && !draft.image) {
       feedback.textContent = '请输入消息或选择图片。';
       return;
     }
     draft.submission ||= submissionKey();
-    drafts.set(current.username, draft);
-    pendingSends.add(current.username);
+    drafts.set(current.key, draft);
+    pendingSends.add(current.key);
     updateComposer('');
     try {
       const payload = draft.image ? new FormData() : new URLSearchParams();
@@ -952,17 +1122,24 @@
       if (draft.quote) payload.set('quote', draft.quote.id);
       if (draft.image) payload.set('image', draft.image);
       const data = await request(current.sendURL, { method: 'POST', body: payload });
-      drafts.delete(current.username);
-      if (screen === 'chat' && conversation?.username === current.username) {
+      drafts.delete(current.key);
+      if (screen === 'chat' && conversation?.key === current.key) {
         body.value = '';
-        await openConversation({ id: data.conversation }, { focus: !panel.hidden });
+        if (current.channel && conversation.latest && !panel.hidden) {
+          showDraft();
+          positionMessages('');
+          await syncChannel();
+          if (conversation?.key === current.key && !panel.hidden) body.focus({ preventScroll: true });
+        } else {
+          await openConversation({ channel: current.channel, id: data.conversation }, { focus: !panel.hidden, followLatest: true });
+        }
       }
-      void loadInbox({ summary: panel.hidden });
+      if (!current.channel) void loadInbox({ summary: panel.hidden });
     } catch (error) {
-      if (screen === 'chat' && conversation?.username === current.username) feedback.textContent = error.message;
+      if (screen === 'chat' && conversation?.key === current.key) feedback.textContent = error.message;
     } finally {
-      pendingSends.delete(current.username);
-      if (conversation?.username === current.username) {
+      pendingSends.delete(current.key);
+      if (conversation?.key === current.key) {
         body.readOnly = send.disabled = imageInput.disabled = false;
         find('[data-private-remove-quote]').disabled = find('[data-private-remove-image]').disabled = false;
         send.textContent = '发送';
@@ -971,4 +1148,5 @@
   });
 
   document.addEventListener('nextbuf:live-member', event => { void syncLive(event.detail); });
+  document.addEventListener('nextbuf:live-chat', () => { void syncChannel(); });
 })();

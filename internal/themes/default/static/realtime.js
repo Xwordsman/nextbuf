@@ -7,8 +7,8 @@
   const url = new URL('/_live', location.origin);
   if (feed) url.searchParams.set('feed', feed.dataset.liveFeed);
   if (thread) url.searchParams.set('topic', thread.dataset.liveThread);
-  const FEED = 1, THREAD = 2, MEMBER = 4, MESSAGES = 8;
-  const all = (feed ? FEED : 0) | (thread ? THREAD : 0) | (member ? MEMBER | MESSAGES : 0);
+  const FEED = 1, THREAD = 2, MEMBER = 4, MESSAGES = 8, CHAT = 64;
+  const all = (feed ? FEED : 0) | (thread ? THREAD : 0) | (member ? MEMBER | MESSAGES | CHAT : 0);
   let connection;
   let connected = false;
   let retry;
@@ -25,7 +25,7 @@
       if (document.hidden) return;
       const flags = pending;
       pending = 0;
-      for (const [bit, channel] of [[FEED, 'feed'], [THREAD, 'thread'], [MEMBER, 'member']]) {
+      for (const [bit, channel] of [[FEED, 'feed'], [THREAD, 'thread'], [MEMBER, 'member'], [CHAT, 'chat']]) {
         if (flags & bit) document.dispatchEvent(new CustomEvent(`nextbuf:live-${channel}`, { detail: Boolean(flags & MESSAGES) }));
       }
     }, 120);
@@ -82,6 +82,13 @@
     }
   });
   window.addEventListener('online', () => { stop(); connect(); });
+  document.addEventListener('nextbuf:watch-chat', event => {
+    if (url.searchParams.has('chat') === event.detail) return;
+    if (event.detail) url.searchParams.set('chat', '1');
+    else url.searchParams.delete('chat');
+    stop();
+    connect();
+  });
   window.addEventListener('pagehide', stop);
   window.addEventListener('pageshow', event => { if (event.persisted) connect(); });
   connect();
