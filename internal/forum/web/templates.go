@@ -70,6 +70,7 @@ func loadPageTemplates() *template.Template {
 		"markdownPreviewPath":       func() string { return markdownPreviewPath },
 		"markdownEditablePath":      func() string { return markdownEditablePath },
 		"markdownMentionsPath":      func() string { return markdownMentionsPath },
+		"markdownTagsPath":          func() string { return markdownTagsPath },
 		"markdownRichScript":        func() string { return markdown.RichScriptURL },
 		"onlineUsersPingPath":       func() string { return onlineusers.PingPath },
 		"userCardPath":              func() string { return usercard.Path },

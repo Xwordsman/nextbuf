@@ -17,8 +17,12 @@
         {{end}}
         {{template "register-form" .Registration}}
         <p class="auth-switch">已有账号？<a href="{{authURL "/login" .AuthReturnURL}}">立即登录</a></p>
-      {{else}}
+      {{else if eq .Kind "register-verify"}}
         {{template "register-verify-form" .Registration}}
+      {{else if eq .Kind "forgot-password"}}
+        {{template "forgot-password-form" .}}
+      {{else if eq .Kind "reset-password"}}
+        {{template "reset-password-form" .}}
       {{end}}
     </section>
   </div>

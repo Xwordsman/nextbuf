@@ -30,14 +30,15 @@ WITH bots AS (
 )
 INSERT INTO users (id, username, display_name, email, password_hash, is_admin, is_bot, admin_group_id,
     trust_level, trust_locked, copper_balance, registered_at, last_login_at, registration_ip, last_login_ip,
-    profile_signature, profile_title, profile_website)
+    profile_signature, profile_title, profile_website, legacy_recovery_email_hash)
 OVERRIDING SYSTEM VALUE
 SELECT p.uid, lower(p.username), COALESCE(NULLIF(trim(p.nickname), ''), p.username), lower(p.email),
     CASE WHEN b.id IS NULL THEN p.password END, p.group_id = 99, b.id IS NOT NULL, p.group_id,
     p.trust_level, p.trust_level_locked <> 0, p.balance, to_timestamp(NULLIF(p.reg_time, 0)),
     to_timestamp(NULLIF(p.login_time, 0)), CASE WHEN pg_input_is_valid(p.reg_ip, 'inet') THEN p.reg_ip::inet END,
     CASE WHEN pg_input_is_valid(p.login_ip, 'inet') THEN p.login_ip::inet END,
-    COALESCE(p.intro, ''), p.title, COALESCE(p.website, '')
+    COALESCE(p.intro, ''), p.title, COALESCE(p.website, ''),
+    CASE WHEN b.id IS NULL THEN sha256(convert_to(NULLIF(lower(p.email), ''), 'UTF8')) END
 FROM php_members p LEFT JOIN bots b ON b.id = p.uid;
 
 INSERT INTO member_penalties (id, user_id, kind, actor_id, created_at, ends_at, public_note, revoked_at, revoked_by, revoked_note)

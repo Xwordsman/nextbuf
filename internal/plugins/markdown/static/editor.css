@@ -228,6 +228,7 @@
   cursor: pointer;
 }
 .markdown-mention-option[aria-selected="true"] { background: var(--accent-soft); }
+.markdown-tag-option-label { overflow-wrap: anywhere; font-weight: 550; }
 .markdown-mention-option img { flex: none; object-fit: cover; border-radius: var(--avatar-radius); }
 .markdown-mention-identity { min-width: 0; }
 .markdown-mention-identity > div { display: flex; align-items: center; gap: 6px; }

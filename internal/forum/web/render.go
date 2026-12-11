@@ -155,6 +155,7 @@ type view struct {
 	ThreadPostsRefresh       bool
 	ThreadReplyCountIncluded bool
 	Form                     formView
+	PasswordReset            passwordResetForm
 	TopicForm                topicForm
 	ReplyForm                replyForm
 	EditForm                 editForm
@@ -192,7 +193,11 @@ func (data view) ShowSidebars() bool {
 }
 
 func (data view) IsAuthPage() bool {
-	return data.Kind == "login" || data.Kind == "register" || data.Kind == "register-verify"
+	switch data.Kind {
+	case "login", "register", "register-verify", "forgot-password", "reset-password":
+		return true
+	}
+	return false
 }
 
 func (data view) IsCommunityPage() bool {
@@ -246,7 +251,7 @@ func (data view) ShowAuthDialog() bool {
 
 func (data view) AuthReturnURL() string {
 	switch data.Kind {
-	case "login":
+	case "login", "forgot-password":
 		return data.Form.Next
 	case "register", "register-verify":
 		return data.Registration.Next
@@ -274,7 +279,7 @@ func (app *web) problem(w http.ResponseWriter, r *http.Request, status int) {
 }
 
 func (app *web) render(w http.ResponseWriter, r *http.Request, status int, data view) {
-	if authDialogRequest(r) && (data.Kind == "login" || data.Kind == "register") {
+	if authDialogRequest(r) && (data.Kind == "login" || data.Kind == "register" || data.Kind == "forgot-password") {
 		renderPage(w, r, status, "auth-dialog-content", data)
 		return
 	}
@@ -353,7 +358,10 @@ func (app *web) render(w http.ResponseWriter, r *http.Request, status int, data 
 		w.Header().Set("Content-Security-Policy", policy)
 	}
 	data.ReturnURL = r.URL.RequestURI()
-	if r.URL.Path == registrationVerifyPath {
+	switch r.URL.Path {
+	case resetPasswordPath:
+		data.ReturnURL = forgotPasswordPath
+	case registrationVerifyPath:
 		data.ReturnURL = "/register"
 	}
 	if r.Method == http.MethodPost && data.Kind != "thread" && data.Kind != "new-topic" && data.Kind != "edit-post" && data.Kind != "register" && data.Kind != "report-post" && data.Kind != "thread-management" {

@@ -17,6 +17,7 @@ const adminMarkdownPath = adminPluginsPath + "/" + markdown.ID
 const markdownPreviewPath = "/markdown/preview"
 const markdownEditablePath = "/markdown/editable"
 const markdownMentionsPath = "/markdown/mentions"
+const markdownTagsPath = "/markdown/tags"
 
 func (app *web) adminMarkdown(w http.ResponseWriter, r *http.Request, actor sessionUser) {
 	data := view{Kind: "admin-markdown", Title: "Markdown 编辑器", User: actor, AdminPage: true}
@@ -134,6 +135,40 @@ func (app *web) markdownMentionSuggestions(w http.ResponseWriter, r *http.Reques
 			app.databaseError(w, r, err)
 			return
 		}
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(items)
+}
+
+type markdownTag struct {
+	Label string `json:"label"`
+	Path  string `json:"path"`
+}
+
+func (app *web) markdownTagSuggestions(w http.ResponseWriter, r *http.Request, actor sessionUser) {
+	site := currentSite(r)
+	if !site.Open || !site.Markdown.Enabled {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if actor.Silenced {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	term := strings.TrimSpace(r.URL.Query().Get("q"))
+	if !validPublishText(term, 24, false) {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	labels, err := topics.MatchTags(r.Context(), app.store.pool, actor.ID, term)
+	if err != nil {
+		app.databaseError(w, r, err)
+		return
+	}
+	items := make([]markdownTag, 0, len(labels))
+	for _, label := range labels {
+		items = append(items, markdownTag{Label: label, Path: site.Links.TagPath(label)})
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

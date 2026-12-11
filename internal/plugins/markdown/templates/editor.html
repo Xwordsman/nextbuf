@@ -65,18 +65,23 @@
 {{end}}
 
 {{define "markdown-mentions"}}
-<div class="markdown-mentions" popover="manual" data-markdown-mentions="{{markdownMentionsPath}}"{{if eq .Kind "thread"}} data-mention-topic="{{.Topic.ID}}"{{else if eq .Kind "edit-post"}} data-mention-topic="{{.EditForm.TopicID}}"{{end}}>
+<div class="markdown-mentions" popover="manual" data-markdown-mentions="{{markdownMentionsPath}}" data-markdown-tags="{{markdownTagsPath}}"{{if eq .Kind "thread"}} data-mention-topic="{{.Topic.ID}}"{{else if eq .Kind "edit-post"}} data-mention-topic="{{.EditForm.TopicID}}"{{end}}>
   <div class="markdown-mentions-header">提到某人</div>
   <div class="markdown-mentions-list" role="listbox" aria-label="可提及的用户"></div>
   <p class="markdown-mentions-status" role="status" hidden></p>
   <div class="markdown-mentions-hints" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>Enter</kbd> 确认 <kbd>Esc</kbd> 关闭</div>
-  <template>
+  <template data-mention-option>
     <div class="markdown-mention-option" role="option" aria-selected="false">
       <img alt="" width="32" height="32">
       <div class="markdown-mention-identity">
         <div><strong></strong><span class="markdown-mention-author" hidden>楼主</span></div>
         <span class="markdown-mention-username"></span>
       </div>
+    </div>
+  </template>
+  <template data-tag-option>
+    <div class="markdown-mention-option" role="option" aria-selected="false">
+      <strong class="markdown-tag-option-label"></strong>
     </div>
   </template>
 </div>

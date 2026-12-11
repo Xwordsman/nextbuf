@@ -14,9 +14,11 @@
   {{if eq .Kind "login"}}
   {{template "login-form" .Form}}
   {{if .Form.RegisterAvailable}}<p class="auth-switch">还没有账号？<a href="{{authURL "/register" .Form.Next}}" data-auth-open="注册">注册</a></p>{{end}}
-  {{else}}
+  {{else if eq .Kind "register"}}
   {{template "register-form" .Registration}}
   <p class="auth-switch">已有账号？<a href="{{authURL "/login" .Registration.Next}}" data-auth-open="登录">登录</a></p>
+  {{else if eq .Kind "forgot-password"}}
+  {{template "forgot-password-form" .}}
   {{end}}
 </div>
 {{end}}

@@ -25,6 +25,7 @@ type formView struct {
 	Username          string
 	Next              string
 	Registered        bool
+	PasswordReset     bool
 	AccountClosed     bool
 	Maintenance       bool
 	RegisterAvailable bool

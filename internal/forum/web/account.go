@@ -104,6 +104,7 @@ func (app *web) login(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		data.Form.Next = loginDestination(r.URL.Query().Get("next"), site.Links)
 		data.Form.Registered = r.URL.Query().Get("registered") == "1"
+		data.Form.PasswordReset = r.URL.Query().Get("reset") == "1"
 		data.Form.AccountClosed = r.URL.Query().Get("closed") == "1"
 		app.render(w, r, http.StatusOK, data)
 		return

@@ -39,7 +39,8 @@
   const send = find('[data-private-send]');
   const feedback = find('[data-private-feedback]');
   const announcement = find('[data-private-announcement]');
-  const resize = find('[data-private-size]');
+  const sizeButton = find('[data-private-size]');
+  const desktopWindow = matchMedia('(width > 640px)');
   const tab = document.querySelector('[data-private-reopen]');
   const tabCount = tab.querySelector('[data-private-tab-count]');
 
@@ -64,6 +65,8 @@
   let searchRequest;
   let deleteTarget;
   let refreshing;
+  let windowBounds;
+  let windowGesture;
 
   async function request(path, options) {
     const response = await fetch(path, { redirect: 'manual', headers: { Accept: 'application/json' }, ...options });
@@ -217,9 +220,53 @@
     return viewVersion;
   }
 
+  function windowSpace() {
+    const inset = 8;
+    return {
+      inset,
+      // The body width accounts for the space reserved for the scrollbar.
+      right: document.body.clientWidth - inset,
+      bottom: document.documentElement.clientHeight - inset,
+    };
+  }
+
+  function positionWindow(space) {
+    const positioned = Boolean(windowBounds && !panel.classList.contains('is-expanded'));
+    panel.classList.toggle('is-positioned', positioned);
+    if (!positioned) return;
+
+    const { inset, right, bottom } = space ?? windowSpace();
+    const width = Math.min(windowBounds.width, right - inset);
+    const height = Math.min(windowBounds.height, bottom - inset);
+    const left = Math.max(inset, Math.min(windowBounds.left, right - width));
+    const top = Math.max(inset, Math.min(windowBounds.top, bottom - height));
+    panel.style.setProperty('--private-window-left', `${left}px`);
+    panel.style.setProperty('--private-window-top', `${top}px`);
+    panel.style.setProperty('--private-window-width', `${width}px`);
+    panel.style.setProperty('--private-window-height', `${height}px`);
+  }
+
+  function setWindowExpanded(expanded) {
+    panel.classList.toggle('is-expanded', expanded);
+    const label = expanded ? '还原私信窗口大小' : '放大私信窗口';
+    sizeButton.setAttribute('aria-pressed', String(expanded));
+    sizeButton.setAttribute('aria-label', label);
+    sizeButton.title = label;
+    find('[data-size-expand]').hidden = expanded;
+    find('[data-size-restore]').hidden = !expanded;
+  }
+
+  function endWindowGesture() {
+    if (!windowGesture) return;
+    const { pointer } = windowGesture;
+    windowGesture = undefined;
+    if (panel.hasPointerCapture(pointer)) panel.releasePointerCapture(pointer);
+  }
+
   function show(source) {
     if (panel.hidden && source !== tab) trigger = source;
     panel.hidden = false;
+    if (desktopWindow.matches) positionWindow();
     tab.hidden = true;
     tab.setAttribute('aria-expanded', 'true');
     title.focus({ preventScroll: true });
@@ -231,6 +278,7 @@
   }
 
   function hide(fold) {
+    endWindowGesture();
     closePopovers();
     panel.hidden = true;
     tab.hidden = !fold;
@@ -693,15 +741,68 @@
       mute.disabled = false;
     }
   });
-  resize.addEventListener('click', () => {
-    const expanded = panel.classList.toggle('is-expanded');
-    const label = expanded ? '还原私信窗口大小' : '放大私信窗口';
-    resize.setAttribute('aria-pressed', String(expanded));
-    resize.setAttribute('aria-label', label);
-    resize.title = label;
-    find('[data-size-expand]').hidden = expanded;
-    find('[data-size-restore]').hidden = !expanded;
+  sizeButton.addEventListener('click', () => {
+    setWindowExpanded(!panel.classList.contains('is-expanded'));
+    positionWindow();
     void markRead();
+  });
+
+  panel.addEventListener('pointerdown', event => {
+    if (!desktopWindow.matches || !event.isPrimary || event.button !== 0 || windowGesture) return;
+    const grip = event.target.closest('[data-private-resize]');
+    if (!grip && (!event.target.closest('.private-window-header') || event.target.closest('button'))) return;
+
+    event.preventDefault();
+    windowGesture = {
+      pointer: event.pointerId,
+      grip: grip?.dataset.privateResize,
+      x: event.clientX,
+      y: event.clientY,
+      rect: panel.getBoundingClientRect(),
+      space: windowSpace(),
+      stickToLatest: Boolean(grip && screen === 'chat' && isAtBottom()),
+      moved: false,
+    };
+    panel.setPointerCapture(event.pointerId);
+  });
+
+  panel.addEventListener('pointermove', event => {
+    if (event.pointerId !== windowGesture?.pointer) return;
+    const { rect, space, grip, x, y, stickToLatest } = windowGesture;
+    const dx = event.clientX - x;
+    const dy = event.clientY - y;
+    if (!windowGesture.moved && Math.hypot(dx, dy) < 3) return;
+    windowGesture.moved = true;
+
+    if (grip) {
+      const leading = grip === 'start';
+      const direction = leading ? -1 : 1;
+      const minWidth = Math.min(480, rect.width);
+      const minHeight = Math.min(360, rect.height);
+      const maxWidth = leading ? rect.right - space.inset : space.right - rect.left;
+      const maxHeight = leading ? rect.bottom - space.inset : space.bottom - rect.top;
+      const width = Math.min(maxWidth, Math.max(minWidth, rect.width + dx * direction));
+      const height = Math.min(maxHeight, Math.max(minHeight, rect.height + dy * direction));
+      windowBounds = {
+        left: leading ? rect.right - width : rect.left,
+        top: leading ? rect.bottom - height : rect.top,
+        width,
+        height,
+      };
+    } else {
+      windowBounds = { left: rect.left + dx, top: rect.top + dy, width: rect.width, height: rect.height };
+    }
+    if (panel.classList.contains('is-expanded')) setWindowExpanded(false);
+    positionWindow(space);
+    if (stickToLatest && screen === 'chat') stream.scrollTop = stream.scrollHeight;
+  });
+
+  panel.addEventListener('lostpointercapture', event => {
+    if (event.pointerId === windowGesture?.pointer) windowGesture = undefined;
+  });
+  window.addEventListener('resize', () => {
+    endWindowGesture();
+    if (!panel.hidden && desktopWindow.matches) positionWindow();
   });
 
   panel.querySelectorAll('[data-private-start]').forEach(button => button.addEventListener('click', startChat));

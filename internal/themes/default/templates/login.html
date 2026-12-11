@@ -1,5 +1,6 @@
 {{define "login-form"}}
   {{if .Registered}}<p class="panel-description" role="status">账号已创建，请登录。</p>{{end}}
+  {{if .PasswordReset}}<p class="panel-description" role="status">密码已重置，请使用新密码登录。</p>{{end}}
   {{if .AccountClosed}}<p class="panel-description" role="status">账号已注销。</p>{{end}}
   <form class="account-form" method="post" action="/login">
     {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}
@@ -9,7 +10,10 @@
       <input id="username" name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     </div>
     <div class="form-field">
-      <label for="password">密码</label>
+      <div class="login-credential-heading">
+        <label for="password">密码</label>
+        <a href="{{authURL "/forgot-password" .Next}}" data-auth-open="找回密码">忘记密码？</a>
+      </div>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
     </div>
     <details class="login-otp"{{if .AdminOTP}} open{{end}}>

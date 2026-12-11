@@ -68,7 +68,7 @@
     body.append(content);
     const alert = content.querySelector('[role="alert"], [role="status"]');
     if (alert) alert.tabIndex = -1;
-    (alert || content.querySelector('input[name="username"]') || heading).focus();
+    (alert || content.querySelector('input[name="username"], input[name="email"]') || heading).focus();
     renderCaptcha();
   }
 

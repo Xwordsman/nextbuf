@@ -176,7 +176,7 @@ func (app *web) confirmMemberEmail(r *http.Request, actor sessionUser) error {
 		if err := checkMemberEmail(ctx, tx, actor.ID, email); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE users SET email = $2, gmail_key = $3, email_verified_at = statement_timestamp()
+		if _, err := tx.Exec(ctx, `UPDATE users SET email = $2, gmail_key = $3, email_verified_at = statement_timestamp(), legacy_recovery_email_hash = NULL
 			WHERE id = $1`, actor.ID, email, gmailKey(email)); err != nil {
 			return err
 		}

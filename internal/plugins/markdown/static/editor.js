@@ -22,8 +22,8 @@ export function initializeMarkdownEditor(editor) {
   let richModule;
   let richEditor;
   let modeRequest;
-  const mentions = initializeMentions(editor, field, () => richEditor, insert);
-  const closeEmojiPicker = initializeEmojiPicker(editor, insert, () => mentions?.close());
+  const suggestions = initializeSuggestions(editor, field, () => richEditor, insert, insertTagLink);
+  const closeEmojiPicker = initializeEmojiPicker(editor, insert, () => suggestions?.close());
 
   function schedulePreview() {
     clearTimeout(timer);
@@ -116,8 +116,8 @@ export function initializeMarkdownEditor(editor) {
         field.dispatchEvent(new Event('input', { bubbles: true }));
       });
       baseline = richEditor.getMarkdown();
-      richEditor.on('transaction', () => mentions?.update());
-      mentions?.close();
+      richEditor.on('transaction', () => suggestions?.update());
+      suggestions?.close();
       const control = richEditor.view.dom;
       if (field.hasAttribute('aria-invalid')) control.setAttribute('aria-invalid', 'true');
       togglePreview(false);
@@ -143,7 +143,7 @@ export function initializeMarkdownEditor(editor) {
   }
 
   function showMarkdown() {
-    mentions?.close();
+    suggestions?.close();
     modeRequest?.abort();
     modeRequest = undefined;
     showModeStatus('');
@@ -177,6 +177,22 @@ export function initializeMarkdownEditor(editor) {
       field.setRangeText(value, start, end, 'end');
       field.dispatchEvent(new Event('input', { bubbles: true }));
     }
+  }
+
+  function insertTagLink(link, from, to) {
+    if (bodyFormat.value === 'markdown') {
+      insert(link, from, to);
+      return;
+    }
+    // An existing plain-text post may contain literal Markdown delimiters.
+    const escapeText = (value) => value.replace(/@[a-z0-9_]{3,32}|[\\[\]*_~`<&>|#+=.!)-]/gi,
+      (match) => match.startsWith('@') ? match : `\\${match}`)
+      .replace(/^[\t ]+/gm, (indent) => indent.replace(/ /g, '&#32;').replace(/\t/g, '&#9;'));
+    const before = escapeText(field.value.slice(0, from));
+    const after = escapeText(field.value.slice(to));
+    bodyFormat.value = 'markdown';
+    insert(before + link + after, 0, field.value.length);
+    field.setSelectionRange(before.length + link.length, before.length + link.length);
   }
 
   function backticks(text, minimum) {
@@ -216,7 +232,7 @@ export function initializeMarkdownEditor(editor) {
     const command = event.target.closest('[data-markdown-command]')?.dataset.markdownCommand;
     if (!command) return;
     if (command === 'mention') {
-      mentions?.start();
+      suggestions?.startMention();
       return;
     }
     if (richEditor) {
@@ -257,7 +273,7 @@ export function initializeMarkdownEditor(editor) {
   });
   field.addEventListener('input', schedulePreview);
   form.addEventListener('thread-reply-published', () => {
-    mentions?.close();
+    suggestions?.close();
     closeEmojiPicker?.();
     richEditor?.commands.clearContent(false);
     richEditor?.view.dom.removeAttribute('aria-invalid');
@@ -300,7 +316,7 @@ export function initializeMarkdownEditor(editor) {
       (richEditor?.view.dom || field).focus();
     });
     dialog.addEventListener('close', () => {
-      mentions?.close();
+      suggestions?.close();
       closeEmojiPicker?.();
       dialog.before(editor);
       fullscreen.setAttribute('aria-pressed', 'false');
@@ -398,8 +414,9 @@ function initializeEmojiPicker(editor, insert, onOpen) {
   return close;
 }
 
-let mentionListNumber = 0;
+let suggestionListNumber = 0;
 const mentionToken = /(?:^|[^a-z0-9_@/\\])@([\p{L}\p{M}\p{N}_-]{0,64})$/iu;
+const tagToken = /(?:^|[^a-z0-9_@#＃/\\?=&:%])[#＃]([\p{L}\p{M}\p{N}_.+-]{0,24})$/iu;
 
 function inMarkdownCode(before, line) {
   let fence = '';
@@ -419,24 +436,28 @@ function inMarkdownCode(before, line) {
   return ticks !== 0;
 }
 
-function mentionAtCaret(field, rich) {
+function suggestionToken(before, to, allowTag) {
+  const tag = allowTag ? tagToken.exec(before) : null;
+  const match = tag || mentionToken.exec(before);
+  if (!match) return;
+  const query = match[1];
+  return { type: tag ? 'tag' : 'mention', query, from: to - query.length - 1, to };
+}
+
+function suggestionAtCaret(field, rich) {
   if (rich) {
     const { selection } = rich.state;
     const { $cursor } = selection;
     if (!$cursor || rich.isActive('codeBlock') || rich.isActive('code') || rich.isActive('blockquote')) return;
     const before = $cursor.parent.textBetween(Math.max(0, $cursor.parentOffset - 132), $cursor.parentOffset, '\n', '\n');
-    const query = mentionToken.exec(before)?.[1];
-    if (query !== undefined) return { query, from: $cursor.pos - query.length - 1, to: $cursor.pos };
-    return;
+    return suggestionToken(before, $cursor.pos, !rich.isActive('link'));
   }
   if (field.readOnly || field.selectionStart !== field.selectionEnd) return;
   const to = field.selectionEnd;
   const startOfLine = field.value.lastIndexOf('\n', to - 1) + 1;
   const line = field.value.slice(startOfLine, to);
-  const query = mentionToken.exec(line)?.[1];
-  if (query !== undefined && !inMarkdownCode(field.value.slice(0, startOfLine), line)) {
-    return { query, from: to - query.length - 1, to };
-  }
+  const match = suggestionToken(line, to, !/\]\([^)]*$/.test(line));
+  if (match && !inMarkdownCode(field.value.slice(0, startOfLine), line)) return match;
 }
 
 function textareaCaretRect(field, offset) {
@@ -461,14 +482,16 @@ function textareaCaretRect(field, offset) {
   return { left: caret.left - field.scrollLeft, top: caret.top - field.scrollTop, bottom: caret.top + lineHeight - field.scrollTop };
 }
 
-function initializeMentions(editor, field, getRich, insert) {
+function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
   const popup = editor.querySelector('[data-markdown-mentions]');
   if (!popup?.showPopover) return;
+  const heading = popup.querySelector('.markdown-mentions-header');
   const list = popup.querySelector('[role="listbox"]');
   const status = popup.querySelector('[role="status"]');
-  const optionTemplate = popup.querySelector('template');
+  const mentionTemplate = popup.querySelector('[data-mention-option]');
+  const tagTemplate = popup.querySelector('[data-tag-option]');
   const viewport = window.visualViewport;
-  list.id = `markdown-mention-list-${++mentionListNumber}`;
+  list.id = `markdown-suggestion-list-${++suggestionListNumber}`;
   let control;
   let token;
   let composing = false;
@@ -503,6 +526,7 @@ function initializeMentions(editor, field, getRich, insert) {
     popupEvents?.abort();
     control?.removeAttribute('aria-controls');
     control?.removeAttribute('aria-activedescendant');
+    control?.removeAttribute('aria-autocomplete');
     if (popup.matches(':popover-open')) popup.hidePopover();
   }
 
@@ -520,10 +544,16 @@ function initializeMentions(editor, field, getRich, insert) {
     items = results;
     active = -1;
     control.removeAttribute('aria-activedescendant');
+    const tags = token.type === 'tag';
+    const optionTemplate = tags ? tagTemplate : mentionTemplate;
     list.replaceChildren(...items.map((item, index) => {
       const option = optionTemplate.content.firstElementChild.cloneNode(true);
       option.dataset.index = index;
       option.id = `${list.id}-${index}`;
+      if (tags) {
+        option.querySelector('strong').textContent = `#${item.label}`;
+        return option;
+      }
       option.querySelector('img').src = item.avatar;
       option.querySelector('strong').textContent = item.name || item.username;
       const label = option.querySelector('.markdown-mention-author');
@@ -543,13 +573,16 @@ function initializeMentions(editor, field, getRich, insert) {
     const rich = getRich();
     const input = rich?.view.dom || field;
     if (composing || rich?.view.composing || document.activeElement !== input) return;
-    const match = mentionAtCaret(field, rich);
+    const match = suggestionAtCaret(field, rich);
     if (!match) {
       close();
       return;
     }
-    if (token?.from === match.from && token.query === match.query) return;
+    if (token?.from === match.from && token.type === match.type && token.query === match.query) return;
     token = match;
+    const tags = match.type === 'tag';
+    heading.textContent = tags ? '选择标签' : '提到某人';
+    list.setAttribute('aria-label', tags ? '可选标签' : '可提及的用户');
     control = input;
     control.setAttribute('aria-autocomplete', 'list');
     control.setAttribute('aria-controls', list.id);
@@ -566,8 +599,8 @@ function initializeMentions(editor, field, getRich, insert) {
     }
     clearTimeout(timer);
     request?.abort();
-    const topic = popup.dataset.mentionTopic;
-    if (!topic && !match.query) {
+    const topic = tags ? '' : popup.dataset.mentionTopic;
+    if (!tags && !topic && !match.query) {
       render([], '输入用户名或昵称查找用户');
       return;
     }
@@ -575,28 +608,32 @@ function initializeMentions(editor, field, getRich, insert) {
     const lookup = async () => {
       const current = new AbortController();
       request = current;
-      const url = new URL(popup.dataset.markdownMentions, location.href);
+      const url = new URL(tags ? popup.dataset.markdownTags : popup.dataset.markdownMentions, location.href);
       if (topic) url.searchParams.set('topic', topic);
       if (match.query) url.searchParams.set('q', match.query);
       try {
         const response = await fetch(url, { signal: current.signal, redirect: 'error' });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const results = await response.json();
-        if (token === match) render(results, results.length ? '' : match.query ? '没有找到匹配的用户' : '输入用户名或昵称查找其他用户');
+        if (token === match) {
+          const empty = tags ? (match.query ? '没有找到匹配的标签' : '暂无可选标签')
+            : (match.query ? '没有找到匹配的用户' : '输入用户名或昵称查找其他用户');
+          render(results, results.length ? '' : empty);
+        }
       } catch {
-        if (token === match) render([], '暂时无法查找用户');
+        if (token === match) render([], tags ? '暂时无法查找标签' : '暂时无法查找用户');
       }
     };
     if (match.query) timer = setTimeout(lookup, 140);
     else lookup();
   }
 
-  function start() {
+  function startMention() {
     if (field.readOnly) return;
     const rich = getRich();
     if (rich) rich.view.focus();
     else field.focus();
-    if (mentionAtCaret(field, rich)) {
+    if (suggestionAtCaret(field, rich)?.type === 'mention') {
       update();
       return;
     }
@@ -610,11 +647,23 @@ function initializeMentions(editor, field, getRich, insert) {
   function choose(index) {
     const item = items[index];
     if (!token || !item) return;
-    const { from, to } = token;
+    const { type, from, to } = token;
     close();
     const rich = getRich();
     const nextCharacter = rich ? rich.state.doc.resolve(to).nodeAfter?.text?.[0] : field.value[to];
     const end = nextCharacter === ' ' ? to + 1 : to;
+    if (type === 'tag') {
+      if (rich) {
+        rich.chain().focus().insertContentAt({ from, to: end }, [
+          { type: 'text', text: `#${item.label}`, marks: [{ type: 'link', attrs: { href: item.path } }] },
+          { type: 'text', text: ' ' },
+        ]).run();
+      } else {
+        const label = item.label.replace(/[\\[\]*_~`<&]/g, '\\$&');
+        insertTagLink(`[#${label}](${item.path}) `, from, end);
+      }
+      return;
+    }
     const text = `@${item.username} `;
     if (rich) rich.chain().focus().insertContentAt({ from, to: end }, { type: 'text', text }).run();
     else insert(text, from, end);
@@ -659,7 +708,7 @@ function initializeMentions(editor, field, getRich, insert) {
     if (option) choose(Number(option.dataset.index));
   });
   editor.querySelector('[data-markdown-command="mention"]').hidden = false;
-  return { update, close, start };
+  return { update, close, startMention };
 }
 
 for (const editor of document.querySelectorAll('[data-markdown-editor]')) {

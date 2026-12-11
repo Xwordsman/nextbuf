@@ -497,14 +497,24 @@ func PageFromCursor(ctx context.Context, pool *pgxpool.Pool, feed FeedFilter, cu
 }
 
 func PopularTags(ctx context.Context, pool *pgxpool.Pool, home bool, readerID int64) ([]string, error) {
+	return findTags(ctx, pool, home, readerID, "", 9)
+}
+
+func MatchTags(ctx context.Context, pool *pgxpool.Pool, readerID int64, term string) ([]string, error) {
+	return findTags(ctx, pool, false, readerID, term, 10)
+}
+
+func findTags(ctx context.Context, pool *pgxpool.Pool, home bool, readerID int64, term string, limit int) ([]string, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT label FROM topics t JOIN nodes n ON n.id = t.node_id
 		CROSS JOIN LATERAL unnest(t.tags) AS tags(label)
 		WHERE `+PublicFilter+` AND (NOT $1 OR n.show_on_home) AND label <> ''
 		AND NOT EXISTS (SELECT 1 FROM user_node_blocks WHERE user_id = $2 AND node_id = t.node_id)
 		AND NOT EXISTS (SELECT 1 FROM topic_notification_preferences WHERE user_id = $2 AND topic_id = t.id AND level = 'muted')
-		GROUP BY label ORDER BY count(*) DESC, label LIMIT 9
-	`, home, readerID)
+		AND ($3 = '' OR strpos(lower(label), lower($3)) > 0)
+		GROUP BY label ORDER BY (lower(label) = lower($3)) DESC, starts_with(lower(label), lower($3)) DESC,
+			count(*) DESC, label LIMIT $4
+	`, home, readerID, term, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -411,6 +411,8 @@ func maintenanceRoute(path string) bool {
 	switch path {
 	case adminPHPMigrationPath:
 		return true
+	case forgotPasswordPath, resetPasswordPath:
+		return true
 	case siteLogoPath, siteFaviconPath, siteProfileCoverAsset, watermarkPreview:
 		return true
 	case adminPath, adminSiteSettingsPath, adminCommunityPagesPath, adminProfileCoverPath, adminSEOSettingsPath, adminLinkSettingsPath, adminTrustPath, adminRegistrationPath, adminPointsPath, adminTimePath, adminUploadPath, adminWatermarkPath, adminSearchPath, adminMailPath, adminMailPath + "/test", adminMailPreviewPath, adminSecurityPath, adminEntryPath, adminTOTPPath, adminReviewPath, adminPostingPath, adminThemesPath + "/install", "/login", "/logout", "/preferences/theme":

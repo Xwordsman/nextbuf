@@ -315,7 +315,7 @@ func (app *web) memberAccountError(w http.ResponseWriter, r *http.Request, actor
 
 func closeMemberAccount(ctx context.Context, tx pgx.Tx, id int64) error {
 	if _, err := tx.Exec(ctx, `UPDATE users SET account_closed_at = statement_timestamp(), display_name = '已注销用户',
-		password_hash = NULL, email = NULL, gmail_key = NULL, email_verified_at = NULL, avatar_key = NULL,
+		password_hash = NULL, email = NULL, gmail_key = NULL, email_verified_at = NULL, legacy_recovery_email_hash = NULL, avatar_key = NULL,
 		profile_title = '', profile_website = '', profile_company = '', profile_position = '', profile_location = '',
 		profile_bio = '', profile_signature = '', show_profile_title = false, show_joined_nodes = false,
 		show_online_status = false, show_profile_level = false,
@@ -326,6 +326,7 @@ func closeMemberAccount(ctx context.Context, tx pgx.Tx, id int64) error {
 		`DELETE FROM auth_sessions WHERE user_id = $1`,
 		`DELETE FROM admin_totp WHERE user_id = $1`,
 		`DELETE FROM pending_member_emails WHERE user_id = $1`,
+		`DELETE FROM pending_password_resets WHERE user_id = $1`,
 		`DELETE FROM online_members WHERE user_id = $1`,
 		`DELETE FROM badge_titles WHERE user_id = $1`,
 		`DELETE FROM oauth_clients WHERE owner_id = $1`,

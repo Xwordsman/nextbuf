@@ -46,6 +46,7 @@ const (
 type web struct {
 	store              store
 	registrationMail   *mail.Mailer
+	passwordResetMail  chan struct{}
 	trustedProxies     []netip.Prefix
 	httpSessionAddr    netip.AddrPort
 	searchLimiter      searchLimiter
@@ -71,8 +72,9 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	httpSessionAddr, _ := netip.ParseAddrPort(strings.TrimSpace(os.Getenv("NEXTBUF_HTTP_SESSION_ADDR")))
 	app := &web{
 		store: store{pool: pool}, registrationMail: mail.FromEnvironment(), trustedProxies: configuredTrustedProxies(),
-		httpSessionAddr: httpSessionAddr,
-		captcha:         configuredTurnstile(), themeFiles: configuredThemeFiles(), plugins: plugins.NewStore(pool, os.Getenv("NEXTBUF_PLUGIN_DIR")),
+		passwordResetMail: make(chan struct{}, 16),
+		httpSessionAddr:   httpSessionAddr,
+		captcha:           configuredTurnstile(), themeFiles: configuredThemeFiles(), plugins: plugins.NewStore(pool, os.Getenv("NEXTBUF_PLUGIN_DIR")),
 		live: hub, cache: cache,
 	}
 	mux := http.NewServeMux()
@@ -97,6 +99,7 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	registerPluginRoute(mux, "POST", markdownPreviewPath, app.memberOnly(app.previewMarkdown))
 	registerPluginRoute(mux, "POST", markdownEditablePath, app.memberOnly(app.previewMarkdown))
 	registerPluginRoute(mux, "GET", markdownMentionsPath, app.memberOnly(app.markdownMentionSuggestions))
+	registerPluginRoute(mux, "GET", markdownTagsPath, app.memberOnly(app.markdownTagSuggestions))
 	app.registerBlackhouseRoutes(mux)
 	registerPluginRoute(mux, "POST", onlineusers.PingPath, app.memberOnly(app.onlineUserActivity))
 	registerPluginRoute(mux, "GET", invite.Path, app.memberOnly(app.memberInvites))
@@ -148,6 +151,10 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	mux.HandleFunc("POST /setup", app.setup)
 	mux.HandleFunc("GET /login", app.login)
 	mux.HandleFunc("POST /login", app.login)
+	mux.HandleFunc("GET "+forgotPasswordPath, app.forgotPassword)
+	mux.HandleFunc("POST "+forgotPasswordPath, app.forgotPassword)
+	mux.HandleFunc("GET "+resetPasswordPath, app.resetPassword)
+	mux.HandleFunc("POST "+resetPasswordPath, app.resetPassword)
 	mux.HandleFunc("GET /register", app.register)
 	mux.HandleFunc("POST /register", app.register)
 	mux.HandleFunc("GET "+registrationVerifyPath, app.verifyRegistration)
