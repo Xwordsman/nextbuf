@@ -34,10 +34,14 @@ func TestBadgeRecipientUserCard(t *testing.T) {
 			if !strings.Contains(body, `class="badge-profile-link" href="/members/alice"`) {
 				t.Fatal("badge recipient is missing its profile link")
 			}
-			for _, marker := range []string{`data-user-card="alice"`, usercard.StylesheetURL, usercard.ScriptURL} {
+			for _, marker := range []string{`data-user-card="alice"`, `data-endpoint="` + usercard.Path + `"`} {
 				if found := strings.Contains(body, marker); found != tt.enabled {
 					t.Errorf("%s present = %t, want %t", marker, found, tt.enabled)
 				}
+			}
+			if !strings.Contains(body, forumAssets.style.path) || !strings.Contains(body, forumAssets.site.path) ||
+				strings.Contains(body, usercard.StylesheetURL) || strings.Contains(body, usercard.ScriptURL) {
+				t.Fatal("forum page must load the shared bundles")
 			}
 		})
 	}

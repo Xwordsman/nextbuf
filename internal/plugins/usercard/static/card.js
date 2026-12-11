@@ -3,6 +3,7 @@
 
   const selector = '[data-user-card]';
   const {endpoint, hoverDelay, leaveDelay} = document.currentScript.dataset;
+  if (!endpoint) return;
   const card = document.createElement('aside');
   card.className = 'member-card-popover';
   card.setAttribute('popover', 'manual');

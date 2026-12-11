@@ -6,7 +6,7 @@
 {{end}}
 
 {{define "topic-composer"}}
-<dialog id="topic-composer" class="topic-composer" aria-labelledby="topic-composer-title" data-topic-composer{{if .Site.Markdown.Enabled}} data-markdown-script="{{markdownScript}}" data-markdown-style="{{markdownStylesheet}}"{{end}}>
+<dialog id="topic-composer" class="topic-composer" aria-labelledby="topic-composer-title" data-topic-composer{{if .Site.Markdown.Enabled}} data-markdown-script="{{markdownScript}}" data-markdown-style="{{.Stylesheet}}"{{end}}>
   <div class="topic-composer-resize" role="separator" tabindex="0" aria-label="调整发帖窗口高度" aria-orientation="horizontal" aria-controls="topic-composer-content" data-composer-resize></div>
   <header class="topic-composer-header">
     <h2 id="topic-composer-title" tabindex="-1">{{template "icon-edit"}} 发布主题</h2>

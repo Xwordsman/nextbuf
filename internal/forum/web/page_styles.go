@@ -7,14 +7,8 @@ import (
 	"nextbuf/internal/plugins/checkin"
 	"nextbuf/internal/plugins/invite"
 	"nextbuf/internal/plugins/markdown"
-	"nextbuf/internal/plugins/oauth"
 	"nextbuf/internal/plugins/onlineusers"
-	"nextbuf/internal/plugins/pay"
-	"nextbuf/internal/plugins/postenhance"
-	"nextbuf/internal/plugins/tip"
-	"nextbuf/internal/plugins/usercard"
 	"nextbuf/internal/plugins/verify"
-	defaulttheme "nextbuf/internal/themes/default"
 )
 
 func (data view) PageStyles() []string {
@@ -30,19 +24,8 @@ func (data view) PageStyles() []string {
 		}
 	}
 
-	if !data.IsAuthPage() {
-		add(data.IsHomeFeed(), defaulttheme.HomeStylesheetURL)
-		add(data.Site.Verification.Enabled && !data.AdminPage, verify.BadgeStylesheetURL)
-		add(data.IsAdsPage() || data.Kind == "admin-ads" || data.Site.Ads.Enabled && (data.Kind == "list" || data.Kind == "thread"), ads.StylesheetURL)
-		if data.IsVerificationPage() {
-			link(verify.StylesheetURL)
-		}
-		if data.IsPayPortal() {
-			link(pay.StylesheetURL)
-		}
-		if data.IsOAuthPortal() {
-			link(oauth.StylesheetURL)
-		}
+	if data.AdminPage {
+		add(data.Kind == "admin-ads", ads.StylesheetURL)
 		switch data.Kind {
 		case "admin-verification", "admin-verification-review":
 			link(verify.AdminStylesheetURL)
@@ -60,16 +43,8 @@ func (data view) PageStyles() []string {
 		}
 		add(data.ShowOnlineUsers, onlineusers.StylesheetURL)
 		link(data.Site.OnlineUsers.DotStylesheet())
-		if data.Kind == "thread" {
-			switch data.Enhancement.Config.Kind {
-			case "poll", "bounty", "lottery", "redpacket":
-				link(postenhance.ActivityPanelsStylesheetURL)
-			}
-		}
-		add(data.Site.Open && data.Site.UserCardEnabled && !data.AdminPage && data.Kind != "maintenance", usercard.StylesheetURL)
-		if data.Kind == "admin-shop" || shopEnabled(data.Site) {
-			link("/assets/plugins/shop/shop.css")
-		}
+		add(data.Kind == "admin-shop" || shopEnabled(data.Site), shopStylesheetURL)
+		add(data.CanManageBlackhouse(), blackhouse.StylesheetURL)
 	}
 	link(data.AppearanceCSS)
 	switch data.Kind {
@@ -83,15 +58,6 @@ func (data view) PageStyles() []string {
 		if data.ThreadManagement.Action == "highlight" {
 			link(topicHighlightAsset(data.ThreadManagement.Highlight.PreviewColor()))
 		}
-	}
-	if !data.IsAuthPage() {
-		switch data.Kind {
-		case "blackhouse", "blackhouse-manage", "list", "thread", "profile":
-			link(blackhouse.StylesheetURL)
-		default:
-			add(data.CanManageBlackhouse(), blackhouse.StylesheetURL)
-		}
-		add(data.Kind == "tip" || data.Kind == "thread" && data.ShowTipTotals(), tip.StylesheetURL)
 	}
 	return urls
 }

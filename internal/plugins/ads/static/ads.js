@@ -1,4 +1,5 @@
 (() => {
+  if (!document.querySelector('[data-ad-click], [data-ad-impression], [data-ad-rotate], #feed-results, #thread-posts')) return;
   const reportClick = (event) => {
     if (event.defaultPrevented || event.button !== (event.type === 'auxclick' ? 1 : 0)) return;
     const link = event.target.closest?.('a[data-ad-click]');

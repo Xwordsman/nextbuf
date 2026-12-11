@@ -2,28 +2,9 @@
 <html lang="zh-CN"{{if .IsAuthPage}} class="auth-document"{{end}} data-theme="{{.ThemeMode}}" data-avatar-shape="{{.Site.AvatarShape}}" data-online-dot-pulse="{{.Site.OnlineUsers.DotPulse}}">
 <head>
   {{template "head" .PageTitle}}
+  <link rel="stylesheet" href="{{.Stylesheet}}">
   {{- range .PageStyles}}
   <link rel="stylesheet" href="{{.}}">
-  {{- end}}
-  {{- if not .IsAuthPage}}
-  {{- if or .IsAdsPage (eq .Kind "admin-ads")}}
-  <script src="{{promotionPortalScript}}" defer></script>
-  {{- end}}
-  {{- if and .Site.Ads.Enabled (eq .Kind "list" "thread")}}
-  <script src="{{adPlacementScript}}" defer></script>
-  {{- end}}
-  {{- if .IsPayPortal}}
-  <script src="{{payPortalScript}}" defer></script>
-  {{- end}}
-  {{- if .IsOAuthPortal}}
-  <script src="{{oauthPortalScript}}" defer></script>
-  {{- end}}
-  {{- if and .Site.Open .Site.CheckIn.Enabled (ne .Kind "maintenance") (ne .Kind "checkin")}}
-  <script src="{{checkInDialogScript}}" defer></script>
-  {{- end}}
-  {{- if and .Site.Open .Site.UserCardEnabled (not .AdminPage) (ne .Kind "maintenance")}}
-  <script src="{{userCardScript}}" data-endpoint="{{userCardPath}}" data-hover-delay="{{.Site.UserCard.HoverMS}}" data-leave-delay="{{.Site.UserCard.LeaveMS}}" defer></script>
-  {{- end}}
   {{- end}}
   {{- if .MetaKeywords}}
   <meta name="keywords" content="{{.MetaKeywords}}">
@@ -40,93 +21,40 @@
   {{- with .Canonical}}
   <link rel="canonical" href="{{.}}">
   {{- end}}
-  <script src="{{navigationProgressScript}}" defer></script>
   {{- if or .Form.CaptchaKey .Registration.CaptchaKey}}
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
   {{- end}}
-  {{- if not .IsAuthPage}}
-  <script src="{{accountScript}}" defer></script>
-  {{- if .ShowAuthDialog}}
-  <script src="{{authDialogScript}}" defer></script>
+  <script src="{{forumScript}}"{{if and .Site.Open .Site.UserCardEnabled (not .IsAuthPage) (not .AdminPage) (ne .Kind "maintenance")}} data-endpoint="{{userCardPath}}" data-hover-delay="{{.Site.UserCard.HoverMS}}" data-leave-delay="{{.Site.UserCard.LeaveMS}}"{{end}} defer></script>
+  {{- if eq .Kind "thread"}}
+  <script src="{{forumThreadScript}}" defer></script>
+  {{- else}}
+  {{- if or (and .CurrentNodeMembership.ID .User.CanReport) (eq .Kind "report-post")}}
+  <script src="{{threadReportScript}}" defer></script>
   {{- end}}
-  {{- if and .Site.Open (ne .Kind "maintenance") (or .User.ID .LiveFeedSnapshot .LiveThreadBaseline)}}
-  <script src="{{realtimeScript}}" defer></script>
+  {{- if and (eq .Kind "thread-management") (eq .ThreadManagement.Action "highlight")}}
+  <script src="{{threadHighlightScript}}" defer></script>
   {{- end}}
-  {{- if and .User.ID .Site.Open (ne .Kind "maintenance")}}
-  <script src="{{privatePanelScript}}" defer></script>
   {{- end}}
-  {{- if or .ActivitySuccess .IsMemberSettings (eq .Kind "thread") .AdminPage .CurrentNodeMembership.ID .CanManageBlackhouse}}
-  <script src="{{activityToastScript}}" defer></script>
+  {{- if and (not .IsAuthPage) (or .User.ID .CanManageBlackhouse)}}
+  <script src="{{forumMemberScript}}"{{if .OnlineHeartbeat}} data-endpoint="{{onlineUsersPingPath}}"{{end}}{{with .AutomaticCheckInDay}} data-day="{{.}}"{{end}} defer></script>
   {{- end}}
   {{- if .AdminPage}}
   <script src="{{adminSettingsScript}}" defer></script>
   {{- end}}
-  {{- if .CanManageBlackhouse}}
-  <script src="{{blackhouseScript}}" defer></script>
-  {{- end}}
-  {{- if eq .MemberSettings.Active.Path "/preferences" "/preferences/profile" "/preferences/privacy" "/preferences/general" "/preferences/notifications"}}
-  <script src="{{memberAccountScript}}" defer></script>
+  {{- if eq .Kind "admin-link-settings"}}
+  <script src="{{linkSettingsScript}}" defer></script>
   {{- end}}
   {{- if .ShowMarkdownEditor}}
   <script src="{{markdownScript}}" type="module"></script>
   {{- end}}
-  {{- if or .ShowTopicComposer (eq .Kind "new-topic")}}
-  <script src="{{topicComposerScript}}" defer></script>
+  {{- if or .IsAdsPage (eq .Kind "admin-ads")}}
+  <script src="{{promotionPortalScript}}" defer></script>
   {{- end}}
-  {{- if .OnlineHeartbeat}}
-  <script src="{{onlineUsersScript}}" data-endpoint="{{onlineUsersPingPath}}" defer></script>
+  {{- if .IsPayPortal}}
+  <script src="{{payPortalScript}}" defer></script>
   {{- end}}
-  {{- with .AutomaticCheckInDay}}
-  <script src="{{automaticCheckInScript}}" data-day="{{.}}" defer></script>
-  {{- end}}
-  {{- if eq .Kind "list"}}
-  <script src="{{feedScript}}" defer></script>
-  {{- end}}
-  {{- if and .CurrentNodeMembership.ID .User.CanReport}}
-  <script src="{{threadReportScript}}" defer></script>
-  {{- end}}
-  {{- if eq .Kind "admin-link-settings"}}
-  <script src="{{linkSettingsScript}}" defer></script>
-  {{- end}}
-  {{- if eq .Kind "community-access"}}
-  <script src="{{communityAccessScript}}" defer></script>
-  {{- end}}
-  {{- if .TimelineEnd.Position}}
-  <script src="{{timelineScript}}" defer></script>
-  {{- end}}
-  {{- if eq .Kind "thread"}}
-  {{- if .CanOpenTipDialog}}
-  <script src="{{tipScript}}" defer></script>
-  {{- end}}
-  {{- if .User.CanReplyTo .Topic}}
-  <script src="{{threadReplyScript}}" defer></script>
-  {{- end}}
-  <script src="{{replyActionsScript}}" defer></script>
-  {{- if and .ThreadManagement.Staff (not .Topic.Deleted)}}
-  <script src="{{threadMoveScript}}" defer></script>
-  {{- end}}
-  {{- if and .User.CanReport (not .Topic.Hidden) (not .Topic.Deleted)}}
-  <script src="{{threadReportScript}}" defer></script>
-  {{- end}}
-  {{- if and .Posts (not .Topic.Hidden) (not .Topic.Deleted)}}
-  <script src="{{threadShareScript}}" type="module"></script>
-  {{- end}}
-  {{- end}}
-  {{- if or (and (eq .Kind "thread") .CanHighlightThread) (and (eq .Kind "thread-management") (eq .ThreadManagement.Action "highlight"))}}
-  <script src="{{threadHighlightScript}}" defer></script>
-  {{- end}}
-  {{- if and (eq .Kind "thread") (eq .Enhancement.Config.Kind "lottery")}}
-  <script src="{{lotteryDetailScript}}" defer></script>
-  {{- end}}
-  {{- if and (eq .Kind "thread") .User.ID (not .Topic.Hidden) (not .Topic.Deleted) (not .PreviewThemeName)}}
-  <script src="{{trustReadingScript}}" defer></script>
-  {{- end}}
-  {{- if .Posts}}
-  <script src="{{threadScrollScript}}" defer></script>
-  {{- end}}
-  {{- if .RelatedTopics}}
-  <script src="{{threadRelatedScript}}" defer></script>
-  {{- end}}
+  {{- if .IsOAuthPortal}}
+  <script src="{{oauthPortalScript}}" defer></script>
   {{- end}}
 </head>
 <body class="forum-site{{if .IsAuthPage}} auth-site{{else if .IsHomeFeed}} home-feed{{end}}">

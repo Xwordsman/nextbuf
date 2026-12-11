@@ -179,6 +179,7 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	mux.HandleFunc("POST "+followPath+"{username}", app.memberOnly(app.followMember))
 	avatars.RegisterAssets(mux)
 	defaulttheme.RegisterAssets(mux)
+	registerForumAssets(mux)
 	ads.RegisterAssets(mux)
 	checkin.RegisterAssets(mux)
 	markdown.RegisterAssets(mux)

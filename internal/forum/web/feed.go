@@ -164,6 +164,14 @@ func (app *web) list(w http.ResponseWriter, r *http.Request, order string) {
 		app.databaseError(w, r, err)
 		return
 	}
+	if order == "" && tag == "" && r.PathValue("page") == "" && (r.URL.Path == "/" || slug != "" && r.URL.EscapedPath() == path) {
+		var hit bool
+		r, hit = app.cachedPublicPage(w, r.WithContext(ctx), actor, 0)
+		if hit {
+			return
+		}
+		ctx = r.Context()
+	}
 	homeOrder := actor.Preferences.Home
 	if r.Method != http.MethodPost && r.URL.Path == "/" && r.URL.RawQuery == "" {
 		switch homeOrder {

@@ -67,6 +67,14 @@ func (app *web) thread(w http.ResponseWriter, r *http.Request) {
 		}{count, firstReplyLocation(r, topicID, first, true)})
 		return
 	}
+	if currentSite(r).Links.TopicPath(topicID) == r.URL.EscapedPath() {
+		var hit bool
+		r, hit = app.cachedPublicPage(w, r.WithContext(ctx), actor, topicID)
+		if hit {
+			return
+		}
+		ctx = r.Context()
+	}
 	topic, err := topics.Find(ctx, app.store.pool, topicID, actor.topicReader())
 	if errors.Is(err, pgx.ErrNoRows) {
 		app.problem(w, r, http.StatusNotFound)

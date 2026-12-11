@@ -382,6 +382,12 @@ func (a Ad) ImpressionURL() string {
 	return fmt.Sprintf("%s/impression/%s/%d", Path, a.Placement, a.ID)
 }
 
+func HasActiveFeed(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
+	var present bool
+	err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ad_campaigns a WHERE a.kind='feed' AND `+active+`)`).Scan(&present)
+	return present, err
+}
+
 func Select(ctx context.Context, pool *pgxpool.Pool, s Settings, placement string, offset int64, limit int) ([]Ad, error) {
 	kinds := s.placementKinds(placement)
 	if len(kinds) == 0 || limit <= 0 {

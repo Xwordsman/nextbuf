@@ -92,9 +92,7 @@ func (app *web) registerShopRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+adminShopPath, app.adminOnly(privateRoute(app.adminShop)))
 	mux.HandleFunc("POST "+adminShopPath+"/page/{page}", app.adminOnly(privateRoute(app.adminShop)))
 	mux.HandleFunc("POST "+adminShopPath+"/product/{id}", app.adminOnly(privateRoute(app.adminShop)))
-	mux.HandleFunc("GET /assets/plugins/shop/shop.css", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, shop.Files, "static/shop.css")
-	})
+	mux.HandleFunc("GET "+shopStylesheetURL, serveShopStylesheet)
 }
 
 func pluginPage(r *http.Request) int64 {

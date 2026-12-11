@@ -359,7 +359,8 @@ func (app *web) render(w http.ResponseWriter, r *http.Request, status int, data 
 	if r.Method == http.MethodPost && data.Kind != "thread" && data.Kind != "new-topic" && data.Kind != "edit-post" && data.Kind != "register" && data.Kind != "report-post" && data.Kind != "thread-management" {
 		data.ReturnURL = "/login"
 	}
-	renderPage(w, r, status, "forum.html", data)
+	body := renderPage(w, r, status, "forum.html", data)
+	app.savePublicPage(w, r, status, data, body)
 }
 
 // A new document lets the browser navigate to a validated callback without
@@ -370,14 +371,15 @@ func continueToCallback(w http.ResponseWriter, r *http.Request, destination stri
 	renderPage(w, r, http.StatusOK, "plugin-callback.html", destination)
 }
 
-func renderPage(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
+func renderPage(w http.ResponseWriter, r *http.Request, status int, name string, data any) string {
 	var body strings.Builder
 	if err := pageTemplates.ExecuteTemplate(&body, name, data); err != nil {
 		slog.ErrorContext(r.Context(), "render page", "route", r.Pattern, "error", err)
 		http.Error(w, "页面暂时无法加载", http.StatusInternalServerError)
-		return
+		return ""
 	}
 	writePage(w, status, body.String())
+	return body.String()
 }
 
 func writePage(w http.ResponseWriter, status int, body string) {

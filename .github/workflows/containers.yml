@@ -88,21 +88,27 @@ jobs:
       - name: Verify Redis authentication, cache reads, and database fallback
         run: |
           site_url=http://127.0.0.1:8223
+          stats_url="$site_url/?cache-probe=stats"
           redis() { docker compose exec -T redis redis-cli --raw "$@"; }
           key=nextbuf:feed-stats:v1:Asia/Shanghai
           docker compose exec -T redis env -u REDISCLI_AUTH redis-cli ping | grep -Fq 'NOAUTH'
           test "$(redis ping)" = PONG
+          curl --fail --silent --show-error "$site_url/" --output /dev/null
+          curl --fail --silent --show-error "$site_url/" --dump-header /tmp/nextbuf-cache-headers --output /dev/null
+          grep -Fiq 'Server-Timing: nextbuf_page_cache;desc=HIT' /tmp/nextbuf-cache-headers
           redis del "$key"
-          curl --fail --silent --show-error "$site_url/" --output /tmp/nextbuf-uncached.html
+          curl --fail --silent --show-error "$stats_url" --output /tmp/nextbuf-uncached.html
           ttl=$(redis ttl "$key")
           test "$ttl" -gt 0
           test "$ttl" -le 30
           cached=$(redis get "$key" | jq -ec '.Members = 123456789')
           test "$(redis set "$key" "$cached" EX 30)" = OK
-          curl --fail --silent --show-error "$site_url/" --output /tmp/nextbuf-cached.html
+          curl --fail --silent --show-error "$stats_url" --output /tmp/nextbuf-cached.html
           grep -Fq '<div class="stat-box-value mono">123456789</div>' /tmp/nextbuf-cached.html
           docker compose stop redis
           curl --fail --silent --show-error "$site_url/" --output /tmp/nextbuf-fallback.html
+          grep -Fq 'NextBuf CI' /tmp/nextbuf-fallback.html
+          curl --fail --silent --show-error "$stats_url" --output /tmp/nextbuf-fallback.html
           grep -Fq 'NextBuf CI' /tmp/nextbuf-fallback.html
           if grep -Fq '<div class="stat-box-value mono">123456789</div>' /tmp/nextbuf-fallback.html; then
             exit 1
