@@ -21,7 +21,9 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     sort -u /tmp/nextbuf-modules | while read -r module directory; do \
       [ -n "$module" ] || continue; \
       mkdir -p "/out/notices/go/$module"; \
-      cp "$directory/LICENSE" "/out/notices/go/$module/"; \
+      license="$directory/LICENSE"; \
+      if [ ! -f "$license" ]; then license="$directory/LICENSE.txt"; fi; \
+      cp "$license" "/out/notices/go/$module/"; \
       if [ -f "$directory/PATENTS" ]; then cp "$directory/PATENTS" "/out/notices/go/$module/"; fi; \
     done; \
     cp internal/forum/avatars/LICENSE /out/notices/assets/wave-avatars.LICENSE; \

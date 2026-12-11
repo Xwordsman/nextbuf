@@ -8,13 +8,13 @@ NextBuf 是一个用 Go 和 PostgreSQL 构建的论坛。首次部署通过网�
 
 ```sh
 mkdir -p nextbuf && cd nextbuf
-curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.0/compose.yml
-curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.0/.env.example
+curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.1/compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.1/.env.example
 cp .env.example .env
 chmod 600 .env
 ```
 
-在 `.env` 填好 `NEXTBUF_DB_PASSWORD`。可以用 `openssl rand -hex 24` 生成密码。启动服务后打开本机的 `http://localhost:8223/`，填写站点名称并创建管理员。
+在 `.env` 中分别填写 `NEXTBUF_DB_PASSWORD` 和 `NEXTBUF_REDIS_PASSWORD`。每个密码都可以用一次 `openssl rand -hex 24` 独立生成。启动服务后打开本机的 `http://localhost:8223/`，填写站点名称并创建管理员。
 
 ```sh
 docker compose pull
@@ -25,6 +25,8 @@ Compose 默认只将论坛端口发布到宿主机的 `127.0.0.1:8223`。在远�
 
 ### 持久化与升级
 
+官方 Compose 包含 Redis，用于缓存公开主题列表右侧的社区统计，缓存保留 30 秒。Redis 使用密码认证，只通过 Compose 内部网络访问。缓存可在重启后随请求重建，运行中 Redis 不可用时论坛从数据库读取统计。
+
 | Compose 卷 | 内容 |
 | --- | --- |
 | `nextbuf-postgres` | PostgreSQL 数据，包括账号、主题、站点设置和插件配置 |
@@ -32,6 +34,8 @@ Compose 默认只将论坛端口发布到宿主机的 `127.0.0.1:8223`。在远�
 | `nextbuf-data` | 安装的主题和第三方插件文件 |
 
 升级前备份数据库、上传、主题插件数据和 `.env`。使用 `latest` 时执行 `docker compose pull nextbuf` 和 `docker compose up -d --wait` 来获取并启动最新正式版。需要固定版本时，在 `.env` 中把 `NEXTBUF_IMAGE` 设为对应的版本标签，再执行同样的命令。程序启动时应用数据库迁移。日常重启保留三个数据卷。`docker compose down --volumes` 会删除这些卷，只适用于要清空的环境。
+
+从 Go 版 `v2.0.0` 升级时，将新 `compose.yml` 更新到原部署目录，沿用原 Compose 项目名、数据库密码和数据卷。在原 `.env` 追加 `NEXTBUF_REDIS_PASSWORD`，然后执行 `docker compose pull` 和 `docker compose up -d --wait`。
 
 `v2.0.0` 使用 Go 版的数据库结构。已有 Next.js 或 PHP 站点需要单独迁移数据，新安装应使用空库。Next.js 源码和历史版本可以从原仓库查看。 [旧版源码](https://github.com/Xwordsman/nextbuf/tree/legacy/nextjs) · [旧版 v1.0.2](https://github.com/Xwordsman/nextbuf/releases/tag/v1.0.2)
 
@@ -49,6 +53,8 @@ docker run -d --name nextbuf-postgres -e POSTGRES_USER=nextbuf -e POSTGRES_PASSW
 $env:DATABASE_URL = 'postgres://nextbuf:nextbuf@127.0.0.1:5432/nextbuf?sslmode=disable'
 go run ./cmd/nextbuf serve
 ```
+
+直接运行 Go 二进制时，可通过 `NEXTBUF_REDIS_ADDR` 和 `NEXTBUF_REDIS_PASSWORD` 接入已有 Redis。未设置 Redis 地址时，主题列表从数据库读取统计。
 
 服务启动时应用数据库迁移。本地预览固定使用端口 `8223`。首次打开首页会进入安装向导。填写站点名称、管理员用户名和密码，完成后可用刚创建的账号登录，并在「综合讨论」节点发第一篇主题。 [本地首页](http://localhost:8223/)
 

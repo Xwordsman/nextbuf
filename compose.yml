@@ -5,9 +5,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgres://nextbuf@db:5432/nextbuf?sslmode=disable
       PGPASSWORD: ${NEXTBUF_DB_PASSWORD:?Set NEXTBUF_DB_PASSWORD in .env}
+      NEXTBUF_REDIS_ADDR: redis:6379
+      NEXTBUF_REDIS_PASSWORD: ${NEXTBUF_REDIS_PASSWORD:?Set NEXTBUF_REDIS_PASSWORD in .env}
       NEXTBUF_TRUSTED_PROXIES: ${NEXTBUF_TRUSTED_PROXIES:-}
       NEXTBUF_TURNSTILE_SITE_KEY: ${NEXTBUF_TURNSTILE_SITE_KEY:-}
       NEXTBUF_TURNSTILE_SECRET_KEY: ${NEXTBUF_TURNSTILE_SECRET_KEY:-}
@@ -34,6 +38,31 @@ services:
       - nextbuf-postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nextbuf -d nextbuf"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${NEXTBUF_REDIS_PASSWORD:?Set NEXTBUF_REDIS_PASSWORD in .env}
+    command:
+      - redis-server
+      - --requirepass
+      - ${NEXTBUF_REDIS_PASSWORD:?Set NEXTBUF_REDIS_PASSWORD in .env}
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - allkeys-lru
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
       interval: 5s
       timeout: 3s
       retries: 12

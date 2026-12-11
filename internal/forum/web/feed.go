@@ -458,7 +458,7 @@ func (app *web) list(w http.ResponseWriter, r *http.Request, order string) {
 		renderPage(w, r, http.StatusOK, "feed-results", data)
 		return
 	}
-	data.Stats, err = topics.Stats(ctx, app.store.pool, site.Time.Zone)
+	data.Stats, err = app.feedStats(ctx, site.Time.Zone)
 	if err != nil {
 		app.databaseError(w, r, err)
 		return

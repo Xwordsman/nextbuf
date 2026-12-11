@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
 	"nextbuf/internal/database"
 	"nextbuf/internal/forum/badges"
@@ -90,9 +91,21 @@ func run(ctx context.Context, args []string) error {
 	}
 	serveCtx, stopServing := context.WithCancel(ctx)
 	defer stopServing()
+	var cache *redis.Client
+	if redisAddr := os.Getenv("NEXTBUF_REDIS_ADDR"); redisAddr != "" {
+		cache = redis.NewClient(&redis.Options{
+			Addr:                  redisAddr,
+			Password:              os.Getenv("NEXTBUF_REDIS_PASSWORD"),
+			DialTimeout:           50 * time.Millisecond,
+			MaxRetries:            -1,
+			DialerRetries:         1,
+			ContextTimeoutEnabled: true,
+		})
+		defer cache.Close()
+	}
 	server := &http.Server{
 		Addr:              addr,
-		Handler:           web.NewRealtimeHandler(serveCtx, pool),
+		Handler:           web.NewRealtimeHandler(serveCtx, pool, cache),
 		BaseContext:       func(net.Listener) context.Context { return serveCtx },
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

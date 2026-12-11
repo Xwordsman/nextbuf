@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
 	"nextbuf/internal/forum/avatars"
 	"nextbuf/internal/forum/mail"
@@ -50,23 +51,24 @@ type web struct {
 	themeFiles       *themes.Files
 	plugins          *plugins.Store
 	live             *liveHub
+	cache            *redis.Client
 }
 
 func NewHandler(pool *pgxpool.Pool) http.Handler {
-	return newHandler(pool, nil)
+	return newHandler(pool, nil, nil)
 }
 
-func NewRealtimeHandler(ctx context.Context, pool *pgxpool.Pool) http.Handler {
+func NewRealtimeHandler(ctx context.Context, pool *pgxpool.Pool, cache *redis.Client) http.Handler {
 	hub := &liveHub{subscribers: make(map[string]map[*liveSubscriber]uint32)}
 	go hub.listen(ctx, pool)
-	return newHandler(pool, hub)
+	return newHandler(pool, hub, cache)
 }
 
-func newHandler(pool *pgxpool.Pool, hub *liveHub) http.Handler {
+func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Handler {
 	app := &web{
 		store: store{pool: pool}, registrationMail: mail.FromEnvironment(), trustedProxies: configuredTrustedProxies(),
 		captcha: configuredTurnstile(), themeFiles: configuredThemeFiles(), plugins: plugins.NewStore(pool, os.Getenv("NEXTBUF_PLUGIN_DIR")),
-		live: hub,
+		live: hub, cache: cache,
 	}
 	mux := http.NewServeMux()
 	originProtection := http.NewCrossOriginProtection()
