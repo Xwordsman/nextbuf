@@ -225,7 +225,7 @@
       <div class="form-field">
         <label for="member-new-secret">重置登录密码</label>
         <input id="member-new-secret" name="password" type="password" autocomplete="new-password" aria-describedby="member-secret-help{{if index $form.Errors `password`}} member-secret-error{{end}}"{{if index $form.Errors `password`}} aria-invalid="true"{{end}}>
-        <p class="field-hint" id="member-secret-help">留空可保持现有密码。新密码至少 12 个字符，保存后该账号需重新登录。</p>
+        <p class="field-hint" id="member-secret-help">留空可保持现有密码。新密码至少 6 个字符，保存后该账号需重新登录。</p>
         {{with index $form.Errors "password"}}<p class="form-error" id="member-secret-error">{{.}}</p>{{end}}
       </div>
       <div class="form-field">

@@ -8,8 +8,8 @@ NextBuf 是一个用 Go 和 PostgreSQL 构建的论坛。首次部署通过网�
 
 ```sh
 mkdir -p nextbuf && cd nextbuf
-curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.1/compose.yml
-curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.1/.env.example
+curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.2/compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.2/.env.example
 cp .env.example .env
 chmod 600 .env
 ```

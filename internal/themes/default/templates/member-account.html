@@ -150,8 +150,8 @@
   <form class="account-form" action="/preferences" method="post">
     <input type="hidden" name="action" value="password">
     {{template "member-account-credentials" $account}}
-    <label class="form-field">新密码<input type="password" name="new_credential" autocomplete="new-password" required minlength="12"></label>
-    <label class="form-field">确认新密码<input type="password" name="confirm_credential" autocomplete="new-password" required minlength="12"></label>
+    <label class="form-field">新密码<input type="password" name="new_credential" autocomplete="new-password" required minlength="6"></label>
+    <label class="form-field">确认新密码<input type="password" name="confirm_credential" autocomplete="new-password" required minlength="6"></label>
     <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary">保存密码</button></div>
   </form>
   {{else}}

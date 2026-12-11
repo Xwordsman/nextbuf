@@ -50,7 +50,15 @@ jobs:
             --write-out '%{http_code}' --location "$site_url/")
           test "$installer_status" = 200
           grep -F '安装 NextBuf' /tmp/nextbuf-setup.html
-          setup_pass=$(openssl rand -hex 24)
+          grep -Fq 'minlength="6"' /tmp/nextbuf-setup.html
+          setup_pass=$(openssl rand -hex 3)
+          short_pass=${setup_pass:0:5}
+          short_status=$(curl --silent --show-error --output /tmp/nextbuf-setup-error.html --write-out '%{http_code}' \
+            --data-urlencode 'site_name=NextBuf CI' --data-urlencode 'username=nextbuf_ci' \
+            --data-urlencode "password=$short_pass" --data-urlencode "confirm_password=$short_pass" \
+            "$site_url/setup")
+          test "$short_status" = 422
+          grep -Fq '密码至少需要 6 个字符' /tmp/nextbuf-setup-error.html
           setup_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             --data-urlencode 'site_name=NextBuf CI' --data-urlencode 'username=nextbuf_ci' \
             --data-urlencode "password=$setup_pass" --data-urlencode "confirm_password=$setup_pass" \

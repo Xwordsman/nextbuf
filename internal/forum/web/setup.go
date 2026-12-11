@@ -88,8 +88,8 @@ func validateCredentials(issues map[string]string, username, password, confirmat
 }
 
 func validatePassword(issues map[string]string, password, confirmation string) {
-	if !utf8.ValidString(password) || utf8.RuneCountInString(password) < 12 || len(password) > 72 {
-		issues["password"] = "密码至少需要 12 个字符，且最多 72 字节。"
+	if !utf8.ValidString(password) || utf8.RuneCountInString(password) < 6 || len(password) > 72 {
+		issues["password"] = "密码至少需要 6 个字符，且最多 72 字节。"
 	}
 	if password != confirmation {
 		issues["confirm_password"] = "两次输入的密码不一致。"
