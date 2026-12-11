@@ -13,7 +13,7 @@ import (
 
 // Claim pays a share of an immediate packet. The caller holds the topic and activity locks.
 func Claim(ctx context.Context, tx pgx.Tx, a Activity, userID, postID int64) (bool, error) {
-	if a.Config.Kind != Redpacket || a.Config.DrawsPacket() || !a.Open() || a.RemainingCount == 0 {
+	if a.Config.Kind != Redpacket || a.Config.DrawsPacket() || a.Config.LegacyPacketUnavailable || !a.Open() || a.RemainingCount == 0 {
 		return false, ErrClosed
 	}
 	if userID == a.OwnerID {
@@ -65,7 +65,7 @@ func OnReply(ctx context.Context, tx pgx.Tx, topicID, actorID, postID int64) (Pa
 		}
 		return PacketReplyNone, err
 	}
-	if !a.Open() || a.Config.Entry != PacketOnReply {
+	if !a.Open() || a.Config.LegacyPacketUnavailable || a.Config.Entry != PacketOnReply {
 		return PacketReplyNone, nil
 	}
 	var denied bool

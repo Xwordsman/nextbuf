@@ -78,26 +78,27 @@ type Prize struct {
 }
 
 type Config struct {
-	Kind               string
-	Hours              int
-	Choices            int
-	Results            string
-	Options            []string
-	Amount             int64
-	Count              int
-	Entry              string
-	Random             bool
-	CreateCost         int64
-	Prizes             []Prize
-	DrawAt             *time.Time `json:",omitempty"`
-	MinTrust           int        `json:",omitempty"`
-	MinPeople          int        `json:",omitempty"`
-	MaxPeople          int        `json:",omitempty"`
-	MinTickets         int        `json:",omitempty"`
-	MaxTickets         int        `json:",omitempty"`
-	LegacyManualDraw   bool       `json:",omitempty"`
-	LegacyReply        string     `json:",omitempty"`
-	LegacyPacketShares []int64    `json:",omitempty"`
+	Kind                    string
+	Hours                   int
+	Choices                 int
+	Results                 string
+	Options                 []string
+	Amount                  int64
+	Count                   int
+	Entry                   string
+	Random                  bool
+	CreateCost              int64
+	Prizes                  []Prize
+	DrawAt                  *time.Time `json:",omitempty"`
+	MinTrust                int        `json:",omitempty"`
+	MinPeople               int        `json:",omitempty"`
+	MaxPeople               int        `json:",omitempty"`
+	MinTickets              int        `json:",omitempty"`
+	MaxTickets              int        `json:",omitempty"`
+	LegacyManualDraw        bool       `json:",omitempty"`
+	LegacyReply             string     `json:",omitempty"`
+	LegacyPacketShares      []int64    `json:",omitempty"`
+	LegacyPacketUnavailable bool       `json:",omitempty"`
 }
 
 func (c Config) TicketLottery() bool { return c.Kind == Lottery && c.DrawAt != nil }

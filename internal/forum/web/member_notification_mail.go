@@ -169,7 +169,7 @@ func memberMailBatchDue(now, enabledAt time.Time, lastBatch *time.Time, frequenc
 func queuedMemberNotificationMail(ctx context.Context, tx pgx.Tx, id int64, prefs memberPreferences, enabledAt *time.Time, ordinaryDue bool) ([]memberNotification, error) {
 	rows, err := tx.Query(ctx, `SELECT items.id, items.kind, items.title, items.author, items.created_at, items.unread, items.username, items.avatar_key, items.preference
 		FROM users u CROSS JOIN LATERAL (`+notificationItems+`) items
-		WHERE u.id = $1 AND items.created_at > now() - interval '7 days' AND NOT EXISTS (
+		WHERE u.id = $1 AND items.kind <> 'legacy' AND items.created_at > now() - interval '7 days' AND NOT EXISTS (
 			SELECT 1 FROM member_notification_mail_deliveries d WHERE (d.user_id, d.kind, d.notification_id) = (u.id, items.kind, items.id)
 		) AND (items.preference = 'security' OR (
 			$3::boolean AND items.created_at >= $2::timestamptz

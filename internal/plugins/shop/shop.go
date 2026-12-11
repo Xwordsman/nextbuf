@@ -40,16 +40,20 @@ var (
 )
 
 var Kinds = []string{"color", "frame", "uid-mark", "number", "checkin", "highlight", "node", "global"}
-var Tones = []string{"red", "orange", "gold", "green", "cyan", "blue", "purple", "silver", "iron", "bronze", "rainbow", "blackgold", "cyber", "neon", "cartoon", "pop"}
+var Tones = []string{"red", "orange", "gold", "green", "cyan", "blue", "purple", "silver", "iron", "bronze", "platinum", "emerald", "diamond", "master", "grandmaster", "challenger", "rainbow", "blackgold", "cyber", "neon", "cartoon", "pop"}
 
-var NumberCategories = []string{"triple", "quadruple", "love", "sequence", "symmetric", "brands", "geek", "featured"}
+var NumberCategories = []string{"triple", "quadruple", "love", "sequence", "symmetric", "brands", "geek", "featured", "prestige", "year", "fortune"}
 
 func NumberCategoryLabel(category string) string {
 	return map[string]string{"triple": "三位豹子", "quadruple": "四位豹子", "love": "爱情靓号", "sequence": "顺子靓号",
-		"symmetric": "对称靓号", "brands": "名牌名校", "geek": "极客精神", "featured": "精选专区"}[category]
+		"symmetric": "对称靓号", "brands": "名牌名校", "geek": "极客精神", "featured": "精选专区",
+		"prestige": "登峰造极", "year": "纪元年份", "fortune": "顺意发财"}[category]
 }
 
 func Label(value string) string {
+	if label := map[string]string{"platinum": "铂金", "emerald": "翡翠", "diamond": "钻石", "master": "大师", "grandmaster": "宗师", "challenger": "王者"}[value]; label != "" {
+		return label
+	}
 	return map[string]string{"color": "昵称颜色", "frame": "头像框", "uid-mark": "UID 金标", "number": "独立靓号", "checkin": "签到道具", "highlight": "标题高亮", "node": "节点推广", "global": "全站推广", "purchase": "购买", "equip": "装备", "remove": "卸下", "use": "使用", "red": "红色", "orange": "橙色", "gold": "金色", "green": "绿色", "cyan": "青色", "blue": "蓝色", "purple": "紫色", "silver": "银色", "iron": "黑铁", "bronze": "青铜", "rainbow": "彩虹", "blackgold": "黑金", "cyber": "赛博", "neon": "霓虹", "cartoon": "卡通", "pop": "波普"}[value]
 }
 

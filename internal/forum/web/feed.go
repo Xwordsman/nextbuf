@@ -91,6 +91,12 @@ func (app *web) resolveFeedNode(ctx context.Context, slug string) (string, error
 }
 
 func (app *web) list(w http.ResponseWriter, r *http.Request, order string) {
+	if r.Method == http.MethodGet && r.URL.Path == "/" {
+		if id, ok := phpTopicID(r.URL.RawQuery); ok {
+			redirectLinkAddress(w, r, currentSite(r).Links.TopicPath(id))
+			return
+		}
+	}
 	params := r.URL.Query()
 	search := strings.TrimSpace(params.Get("q"))
 	tag := r.PathValue("tag")

@@ -80,6 +80,7 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	app.registerNodeDirectoryRoutes(mux)
 	app.registerNodeMemberRoutes(mux)
 	mux.HandleFunc("GET "+adminPath, app.backendOnly(app.adminDashboard))
+	mux.HandleFunc("GET "+adminPHPMigrationPath, app.adminOnly(privateRoute(app.adminPHPMigration)))
 	app.registerAdminForumRoutes(mux)
 	app.registerAdminUserRoutes(mux)
 	app.registerAdminExtensionRoutes(mux)
@@ -121,6 +122,7 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	mux.HandleFunc("GET "+topicHighlightAssetPrefix+"{rgb}", serveTopicHighlight)
 	app.registerMemberSettingsRoutes(mux)
 	mux.HandleFunc("GET "+media.UploadURLPrefix+"{key}", app.serveUpload)
+	mux.HandleFunc("GET /uploads/{legacy...}", app.serveLegacyUpload)
 	mux.HandleFunc("POST "+trustReadingPath, app.memberOnly(app.recordReading))
 	mux.HandleFunc("GET "+sitemapPath, app.sitemap)
 	mux.HandleFunc("GET "+robotsPath, app.robots)
@@ -161,6 +163,7 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	app.registerPrivateMessageRoutes(mux)
 	mux.HandleFunc("POST "+notificationsPath+"/message/{id}/open", app.memberOnly(privateRoute(app.openPrivateNotification)))
 	mux.HandleFunc("POST "+notificationsPath+"/badge/{id}/open", app.memberOnly(app.openBadgeNotification))
+	mux.HandleFunc("POST "+notificationsPath+"/legacy/{id}/open", app.memberOnly(app.openLegacyNotification))
 	mux.HandleFunc("POST "+notificationsPath+"/tip/{id}/open", app.memberOnly(app.openTipNotification))
 	mux.HandleFunc("POST "+notificationsPath+"/lottery/{id}/open", app.memberOnly(app.openLotteryNotification))
 	for _, path := range []string{badgesPath, badgeFallbackPath} {

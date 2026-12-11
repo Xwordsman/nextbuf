@@ -544,7 +544,7 @@ AI 虚拟会员位于 `internal/plugins/aiagents/`，后台入口为 `/admin/ext
 
 游戏中心及其子游戏、其余线上已停用或未安装的 PHP 插件移植暂缓。第三方插件管理当前支持导入 ZIP 并查看版本，安装授权和运行时仍在规划中。
 
-PHP 插件对齐的数据库升级见 `084_php_plugin_alignment.sql` 和 `085_php_order_and_oauth_compatibility.sql`。历史数据导入仍在规划中，字段和状态映射见 [PHP 插件历史数据映射](php-plugin-data-mapping.md)。计划通过独立流程按旧会员、主题和回帖 ID 建立映射，保留历史业务记录及仍有效的状态。导入支持试跑和重跑，按来源记录去重，并报告数量差异和缺失关联。已结算流水作为历史保留，余额按切换时点对账。切站前仍需验证原有 OAuth 账号绑定、EPay 在途订单和真实商户回调，确认未结算业务状态后接续处理。公开仓库中的样例及迁移测试使用生成的测试数据。
+PHP 插件对齐的数据库升级见 `084_php_plugin_alignment.sql` 和 `085_php_order_and_oauth_compatibility.sql`。PHP 源库、Go 目标库及站点文件已备份，两个数据库备份已通过隔离恢复验证。历史数据导入仍待实现，逐表范围和切换验收见 [PHP 版全量迁移清单](php-full-migration.md)。插件字段和状态映射见 [PHP 插件历史数据映射](php-plugin-data-mapping.md)。公开仓库中的样例及迁移测试使用生成的测试数据。
 
 ## 5. 开发顺序与验收
 

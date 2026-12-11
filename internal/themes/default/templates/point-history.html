@@ -19,6 +19,8 @@
           </div>
           {{with .GiftFee}}<p class="member-record-meta">含手续费 {{wealthNumber .}} {{$.Site.Points.Name}}</p>{{end}}
           {{with .GiftNote}}<p class="member-record-meta point-gift-note">附言 {{.}}</p>{{end}}
+          {{with .Note}}<p class="member-record-meta point-gift-note">{{.}}</p>{{end}}
+          {{if .Balance}}<p class="member-record-meta">变动后余额 {{wealthNumber .Balance}}</p>{{end}}
           <p class="member-record-meta"><time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Absolute .CreatedAt}}</time></p>
         </div>
         <strong class="point-record-amount{{if gt .Amount 0}} is-credit{{end}}">{{if gt .Amount 0}}+{{end}}{{wealthNumber .Amount}}</strong>

@@ -94,6 +94,7 @@ type view struct {
 	User                     sessionUser
 	Kind                     string
 	AdminPage                bool
+	PHPMigration             phpMigrationView
 	AdminForumPath           string
 	AdminUserPath            string
 	AdminNodes               []adminNode
@@ -135,6 +136,7 @@ type view struct {
 	Posts                    []topics.Post
 	PostMentions             postMentions
 	PostVisibility           map[int]readingVisibility
+	ThreadAppendices         []threadAppendix
 	ReplyQuotes              map[int]threadReplyQuote
 	Thread                   threadPresentation
 	ReplyLikes               replyLikesView

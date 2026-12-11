@@ -395,6 +395,24 @@ func (app *web) serveUpload(w http.ResponseWriter, r *http.Request) {
 	app.readUpload(w, r.WithContext(ctx), actor, 0)
 }
 
+func (app *web) serveLegacyUpload(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
+	defer cancel()
+	var key string
+	err := app.store.pool.QueryRow(ctx, `SELECT upload_key FROM php_legacy.upload_files WHERE path = $1 AND upload_key IS NOT NULL`,
+		"uploads/"+r.PathValue("legacy")).Scan(&key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		app.databaseError(w, r, err)
+		return
+	}
+	r.SetPathValue("key", key)
+	app.serveUpload(w, r.WithContext(ctx))
+}
+
 func (app *web) adminTopicUpload(w http.ResponseWriter, r *http.Request, actor sessionUser) {
 	id := parseAdminNodeID(r.PathValue("id"))
 	if id == 0 {
@@ -414,12 +432,15 @@ func (app *web) readUpload(w http.ResponseWriter, r *http.Request, actor session
 	var directory, name, mediaType string
 	var topicID, postAuthorID, topicAuthorID, nodeID int64
 	var protectedBody string
+	var legacy bool
 	entryVersion := currentSite(r).AdminEntryVersion
 	canReview := actor.IsAdmin && (entryVersion == 0 || actor.AdminEntryVersion == entryVersion)
 	err := app.store.pool.QueryRow(ctx, `
 		SELECT f.directory, f.original_name, f.media_type, COALESCE(t.id, 0), COALESCE(p.author_id, 0),
 		       COALESCE(t.author_id, 0), COALESCE(t.node_id, 0),
-		       CASE WHEN p.body_markdown AND (`+topics.PublicPostBody+`) <> p.body THEN p.body ELSE '' END
+		       CASE WHEN p.body_markdown AND (`+topics.PublicPostBody+`) <> p.body THEN p.body || E'\n\n' || COALESCE((
+				SELECT string_agg(body, E'\n\n' ORDER BY created_at, id) FROM php_legacy.topic_appendices WHERE post_id = p.id), '') ELSE '' END,
+		       EXISTS (SELECT 1 FROM php_legacy.upload_files old WHERE old.upload_key = f.key)
 		FROM uploads f
 		JOIN users owner ON owner.id = f.owner_id
 		LEFT JOIN posts p ON p.id = f.post_id
@@ -429,12 +450,12 @@ func (app *web) readUpload(w http.ResponseWriter, r *http.Request, actor session
 		LEFT JOIN content_reviews c ON c.id = f.content_review_id
 		WHERE f.key = $1 AND f.delete_after IS NULL AND CASE WHEN $5::bigint <> 0 THEN t.id = $5 AND NOT f.is_avatar
 		ELSE (f.is_avatar AND owner.avatar_key = f.key OR NOT f.is_avatar AND n.is_public AND NOT `+blackhouse.RestrictedContent+`
-			AND ($2 OR t.deleted_at IS NULL AND p.deleted_at IS NULL
+			AND p.destroyed_at IS NULL AND ($2 OR t.deleted_at IS NULL AND p.deleted_at IS NULL
 				AND ($6 OR t.node_id = ANY($7::bigint[]) OR NOT t.is_hidden AND NOT p.is_hidden))
 			AND (p.position = 1 OR NOT EXISTS (SELECT 1 FROM user_blocks WHERE user_id = $3 AND blocked_id = p.author_id))
 			OR $4 AND c.id IS NOT NULL AND c.resolved_at IS NULL) END`,
 		key, actor.IsAdmin, actor.ID, canReview, adminTopicID, actor.patrolAll(), actor.scopedPatrol()).
-		Scan(&directory, &name, &mediaType, &topicID, &postAuthorID, &topicAuthorID, &nodeID, &protectedBody)
+		Scan(&directory, &name, &mediaType, &topicID, &postAuthorID, &topicAuthorID, &nodeID, &protectedBody, &legacy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.NotFound(w, r)
 		return
@@ -450,7 +471,7 @@ func (app *web) readUpload(w http.ResponseWriter, r *http.Request, actor session
 			return
 		}
 		parts := markdown.VisibilityParts(protectedBody)
-		if parts != nil && uploadReferences(protectedBody)[key] &&
+		if parts != nil && (legacy || uploadReferences(protectedBody)[key]) &&
 			!uploadReferences(markdown.ProjectVisibility(parts, access.allows))[key] {
 			http.NotFound(w, r)
 			return

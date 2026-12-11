@@ -663,6 +663,7 @@ func readPosts(ctx context.Context, pool *pgxpool.Pool, topicID int64, position 
 		       CASE WHEN reply.visible THEN COALESCE(bt.title_style, '') ELSE '' END,
 		       CASE WHEN reply.readable AND b.blocked_id IS NULL THEN COALESCE((
 		           SELECT jsonb_agg(jsonb_build_object('key', f.key, 'name', f.original_name, 'media_type', f.media_type,
+		             'legacy', EXISTS (SELECT 1 FROM php_legacy.upload_files old WHERE old.upload_key = f.key),
 		             'directory', CASE WHEN f.media_type IN ('image/png', 'image/webp')
 		               OR f.media_type = 'application/octet-stream' AND lower(right(f.key, 4)) IN ('.mp4', 'webm')
 		               THEN f.directory ELSE '' END) ORDER BY f.created_at, f.key)

@@ -186,16 +186,17 @@ func (d *Detail) readPoll(ctx context.Context, db *pgxpool.Pool, userID int64) e
 
 func (d *Detail) readPacketClaims(ctx context.Context, db *pgxpool.Pool) error {
 	rows, err := db.Query(ctx, `SELECT COALESCE(p.position,0), m.amount,
-		COALESCE(NULLIF(u.display_name,''),u.username,'已注销用户')
+		COALESCE(NULLIF(u.display_name,''),u.username,'已注销用户'), m.legacy_packet_best
 		FROM post_enhancement_members m LEFT JOIN posts p ON p.id=m.post_id LEFT JOIN users u ON u.id=m.user_id
 		WHERE m.topic_id=$1 ORDER BY m.amount DESC,m.id`, d.TopicID)
 	if err != nil {
 		return err
 	}
 	type claim struct {
-		Position int
-		Amount   int64
-		Name     string
+		Position   int
+		Amount     int64
+		Name       string
+		LegacyBest *bool
 	}
 	claims, err := pgx.CollectRows(rows, pgx.RowToStructByPos[claim])
 	if err != nil {
@@ -204,12 +205,16 @@ func (d *Detail) readPacketClaims(ctx context.Context, db *pgxpool.Pool) error {
 	d.ReplyClaims = make(map[int]PacketReplyClaim, len(claims))
 	d.PacketClaimed = len(claims)
 	hasBest := len(claims) > 0 && len(claims) == d.Config.Count && d.Config.Random && d.Status == "settled"
-	if hasBest {
-		d.PacketBest, d.PacketBestAmount = claims[0].Name, claims[0].Amount
-	}
 	for i, claim := range claims {
+		best := hasBest && i == 0
+		if claim.LegacyBest != nil {
+			best = *claim.LegacyBest
+		}
+		if best {
+			d.PacketBest, d.PacketBestAmount = claim.Name, claim.Amount
+		}
 		if claim.Position > 0 {
-			d.ReplyClaims[claim.Position] = PacketReplyClaim{Amount: claim.Amount, Best: hasBest && i == 0}
+			d.ReplyClaims[claim.Position] = PacketReplyClaim{Amount: claim.Amount, Best: best}
 		}
 	}
 	return nil

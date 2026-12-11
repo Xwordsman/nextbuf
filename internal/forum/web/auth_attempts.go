@@ -2,21 +2,30 @@ package web
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"net/netip"
+	"regexp"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/crypto/pbkdf2"
 )
 
 var (
-	errAuthLocked     = errors.New("authentication temporarily locked")
-	errAuthInvalid    = errors.New("invalid authentication credentials")
-	dummyLoginHash, _ = bcrypt.GenerateFromPassword([]byte("nextbuf timing comparison"), bcrypt.DefaultCost)
+	errAuthLocked         = errors.New("authentication temporarily locked")
+	errAuthInvalid        = errors.New("invalid authentication credentials")
+	dummyLoginHash, _     = bcrypt.GenerateFromPassword([]byte("nextbuf timing comparison"), bcrypt.DefaultCost)
+	memberUsernamePattern = regexp.MustCompile(`^[a-z0-9_-]{3,32}$`)
 )
 
 func checkCredential(hash, value string) bool {
+	if strings.HasPrefix(hash, "pbkdf2$") {
+		return checkPHPCredential(hash, value)
+	}
 	valid := len(value) > 0 && len(value) <= 72
 	if !valid {
 		value = "invalid"
@@ -26,6 +35,21 @@ func checkCredential(hash, value string) bool {
 		return false
 	}
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(value)) == nil && valid
+}
+
+func checkPHPCredential(hash, value string) bool {
+	// The PHP export uses 600,000 iterations and a literal salt string.
+	// Restrict the parameters to the format present in the old site.
+	parts := strings.Split(hash, "$")
+	if len(parts) != 4 || parts[1] != "600000" || parts[2] == "" || len(value) == 0 || len(value) > 4096 {
+		return false
+	}
+	expected, err := hex.DecodeString(parts[3])
+	if err != nil || len(expected) != sha256.Size {
+		return false
+	}
+	actual := pbkdf2.Key([]byte(value), []byte(parts[2]), 600000, sha256.Size, sha256.New)
+	return subtle.ConstantTimeCompare(actual, expected) == 1
 }
 
 // Both counters serialize before a credential is checked. An account can be
@@ -42,7 +66,7 @@ func (s store) authenticate(ctx context.Context, scope, account string, ip netip
 			ipSubject = "ip:" + ip.String()
 		}
 		subjects := []string{ipSubject}
-		if usernamePattern.MatchString(account) {
+		if memberUsernamePattern.MatchString(account) {
 			subjects = append(subjects, "account:"+account)
 		}
 		for i, subject := range subjects {

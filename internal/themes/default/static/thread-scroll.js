@@ -1,6 +1,14 @@
 (() => {
   const stream = document.getElementById('thread-posts');
   if (!stream) return;
+  const oldFloor = /^#reply-?([1-9]\d{0,8})$/.exec(window.location.hash);
+  if (oldFloor) {
+    const destination = new URL(window.location.href);
+    destination.searchParams.set('legacy-floor', oldFloor[1]);
+    destination.hash = '';
+    window.location.replace(destination);
+    return;
+  }
   const footer = document.querySelector('[data-thread-pagination]');
   const status = footer?.querySelector('[data-thread-load-status]');
   const publishedLocation = footer?.querySelector('[data-reply-published-location]');

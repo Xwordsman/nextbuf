@@ -79,6 +79,10 @@
         <a class="nav-link{{if $themes}} active{{end}}" href="/admin/extensions/themes"{{if $themes}} aria-current="page"{{end}}>主题管理</a>
       </div>
     </details>
+    {{$phpMigration := eq .Kind "admin-php-migration"}}
+    <a class="nav-link{{if $phpMigration}} active{{end}}" href="/admin/php-migration"{{if $phpMigration}} aria-current="page"{{end}}>
+      <span class="nav-link-left">{{template "icon-nodes"}}<span class="nav-link-label">PHP 迁移归档</span></span>
+    </a>
     {{else}}
     <a class="nav-link{{if eq .Kind "admin-totp"}} active{{end}}" href="/admin/settings/security/totp" title="管理员验证器" aria-label="管理员验证器"{{if eq .Kind "admin-totp"}} aria-current="page"{{end}}>
       <span class="nav-link-left">{{template "icon-settings"}}<span class="nav-link-label">管理员验证器</span></span>
@@ -131,6 +135,8 @@
   </header>
   {{if eq .Kind "admin-dashboard"}}
   {{template "admin-dashboard" .Stats}}
+  {{else if eq .Kind "admin-php-migration"}}
+  {{template "admin-php-migration" .PHPMigration}}
   {{else if eq .Kind "admin-site-settings"}}
   {{template "site-settings" .SettingsForm}}
   {{else if eq .Kind "admin-community-pages"}}

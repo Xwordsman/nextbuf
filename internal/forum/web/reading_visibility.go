@@ -86,7 +86,7 @@ func (app *web) loadThreadVisibility(r *http.Request, data *view) error {
 			source := uploadReferences(post.Body)
 			visible := uploadReferences(markdown.ProjectVisibility(item.parts, item.access.allows))
 			post.Uploads = slices.DeleteFunc(post.Uploads, func(upload media.Attachment) bool {
-				return source[upload.Key] && !visible[upload.Key]
+				return (upload.Legacy || source[upload.Key]) && !visible[upload.Key]
 			})
 		}
 		protected[post.Position] = item

@@ -277,12 +277,15 @@ type Entry struct {
 	RevokedAt *time.Time
 	GiftFee   int64
 	GiftNote  string
+	Balance   *int64
+	Note      string
 }
 
 func History(ctx context.Context, db interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }, userID, limit, offset int64) ([]Entry, error) {
-	rows, err := db.Query(ctx, `SELECT CASE kind WHEN 'topic' THEN '发布主题' WHEN 'reply' THEN '发表回复'
+	rows, err := db.Query(ctx, `SELECT label, amount, created_at, revoked_at, gift_fee, gift_note, balance_after, note FROM (
+		SELECT CASE kind WHEN 'topic' THEN '发布主题' WHEN 'reply' THEN '发表回复'
 		WHEN 'topic_author' THEN '主题收到回复' WHEN 'like' THEN CASE WHEN e.amount < 0 THEN '点赞' ELSE '收到点赞' END
 		WHEN 'checkin' THEN '每日签到' WHEN 'registration' THEN '注册赠送' WHEN 'admin_adjustment' THEN '管理员调整'
 		WHEN 'invite_purchase' THEN '购买邀请码' WHEN 'invite_reward' THEN '邀请会员奖励' WHEN 'invite_registration' THEN '受邀注册奖励'
@@ -293,10 +296,18 @@ func History(ctx context.Context, db interface {
 		WHEN 'enhance_lottery_create' THEN '发起抽奖' WHEN 'enhance_lottery_join' THEN '抽奖报名'
 		WHEN 'enhance_lottery_payout' THEN '抽奖票款结算'
 		WHEN 'enhance_refund' THEN '活动退款' WHEN 'enhance_lottery_refund' THEN '抽奖报名退款'
-		WHEN 'ad_purchase' THEN '广告投放' WHEN 'ad_refund' THEN '广告投放退款' WHEN 'shop_purchase' THEN '商城购买' WHEN 'epay_payment' THEN '开放支付支出' WHEN 'epay_income' THEN '开放支付入账' WHEN 'epay_fee' THEN '开放支付手续费入账' END,
-		e.amount, e.created_at, e.revoked_at, CASE WHEN kind = 'gift_sent' THEN g.fee ELSE 0 END, COALESCE(g.note, '')
+		WHEN 'ad_purchase' THEN '广告投放' WHEN 'ad_refund' THEN '广告投放退款' WHEN 'shop_purchase' THEN '商城购买' WHEN 'epay_payment' THEN '开放支付支出' WHEN 'epay_income' THEN '开放支付入账' WHEN 'epay_fee' THEN '开放支付手续费入账' END AS label,
+		e.amount, e.created_at, e.revoked_at, COALESCE(CASE WHEN kind = 'gift_sent' THEN g.fee END, 0) AS gift_fee,
+		COALESCE(g.note, '') AS gift_note, NULL::bigint AS balance_after, ''::text AS note, e.id, false AS old
 		FROM point_entries e LEFT JOIN point_gifts g ON g.id = e.gift_id WHERE e.user_id = $1
-		ORDER BY e.created_at DESC, e.id DESC LIMIT $2 OFFSET $3`, userID, limit, offset)
+		UNION ALL
+		SELECT CASE kind WHEN 'checkin_reward' THEN '每日签到' WHEN 'topic_reward' THEN '发布主题' WHEN 'reply_reward' THEN '发表回复'
+		WHEN 'thank_reward' THEN '收到点赞' WHEN 'thank_cost' THEN '点赞' WHEN 'init' THEN '注册赠送'
+		WHEN 'tip_send' THEN '打赏支出' WHEN 'tip_receive' THEN '收到打赏' WHEN 'admin_adjust' THEN '管理员调整'
+		WHEN 'epay_pay' THEN '开放支付支出' WHEN 'epay_income' THEN '开放支付入账' ELSE '历史金币变动' END,
+		amount, created_at, NULL, 0, '', balance_after, note, id, true
+		FROM legacy_point_entries WHERE user_id = $1
+	) entries ORDER BY created_at DESC, old, id DESC LIMIT $2 OFFSET $3`, userID, limit, offset)
 	if err != nil {
 		return nil, err
 	}

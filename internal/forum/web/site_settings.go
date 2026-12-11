@@ -407,6 +407,8 @@ func denyBlockedIP(w http.ResponseWriter) {
 func maintenanceRoute(path string) bool {
 	path, _, _ = strings.Cut(path, "?")
 	switch path {
+	case adminPHPMigrationPath:
+		return true
 	case siteLogoPath, siteFaviconPath, siteProfileCoverAsset, watermarkPreview:
 		return true
 	case adminPath, adminSiteSettingsPath, adminCommunityPagesPath, adminProfileCoverPath, adminSEOSettingsPath, adminLinkSettingsPath, adminTrustPath, adminRegistrationPath, adminPointsPath, adminTimePath, adminUploadPath, adminWatermarkPath, adminSearchPath, adminMailPath, adminMailPath + "/test", adminMailPreviewPath, adminSecurityPath, adminEntryPath, adminTOTPPath, adminReviewPath, adminPostingPath, adminThemesPath + "/install", "/login", "/logout", "/preferences/theme":

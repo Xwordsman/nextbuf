@@ -280,6 +280,8 @@
         <span class="packet-status">红包已取消</span>
       {{else if eq $activity.Status "settled"}}
         <span class="packet-status">{{if $config.DrawsPacket}}已开奖{{else}}红包已领完{{end}}</span>
+      {{else if $config.LegacyPacketUnavailable}}
+        <span class="packet-status">领取暂不可用</span>
       {{else if $activity.Expired}}
         <span class="packet-status">{{if $config.DrawsPacket}}等待开奖{{else}}红包已结束{{end}}</span>
       {{else if and .User.ID (eq .User.ID $activity.OwnerID)}}

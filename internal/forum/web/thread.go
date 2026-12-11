@@ -80,6 +80,10 @@ func (app *web) thread(w http.ResponseWriter, r *http.Request) {
 		redirectLink(w, r, path)
 		return
 	}
+	if floor := r.URL.Query().Get("legacy-floor"); r.Method == http.MethodGet && floor != "" {
+		app.redirectPHPFloor(w, r.WithContext(ctx), topicID, floor, actor, actor.CanPatrol(topic.NodeID))
+		return
+	}
 	w.Header().Add("Vary", "Accept")
 	if loc.Marker != nil {
 		presentation := loc.view(r, actor)
@@ -275,6 +279,10 @@ func (app *web) renderThread(w http.ResponseWriter, r *http.Request, status int,
 		return
 	}
 	if err := app.loadThreadVisibility(r, &data); err != nil {
+		app.databaseError(w, r, err)
+		return
+	}
+	if err := app.loadThreadAppendices(ctx, &data); err != nil {
 		app.databaseError(w, r, err)
 		return
 	}

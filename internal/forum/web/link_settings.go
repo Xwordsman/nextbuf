@@ -40,7 +40,7 @@ var reservedLinkPrefixes = map[string]bool{
 	"latest": true, "login": true, "logout": true, "new": true, "notifications": true, "page": true,
 	"preferences": true, "register": true, "robots": true, "setup": true, "site": true,
 	"sitemap": true, "topics": true, "oauth": true, "pay": true, "epay": true, "plugins": true, "nodes": true,
-	"wealth": true,
+	"wealth": true, "uploads": true,
 }
 
 func (links linkSettings) resourcePath(prefix, ref string) string {
@@ -320,7 +320,7 @@ func (app *web) publicLinks(next *http.ServeMux) http.Handler {
 				return
 			}
 		case "user":
-			if read && usernamePattern.MatchString(ref) {
+			if read && memberUsernamePattern.MatchString(ref) {
 				app.memberProfile(w, r, ref, tail)
 				return
 			}

@@ -446,6 +446,10 @@
       {{end}}
       {{end}}
       <div class="post-body{{if .Markdown}} markdown-body{{end}}"{{if $trackReading}} data-trust-post="{{.Position}}"{{if .Read}} data-trust-read{{end}}{{end}}>{{if .HasVisibility}}{{template "thread-visibility-body" .}}{{else}}{{.ReadingBody}}{{end}}</div>
+      {{if eq .Position 1}}{{range $page.ThreadAppendices}}<section class="post-body markdown-body thread-appendix">
+        <p class="muted">附言 · <time datetime="{{dateTime .CreatedAt}}">{{$page.Site.Time.Display .CreatedAt}}</time></p>
+        {{.Body}}
+      </section>{{end}}{{end}}
       {{if not .HasVisibility}}{{template "thread-post-uploads" .}}{{end}}
       {{if and (eq .Position 1) (not .Hidden) (not .Deleted) (not .Blocked) (not $page.Topic.Hidden) (not $page.Topic.Deleted) (or (not $page.User.Preferences.HideSignatures) (eq .AuthorID $page.User.ID))}}
       {{with (index $page.PublicAuthors .Username).Signature}}<div class="post-signature" aria-label="作者签名">{{.}}</div>{{end}}

@@ -39,6 +39,12 @@
 [data-shop-tone=silver], [data-shop-frame=silver] { --shop-tone: light-dark(#52647b, #c1d3ea); }
 [data-shop-tone=iron], [data-shop-frame=iron] { --shop-tone: light-dark(#3b4655, #aebbc9); }
 [data-shop-tone=bronze], [data-shop-frame=bronze] { --shop-tone: light-dark(#8f512e, #ecac83); }
+[data-shop-tone=platinum], [data-shop-frame=platinum] { --shop-tone: light-dark(#287b82, #99e0dc); }
+[data-shop-tone=emerald], [data-shop-frame=emerald] { --shop-tone: light-dark(#227650, #81deb0); }
+[data-shop-tone=diamond], [data-shop-frame=diamond] { --shop-tone: light-dark(#156db0, #8ed5ff); }
+[data-shop-tone=master], [data-shop-frame=master] { --shop-tone: light-dark(#8a36a6, #e0a7ff); }
+[data-shop-tone=grandmaster], [data-shop-frame=grandmaster] { --shop-tone: light-dark(#ad3548, #ff91a1); }
+[data-shop-tone=challenger], [data-shop-frame=challenger] { --shop-tone: light-dark(#8c6622, #ffe29c); }
 [data-shop-tone=rainbow], [data-shop-frame=rainbow], [data-shop-tone=cartoon], [data-shop-frame=cartoon] { --shop-tone: light-dark(#9a3379, #fda5ea); }
 [data-shop-tone=blackgold], [data-shop-frame=blackgold] { --shop-tone: light-dark(#72520f, #edc777); }
 [data-shop-tone=cyber], [data-shop-frame=cyber], [data-shop-tone=neon], [data-shop-frame=neon] { --shop-tone: light-dark(#286447, #78ffb2); }
