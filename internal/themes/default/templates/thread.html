@@ -40,7 +40,7 @@
     {{if or $author.ShowLevel $author.Role .Topic.AuthorTitle}}<span class="thread-author-badges">
       {{template "author-trust-level" $author}}
       {{with $author.Role}}<span class="profile-pill profile-role">{{.}}</span>{{end}}
-      {{with .Topic.AuthorTitle}}<span class="profile-title" data-title-style="{{$.Topic.AuthorTitleStyle}}">{{.}}</span>{{end}}
+      {{template "thread-author-title" .Topic}}
     </span>{{end}}
     <time class="thread-fact" datetime="{{dateTime .Topic.CreatedAt}}" title="{{.Site.Time.Absolute .Topic.CreatedAt}}">{{template "icon-clock"}}<span class="sr-only">发布时间 </span>{{.Site.Time.Display .Topic.CreatedAt}}</time>
     <span class="thread-fact"><span class="icon ti-eye" aria-hidden="true"></span>浏览 {{.Topic.ViewCount}} 次</span>
@@ -80,6 +80,18 @@
 {{if and .ThreadManagement.Staff (not .Topic.Deleted)}}{{template "thread-move-dialog" .}}{{end}}
 {{if .CanHighlightThread}}{{template "thread-highlight-dialog" .}}{{end}}
 {{if .CanOpenTipDialog}}{{template "tip-dialog" .}}{{end}}
+{{- end}}
+
+{{define "thread-author-title" -}}
+  {{- if .AuthorTitle -}}
+    {{- $style := .AuthorTitleStyle -}}
+    {{- if eq .AuthorTitle "种子用户" -}}
+      {{- $style = "holographic-flow" -}}
+    {{- else if eq .AuthorTitle "创始会员" -}}
+      {{- $style = "rainbow-flow" -}}
+    {{- end -}}
+    <span class="profile-title" data-title-style="{{$style}}">{{.AuthorTitle}}</span>
+  {{- end -}}
 {{- end}}
 
 {{define "thread-title-cards" -}}
@@ -403,7 +415,7 @@
           {{if or $author.ShowLevel $author.Role .AuthorTitle}}<span class="thread-author-badges">
             {{template "author-trust-level" $author}}
             {{with $author.Role}}<span class="profile-pill profile-role">{{.}}</span>{{end}}
-            {{if .AuthorTitle}}<span class="profile-title" data-title-style="{{.AuthorTitleStyle}}">{{.AuthorTitle}}</span>{{end}}
+            {{template "thread-author-title" .}}
           </span>{{end}}
           {{if and (not .Hidden) (not .Deleted) (not .Blocked)}}
             {{$claim := index $page.Enhancement.ReplyClaims .Position}}

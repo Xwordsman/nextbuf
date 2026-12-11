@@ -5648,6 +5648,58 @@ section.admin-settings.profile-cover-settings { margin-block-start: 24px; }
 .profile-title[data-title-style="rainbow"] { color: #47386c; border-color: #c2aedd; background: linear-gradient(110deg, #fce6f0, #eee9fc, #e1f3ef); }
 .profile-title[data-title-style="holographic"] { color: #254262; border-color: #a4c3e2; background: linear-gradient(120deg, #e5f2ff, #f4e9fb, #def2ec); }
 
+.profile-title:is([data-title-style="rainbow-flow"], [data-title-style="holographic-flow"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 20px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: transparent;
+  background-color: rgba(99, 102, 241, 0.08);
+  background-size: 200% 100%;
+  background-repeat: repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: thread-author-title-flow 3s linear infinite;
+}
+.profile-title[data-title-style="rainbow-flow"] {
+  background-image: linear-gradient(90deg, #ff4d4d 0%, #ff9f1c 15%, #ffd43b 30%, #40c057 45%, #339af0 60%, #845ef7 75%, #f06595 90%, #ff4d4d 100%);
+  border-color: rgba(255, 159, 28, 0.45);
+  box-shadow: 0 0 6px rgba(255, 159, 28, 0.15);
+}
+.profile-title[data-title-style="holographic-flow"] {
+  background-image: linear-gradient(90deg, #ff00ff 0%, #00ffff 25%, #ffff00 50%, #00d2ff 75%, #ff00ff 100%);
+  border-color: rgba(0, 255, 255, 0.45);
+  box-shadow: 0 0 8px rgba(0, 255, 255, 0.2);
+  animation-duration: 3.5s;
+}
+[data-theme="dark"] .profile-title:is([data-title-style="rainbow-flow"], [data-title-style="holographic-flow"]) {
+  background-color: rgba(129, 140, 248, 0.15);
+}
+[data-theme="dark"] .profile-title[data-title-style="rainbow-flow"] {
+  border-color: rgba(255, 159, 28, 0.6);
+  box-shadow: 0 0 8px rgba(255, 159, 28, 0.25);
+}
+[data-theme="dark"] .profile-title[data-title-style="holographic-flow"] {
+  border-color: rgba(0, 255, 255, 0.6);
+  box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+}
+@keyframes thread-author-title-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: -200% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-title:is([data-title-style="rainbow-flow"], [data-title-style="holographic-flow"]) { animation: none; }
+}
+
 .badge-page { min-width: 0; overflow-wrap: anywhere; }
 .badge-catalog-heading, .badge-records-heading {
   display: flex;
