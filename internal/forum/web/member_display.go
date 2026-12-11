@@ -17,7 +17,7 @@ type publicAuthor struct {
 	ShowLevel                 bool
 	BlackhouseEligible        bool
 	AIAgent                   bool
-	TrustName                 string
+	TrustNumber, TrustName    string
 	Verification              verify.Badge
 }
 
@@ -98,8 +98,11 @@ func (app *web) populateMemberDisplay(r *http.Request, data *view) {
 	defaults := trust.DefaultRules()
 	for _, profile := range profiles {
 		profile.Verification = settings.Badge(profile.Verification)
-		if profile.ShowLevel && profile.TrustName == "" {
-			profile.TrustName = defaults[profile.Level].Name
+		if profile.ShowLevel {
+			profile.TrustNumber = data.Site.TrustLabel(profile.Level)
+			if profile.TrustName == "" {
+				profile.TrustName = defaults[profile.Level].Name
+			}
 		}
 		data.PublicAuthors[profile.Username] = profile
 	}

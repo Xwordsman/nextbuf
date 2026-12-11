@@ -28,11 +28,11 @@ func (s store) latestMembers(ctx context.Context) ([]latestMember, error) {
 }
 
 type sidebarMemberView struct {
-	Signature, Title, Style, TrustName, RepliesURL string
-	Level                                          int
-	ShowLevel                                      bool
-	Topics, Replies, Bookmarks                     int64
-	Verification                                   verify.Badge
+	Signature, Title, Style, TrustNumber, TrustName, RepliesURL string
+	Level                                                       int
+	ShowLevel                                                   bool
+	Topics, Replies, Bookmarks                                  int64
+	Verification                                                verify.Badge
 }
 
 func (data view) showsSidebarAccount() bool {
@@ -53,7 +53,7 @@ func (app *web) populateSidebarMember(r *http.Request, data *view) {
 }
 
 func (s store) sidebarMember(ctx context.Context, user sessionUser, site siteSettings) (sidebarMemberView, error) {
-	member := sidebarMemberView{Level: user.Trust, RepliesURL: site.Links.userActivityPath(user.Username, "replies", 1)}
+	member := sidebarMemberView{Level: user.Trust, TrustNumber: site.TrustLabel(user.Trust), RepliesURL: site.Links.userActivityPath(user.Username, "replies", 1)}
 	var override *trust.Rules
 	err := s.pool.QueryRow(ctx, `SELECT u.profile_signature, u.show_profile_level AND NOT u.is_bot, ts.settings,
 		CASE WHEN u.show_profile_title THEN COALESCE(bt.name, u.profile_title) ELSE '' END,

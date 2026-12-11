@@ -45,7 +45,8 @@
   {{if .ShowAuthDialog}}<script src="{{authDialogScript}}" defer></script>{{end}}
   {{if and .Site.Open (ne .Kind "maintenance") (or .User.ID .LiveFeedSnapshot .LiveThreadBaseline)}}<script src="{{realtimeScript}}" defer></script>{{end}}
   {{if and .User.ID .Site.Open (ne .Kind "maintenance")}}<script src="{{privatePanelScript}}" defer></script>{{end}}
-  {{if or .ActivitySuccess .IsMemberSettings (eq .Kind "thread") .CurrentNodeMembership.ID .CanManageBlackhouse}}<script src="{{activityToastScript}}" defer></script>{{end}}
+  {{if or .ActivitySuccess .IsMemberSettings (eq .Kind "thread") .AdminPage .CurrentNodeMembership.ID .CanManageBlackhouse}}<script src="{{activityToastScript}}" defer></script>{{end}}
+  {{if .AdminPage}}<script src="{{adminSettingsScript}}" defer></script>{{end}}
   {{if or .CanManageBlackhouse (eq .Kind "blackhouse" "blackhouse-manage" "list" "thread" "profile")}}<link rel="stylesheet" href="{{blackhouseStylesheet}}">{{end}}
   {{if .CanManageBlackhouse}}<script src="{{blackhouseScript}}" defer></script>{{end}}
   {{if eq .MemberSettings.Active.Path "/preferences" "/preferences/profile" "/preferences/privacy" "/preferences/general" "/preferences/notifications"}}<script src="{{memberAccountScript}}" defer></script>{{end}}
@@ -239,7 +240,7 @@
   {{if and .User.ID .Site.Open (ne .Kind "maintenance")}}{{template "private-panel" .}}{{end}}
   {{if and .Site.Open .Site.CheckIn.Enabled (not (eq .Kind "checkin" "maintenance"))}}{{template "checkin-dialog" .}}{{end}}
   {{if and .CanManageBlackhouse (ne .Kind "blackhouse-manage")}}{{template "blackhouse-management-dialog" .}}{{end}}
-  {{if or .ActivitySuccess .IsMemberSettings (eq .Kind "thread") .CurrentNodeMembership.ID .CanManageBlackhouse}}{{template "toast" .ActivitySuccess}}{{end}}
+  {{if or .ActivitySuccess .IsMemberSettings (eq .Kind "thread") .AdminPage .CurrentNodeMembership.ID .CanManageBlackhouse}}{{template "toast" .ActivitySuccess}}{{end}}
   {{end}}
   {{if not .AdminPage}}{{template "site-footer" .}}{{end}}
   {{with .CustomCodeURL}}<iframe title="站点统计" src="{{.}}" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>{{end}}

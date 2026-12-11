@@ -6,7 +6,7 @@
     <a href="/admin/extensions/plugins/verify?tab=settings"{{if eq $form.AdminTab "settings"}} aria-current="page"{{end}}>{{template "icon-settings"}} 认证设置</a>
     <a href="/admin/extensions/plugins/verify?tab=grant"{{if eq $form.AdminTab "grant"}} aria-current="page"{{end}}>{{template "icon-plus"}} 直接授予</a>
   </nav>
-  {{with $form.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+  {{with $form.Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
   {{template "form-error" $form.Error}}
   {{if eq $form.AdminTab "settings"}}
     {{template "admin-verification-settings" .}}
@@ -80,7 +80,7 @@
 
 {{define "admin-verification-settings"}}
 {{$settings := .Verification.Settings}}
-<form class="admin-settings verify-admin-stack" method="post" action="/admin/extensions/plugins/verify">
+<form class="admin-settings verify-admin-stack" method="post" action="/admin/extensions/plugins/verify" data-admin-settings="verify">
   <input type="hidden" name="action" value="settings">
   <fieldset class="verify-admin-panel" aria-labelledby="verify-rules-heading">
     <h2 id="verify-rules-heading">申请规则</h2>

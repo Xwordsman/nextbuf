@@ -77,7 +77,11 @@ func (app *web) handleInvites(w http.ResponseWriter, r *http.Request, actor sess
 		notice, err := app.updateInvites(r, actor, admin, form)
 		switch {
 		case err == nil:
-			seeOther(w, r, base+"?notice="+notice)
+			destination := base
+			if admin && notice == "saved" && page > 1 {
+				destination += "/page/" + strconv.FormatInt(page, 10)
+			}
+			seeOther(w, r, destination+"?notice="+notice)
 			return
 		case errors.Is(err, invite.ErrDisabled) && !admin:
 			app.problem(w, r, http.StatusNotFound)

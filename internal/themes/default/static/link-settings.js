@@ -1,10 +1,7 @@
-const linkForm = document.querySelector('[data-link-settings]');
-const linkExamples = linkForm.querySelectorAll('[data-link-preview]');
-
-function updateLinkPreview() {
+function updateLinkPreview(linkForm) {
   const separator = linkForm.elements.link_style.value === 'flat' ? '-' : '/';
   const suffix = linkForm.elements.link_suffix.value;
-  for (const example of linkExamples) {
+  for (const example of linkForm.querySelectorAll('[data-link-preview]')) {
     const field = linkForm.elements[example.dataset.linkPreview];
     const prefix = field.value.trim();
     const ref = example.dataset.linkRef;
@@ -18,5 +15,9 @@ function updateLinkPreview() {
   }
 }
 
-linkForm.addEventListener('input', updateLinkPreview);
-updateLinkPreview();
+document.addEventListener('input', (event) => {
+  const linkForm = event.target.closest('[data-link-settings]');
+  if (linkForm) updateLinkPreview(linkForm);
+});
+const linkForm = document.querySelector('[data-link-settings]');
+if (linkForm) updateLinkPreview(linkForm);

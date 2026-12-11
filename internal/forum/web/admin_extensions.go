@@ -101,6 +101,7 @@ func (app *web) registerAdminExtensionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+adminInvitePath, app.adminOnly(app.adminInvites))
 	mux.HandleFunc("GET "+adminInvitePath+"/page/{page}", app.adminOnly(app.adminInvites))
 	mux.HandleFunc("POST "+adminInvitePath, app.adminOnly(app.adminInvites))
+	mux.HandleFunc("POST "+adminInvitePath+"/page/{page}", app.adminOnly(app.adminInvites))
 	mux.HandleFunc("GET "+adminAIAgentsPath, app.adminOnly(privateRoute(app.adminAIAgents)))
 	mux.HandleFunc("POST "+adminAIAgentsPath, app.adminOnly(privateRoute(app.adminAIAgents)))
 	mux.HandleFunc("GET "+adminUserCardPath, app.adminOnly(app.adminUserCard))

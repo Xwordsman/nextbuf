@@ -1,6 +1,6 @@
 {{define "oauth-result"}}
 {{with .Issue}}<p class="settings-error" role="alert">{{.}}</p>{{end}}
-{{with .Notice}}<p role="status">{{.}}</p>{{end}}
+{{with .Notice}}<p role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{if .Secret}}<div role="status"><p>请保存客户端 ID 和密钥。密钥只显示这一次。</p><p><code>{{.ClientID}}</code></p><p><code>{{.Secret}}</code></p></div>{{end}}
 {{end}}
 {{define "oauth-scope"}}{{if eq . "openid"}}读取你的应用内用户 ID 和社区用户名{{else if eq . "email"}}读取邮箱地址及其验证状态{{else if eq . "profile"}}读取头像及个人资料，包括昵称、简介和当前信任等级{{end}}{{end}}
@@ -10,7 +10,7 @@
 <section class="admin-page" aria-labelledby="admin-oauth-title">
   <h2 id="admin-oauth-title">开放登录设置</h2>
   {{template "oauth-result" .OAuth}}
-  <form class="admin-settings settings-fields" action="/admin/extensions/plugins/oauth" method="post">
+  <form class="admin-settings settings-fields" action="/admin/extensions/plugins/oauth" method="post" data-admin-settings="oauth">
     <label><input type="checkbox" name="enabled"{{if .Site.OAuthEnabled}} checked{{end}}> 启用开放登录</label>
     <label><input type="checkbox" name="email"{{if .Site.OAuthEmail}} checked{{end}}> 允许应用在会员授权后读取邮箱</label>
     <label>申请应用最低信任等级 <input type="number" name="min_trust" min="0" max="4" value="{{.Site.OAuthApplications.MinTrust}}" required></label>
@@ -18,7 +18,7 @@
     <label><input type="checkbox" name="auto_approve"{{if .Site.OAuthApplications.AutoApprove}} checked{{end}}> 自动通过新申请</label>
     <label>访问令牌有效期（分钟） <input type="number" name="access_minutes" min="1" max="{{.Site.OAuthApplications.MaxAccessLifetimeMinutes}}" value="{{.Site.OAuthApplications.AccessLifetimeMinutes}}" required></label>
     <p class="panel-description">签名密钥轮换后，旧公钥仍会发布 24 小时。</p>
-    <div class="settings-actions"><button class="button button-primary" type="submit" name="action" value="settings">保存设置</button><button class="btn-outline-sm" type="submit" name="action" value="rotate-signing">轮换签名密钥</button></div>
+    <div class="settings-actions"><button class="button button-primary" type="submit" name="action" value="settings">保存设置</button><button class="btn-outline-sm" type="submit" name="action" value="rotate-signing" data-admin-settings-keep-form>轮换签名密钥</button></div>
   </form>
   <h2>应用审核</h2>
   <div class="admin-node-table-wrap"><table class="admin-user-table"><thead><tr><th scope="col">应用</th><th scope="col">申请人</th><th scope="col">回调地址与权限</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody>

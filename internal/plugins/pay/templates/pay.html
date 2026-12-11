@@ -31,7 +31,7 @@
 
 {{define "pay-result"}}
 {{if not .Pay.ApplyOpen}}{{with .Pay.Issue}}<p class="settings-error" role="alert">{{.}}</p>{{end}}{{end}}
-{{with .Pay.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{with .Pay.Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{if .Pay.Key}}
 <div class="settings-notice" role="status">
   <p>请保存商户 ID 和签名密钥。密钥仅在本次操作后显示。</p>
@@ -106,7 +106,7 @@
   {{template "pay-tabs" .}}
   {{template "pay-result" .}}
   {{if .Pay.OrdersTab}}{{template "pay-orders" .}}{{else}}
-  <form class="admin-settings" method="post" action="{{.Pay.Base}}">
+  <form class="admin-settings" method="post" action="{{.Pay.Base}}" data-admin-settings="pay">
     <fieldset class="settings-group">
       <legend>支付设置</legend>
       <div class="settings-fields">
@@ -140,7 +140,7 @@
             </form>
             {{end}}
             <details><summary>商户费率</summary>
-              <form method="post" action="{{$.Pay.Base}}" class="settings-fields">
+              <form method="post" class="settings-fields" data-admin-settings="pay-terms-{{.ID}}">
                 <input type="hidden" name="id" value="{{.ID}}">
                 <label class="form-field">每元 {{$.Site.Points.Name}} <input name="rate" type="number" min="0.01" max="100000" step="0.01" value="{{.RateText}}" placeholder="站点默认值"></label>
                 <label class="form-field">手续费率（%） <input name="fee" type="number" min="0" max="100" step="0.01" value="{{.FeeText}}" placeholder="站点默认值"></label>

@@ -8,7 +8,7 @@
     <a href="{{$base}}?tab=compose"{{if eq $a.Tab "compose"}} aria-current="page"{{end}}>{{template "icon-edit"}} 代发工作台</a>
     <a href="{{$base}}?tab=jobs"{{if eq $a.Tab "jobs"}} aria-current="page"{{end}}>{{template "icon-list"}} 任务记录</a>
   </nav>
-  {{with $a.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+  {{with $a.Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
   {{template "form-error" $a.Error}}
   {{if eq $a.Tab "settings"}}
     {{template "ai-admin-settings" .}}
@@ -24,7 +24,7 @@
 
 {{define "ai-admin-settings"}}
 {{$a := .AIAgents}}
-<form class="ai-admin-layout ai-admin-settings" method="post" action="/admin/extensions/plugins/ai-agents?tab=settings">
+<form class="ai-admin-layout ai-admin-settings" method="post" action="/admin/extensions/plugins/ai-agents?tab=settings" data-admin-settings="aiagents">
   <input type="hidden" name="action" value="settings">
   <section class="ai-admin-panel" aria-labelledby="ai-model-heading">
     <header class="ai-admin-heading">

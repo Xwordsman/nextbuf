@@ -59,6 +59,7 @@ func loadPageTemplates() *template.Template {
 		"reportCategories":            func() []reportCategory { return reportCategories[:] },
 		"threadQRCodeScript":          func() string { return defaulttheme.ThreadQRCodeURL },
 		"activityToastScript":         func() string { return defaulttheme.ActivityToastURL },
+		"adminSettingsScript":         func() string { return defaulttheme.AdminSettingsURL },
 		"blackhousePath":              func() string { return blackhouse.Path },
 		"blackhouseManagePath":        blackhouseManagePath,
 		"blackhouseStylesheet":        func() string { return blackhouse.StylesheetURL },

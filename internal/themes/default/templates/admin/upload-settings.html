@@ -1,6 +1,6 @@
 {{define "upload-settings"}}
-<form class="admin-settings" action="/admin/settings/uploads" method="post">
-  {{if .Saved}}<p class="settings-notice" role="status">上传设置已保存。</p>{{end}}
+<form class="admin-settings" action="/admin/settings/uploads" method="post" data-admin-settings="uploads">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>上传设置已保存。</p>{{end}}
   {{template "form-error" (index .Errors "form")}}
   <fieldset class="settings-group">
     <legend>文件类型与配额</legend>

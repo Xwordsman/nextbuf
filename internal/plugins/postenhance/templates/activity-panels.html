@@ -116,7 +116,7 @@
       <p>已有 <strong>{{$activity.Count}}</strong> 人参与{{if $config.MaxPeople}} · 上限 {{$config.MaxPeople}} 人{{end}}</p>
       {{if $config.TicketLottery}}
         {{if $config.Amount}}<p>已售 <strong>{{$activity.TicketCount}}</strong> 张 · 每张 {{$config.Amount}} {{$unit}}</p>{{end}}
-        <p>满 {{$config.MinPeople}} 人开奖{{if $config.MinTrust}} · TL{{$config.MinTrust}} 及以上可参与{{end}}</p>
+        <p>满 {{$config.MinPeople}} 人开奖{{if $config.MinTrust}} · {{.Site.TrustLabel $config.MinTrust}} 及以上可参与{{end}}</p>
       {{else if $config.Amount}}
         <p>报名费用 {{$config.Amount}} {{$unit}}</p>
       {{end}}

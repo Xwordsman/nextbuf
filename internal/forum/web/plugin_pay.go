@@ -68,6 +68,9 @@ func (app *web) registerPayRoutes(mux *http.ServeMux, origin *http.CrossOriginPr
 		}
 		mux.HandleFunc("POST "+root, handler)
 		mux.HandleFunc("POST "+root+"/orders", handler)
+		if root == adminPayPath {
+			mux.HandleFunc("POST "+root+"/page/{page}", handler)
+		}
 	}
 	mux.HandleFunc("GET "+pay.DocsPath, app.memberOnly(privateRoute(app.memberPay)))
 	for _, method := range []string{"GET", "POST"} {
@@ -334,6 +337,9 @@ func (app *web) managePay(w http.ResponseWriter, r *http.Request, actor sessionU
 		action := r.PostForm.Get("action")
 		err := app.changePay(r, actor, admin, view, action)
 		if err == nil && view.Key == "" && view.RSAPrivateKey == "" {
+			if admin && action == "terms" && page > 1 {
+				root += "/page/" + strconv.FormatInt(page, 10)
+			}
 			seeOther(w, r, root+"?saved=1")
 			return
 		}

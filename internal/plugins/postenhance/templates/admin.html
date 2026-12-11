@@ -1,9 +1,9 @@
 {{define "admin-post-enhance"}}
 {{$form := .Enhancement}}{{$s := $form.Settings}}
-{{with $form.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{with $form.Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{template "form-error" $form.Error}}
 <p class="field-hint">发帖增强{{if .Site.PostEnhanceEnabled}}已启用{{else}}已停用{{end}}。可在<a href="/admin/extensions/plugins">插件管理</a>切换总开关。</p>
-<form class="admin-settings" method="post" action="/admin/extensions/plugins/post-enhance">
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/post-enhance" data-admin-settings="postenhance">
   <fieldset class="settings-group"><div class="settings-row">
     <h2 class="settings-row-title">投票</h2>
     <div class="settings-fields">

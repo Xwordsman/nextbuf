@@ -1,11 +1,11 @@
 {{define "admin-plugin-list"}}
 {{$data := .AdminPlugins}}
-{{with $data.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{with $data.Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{template "form-error" $data.Error}}
 <div class="plugin-catalog">
   <dl class="plugin-overview" aria-label="插件概览">
     <div><dt>内置插件</dt><dd>{{$data.BuiltinCount}}</dd></div>
-    <div><dt>已启用</dt><dd>{{$data.EnabledCount}}</dd></div>
+    <div><dt>已启用</dt><dd data-admin-settings-region="plugin-count">{{$data.EnabledCount}}</dd></div>
     <div><dt>已导入版本</dt><dd>{{$data.VersionCount}}</dd></div>
   </dl>
   <form class="filter-bar" method="get" action="/admin/extensions/plugins" aria-label="筛选插件">
@@ -29,9 +29,9 @@
     </div>
   </form>
   {{if ne $data.State "imported"}}
-  <section class="plugin-section" aria-labelledby="builtin-plugins-heading">
+  <section class="plugin-section" aria-labelledby="builtin-plugins-heading" data-admin-settings-region="builtin-plugins">
     <header class="plugin-section-heading">
-      <h2 id="builtin-plugins-heading">内置插件 <span class="plugin-section-count">{{len $data.Builtins}}</span></h2>
+      <h2 id="builtin-plugins-heading" tabindex="-1">内置插件 <span class="plugin-section-count">{{len $data.Builtins}}</span></h2>
       <p class="field-hint">随 NextBuf 发布，源码位于 <code>internal/plugins/</code>。</p>
     </header>
     {{if $data.Builtins}}
@@ -62,7 +62,7 @@
             <div class="plugin-actions">
               <a class="btn-outline-sm" href="{{.Path}}" aria-label="设置{{.Name}}">{{template "icon-settings"}} 设置</a>
               {{if .ToggleColumn}}
-              <form method="post" action="/admin/extensions/plugins/toggle">
+              <form method="post" action="/admin/extensions/plugins/toggle" data-admin-settings="plugin-{{.Directory}}" data-admin-settings-target="plugin-count builtin-plugins">
                 <input type="hidden" name="plugin" value="{{.Directory}}">
                 <input type="hidden" name="q" value="{{$data.Query}}">
                 <input type="hidden" name="state" value="{{$data.State}}">

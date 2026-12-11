@@ -233,7 +233,7 @@ func (app *web) privatePanelConversation(w http.ResponseWriter, r *http.Request,
 	}{
 		privatePanelMember: panelMember(currentSite(r).Links, peer.Username, peer.Name, peer.Avatar),
 		ID:                 panelID(peer.ConversationID), Path: peer.ComposePath(), SendURL: peer.ComposePath(),
-		SendHint: privateSendHint(actor, peer), ReadThrough: panelID(peer.ReadThrough),
+		SendHint: privateSendHint(currentSite(r), actor, peer), ReadThrough: panelID(peer.ReadThrough),
 		Latest: true, Muted: peer.Muted, Revision: strconv.FormatInt(peer.Revision, 10), Messages: make([]privatePanelMessage, 0),
 	}
 	if peer.ConversationID != 0 {

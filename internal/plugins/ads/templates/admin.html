@@ -55,7 +55,7 @@
 
 {{define "admin-ads-settings"}}
 {{with .Ads.Settings}}
-<form class="ads-panel ads-form" method="post" action="/admin/extensions/plugins/ads/settings">
+<form class="ads-panel ads-form" method="post" action="/admin/extensions/plugins/ads/settings" data-admin-settings="ads">
   <fieldset><legend>自助申请与展示位置</legend><div class="ads-settings-options">
     <label><input type="checkbox" name="self_serve" value="1"{{if .SelfServe}} checked{{end}}> 允许会员自助申请</label>
     <label><input type="checkbox" name="home_sidebar" value="1"{{if .HomeSidebar}} checked{{end}}> 首页右侧栏</label>

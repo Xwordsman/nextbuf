@@ -17,7 +17,7 @@
   {{$s := .Invites.Settings}}
   {{if not .Site.RegistrationOpen}}<p class="field-hint">目前已关闭公开注册。</p>{{end}}
   {{if or .User.Silenced (lt .User.Trust $s.MinTrust) (eq $s.ActiveLimit 0)}}
-  <p class="panel-description">当前无法生成新码。最低要求为 TL{{$s.MinTrust}}，每人最多保留 {{$s.ActiveLimit}} 个有效邀请码。</p>
+  <p class="panel-description">当前无法生成新码。最低要求为 {{.Site.TrustLabel $s.MinTrust}}，每人最多保留 {{$s.ActiveLimit}} 个有效邀请码。</p>
   {{else}}
   <form class="account-form" method="post" action="/invites">
     <input type="hidden" name="action" value="issue"><input type="hidden" name="request_key" value="{{.Invites.IssueKey}}">
@@ -30,7 +30,7 @@
 {{end}}
 
 {{define "invite-feedback"}}
-{{with .Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{with .Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{template "form-error" .Error}}
 {{end}}
 

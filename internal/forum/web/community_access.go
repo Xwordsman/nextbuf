@@ -125,7 +125,7 @@ func buildCommunityLevels(site siteSettings, initial int, actor sessionUser, rul
 	promotion := []string{accessUnavailable}
 	for level, rule := range rules {
 		key := "tl" + strconv.Itoa(level)
-		data.Columns = append(data.Columns, accessColumn{key, rule.Name, strings.ToUpper(key)})
+		data.Columns = append(data.Columns, accessColumn{key, rule.Name, site.TrustLabel(level)})
 		promotion = append(promotion, accessPromotion(level, initial, rule))
 		if actor.ID != 0 && actor.Trust == level {
 			data.Selected, data.Current = key, key

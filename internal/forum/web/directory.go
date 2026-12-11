@@ -20,20 +20,20 @@ import (
 )
 
 type profileIdentity struct {
-	ID                                        int64
-	Name, Avatar, Title, Style, TrustName     string
-	Website, Company, Position, Location, Bio string
-	Level                                     int
-	Bot, Admin, Closed, ShowLevel, HasCover   bool
-	AIAgent                                   bool
-	AllowFollowers, IndexProfile, PublicLikes bool
-	RegisteredAt                              *time.Time
-	Verification                              verify.Badge
-	Restriction                               blackhouse.Restriction
-	RestrictionEnds                           *time.Time
+	ID                                                 int64
+	Name, Avatar, Title, Style, TrustNumber, TrustName string
+	Website, Company, Position, Location, Bio          string
+	Level                                              int
+	Bot, Admin, Closed, ShowLevel, HasCover            bool
+	AIAgent                                            bool
+	AllowFollowers, IndexProfile, PublicLikes          bool
+	RegisteredAt                                       *time.Time
+	Verification                                       verify.Badge
+	Restriction                                        blackhouse.Restriction
+	RestrictionEnds                                    *time.Time
 }
 
-func (s store) profileIdentity(ctx context.Context, username string, showVerification bool) (profileIdentity, error) {
+func (s store) profileIdentity(ctx context.Context, site siteSettings, username string, showVerification bool) (profileIdentity, error) {
 	var profile profileIdentity
 	var override *trust.Rules
 	err := s.pool.QueryRow(ctx, `SELECT u.id, u.display_name, u.trust_level, ts.settings, COALESCE(u.avatar_key, ''),
@@ -54,6 +54,7 @@ func (s store) profileIdentity(ctx context.Context, username string, showVerific
 		&profile.AllowFollowers, &profile.IndexProfile, &profile.PublicLikes,
 		&profile.Verification.Kind, &profile.Verification.Title, &profile.Verification.Organization, &profile.Restriction, &profile.RestrictionEnds, &profile.AIAgent)
 	if err == nil {
+		profile.TrustNumber = site.TrustLabel(profile.Level)
 		profile.TrustName = trust.ForLevel(profile.Level, override).Name
 	}
 	return profile, err
@@ -179,7 +180,7 @@ func (app *web) memberProfile(w http.ResponseWriter, r *http.Request, username, 
 	site := currentSite(r)
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
-	profile, err := app.store.profileIdentity(ctx, username, site.Verification.Enabled)
+	profile, err := app.store.profileIdentity(ctx, site, username, site.Verification.Enabled)
 	if err != nil {
 		app.contentError(w, r, err)
 		return

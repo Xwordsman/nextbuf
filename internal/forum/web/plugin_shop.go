@@ -379,12 +379,10 @@ func (app *web) adminShop(w http.ResponseWriter, r *http.Request, actor sessionU
 		})
 		if err == nil {
 			path := adminShopPath
-			if r.PostForm.Get("action") == "save-prices" && page > 1 {
-				path += "/page/" + strconv.FormatInt(page, 10) + "?saved=1"
-			} else {
-				path += "?saved=1"
+			if !view.Editing && page > 1 {
+				path += "/page/" + strconv.FormatInt(page, 10)
 			}
-			seeOther(w, r, path)
+			seeOther(w, r, path+"?saved=1")
 			return
 		}
 		var pgErr *pgconn.PgError

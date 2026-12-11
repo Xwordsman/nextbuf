@@ -51,6 +51,7 @@ type siteSettings struct {
 	ICPNumber, PoliceNumber, Copyright  string
 	CommunitySummary                    string
 	CommunityPublished                  [communityDocumentCount]bool
+	TrustLevelPrefix                    string
 	CustomCode, MaintenanceMessage      string
 	Open                                bool
 	RegistrationOpen                    bool
@@ -114,7 +115,7 @@ func (s store) siteSettings(ctx context.Context, includeCode, includeRobots bool
 		forum_theme_id, forum_theme_version, COALESCE(ft.stylesheet_hash, ''), COALESCE(ft.bundle_hash, ''), checkin_settings,
 		markdown_settings, blackhouse_settings, online_users_settings, invite_settings, user_card_enabled, verification_settings, tip_settings, post_enhance_enabled, post_enhance_settings, shop_settings, oauth_enabled, oauth_email_enabled, epay_settings,
 		profile_cover IS NOT NULL, oauth_application_settings, user_card_settings, community_summary,
-		community_guidelines <> '', community_faq <> '', community_terms <> '', community_privacy <> '', ads_settings, ai_agents_settings
+		community_guidelines <> '', community_faq <> '', community_terms <> '', community_privacy <> '', ads_settings, ai_agents_settings, trust_level_prefix
 		FROM site_settings JOIN forum_themes ft ON (ft.id, ft.version) = (forum_theme_id, forum_theme_version)
 		WHERE singleton`, includeCode, includeRobots).
 		Scan(&settings.Name, &settings.LogoURL, &settings.FaviconURL, &settings.Origin, &settings.DefaultTheme,
@@ -128,7 +129,7 @@ func (s store) siteSettings(ctx context.Context, includeCode, includeRobots bool
 			&settings.Appearance.Version, &settings.Appearance.Hash, &settings.Appearance.BundleHash, &settings.CheckIn,
 			&settings.Markdown, &settings.Blackhouse, &settings.OnlineUsers, &settings.Invite, &settings.UserCardEnabled, &settings.Verification, &settings.Tip, &settings.PostEnhanceEnabled, &settings.PostEnhance, &settings.Shop, &settings.OAuthEnabled, &settings.OAuthEmail, &settings.Pay, &settings.HasProfileCover, &settings.OAuthApplications, &settings.UserCard,
 			&settings.CommunitySummary, &settings.CommunityPublished[guidelinesDocument], &settings.CommunityPublished[faqDocument],
-			&settings.CommunityPublished[termsDocument], &settings.CommunityPublished[privacyDocument], &settings.Ads, &settings.AIAgents)
+			&settings.CommunityPublished[termsDocument], &settings.CommunityPublished[privacyDocument], &settings.Ads, &settings.AIAgents, &settings.TrustLevelPrefix)
 	settings.UserCard.SetDefaults()
 	if settings.Uploads.Naming == "date-uuid" {
 		settings.Uploads.Naming = "datetime-random"

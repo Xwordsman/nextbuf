@@ -34,11 +34,16 @@ type oauthView struct {
 
 type oauthFormView struct {
 	Client                              oauth.Client
+	TrustPrefix                         string
 	Issue                               string
 	Email, EmailConfigured, AutoApprove bool
 }
 
 func (oauthFormView) TrustLevels() [5]int { return [5]int{0, 1, 2, 3, 4} }
+
+func (form oauthFormView) TrustLabel(level int) string {
+	return trustLevelLabel(form.TrustPrefix, level)
+}
 
 type oauthAppView struct {
 	Client oauth.Client
@@ -47,7 +52,7 @@ type oauthAppView struct {
 }
 
 func (data view) OAuthApplicationForm() oauthFormView {
-	form := oauthFormView{Email: data.Site.OAuthEmail, AutoApprove: data.Site.OAuthApplications.AutoApprove}
+	form := oauthFormView{TrustPrefix: data.Site.TrustLevelPrefix, Email: data.Site.OAuthEmail, AutoApprove: data.Site.OAuthApplications.AutoApprove}
 	if data.OAuth.Client.ID == "" {
 		form.Client, form.Issue = data.OAuth.Client, data.OAuth.FormIssue
 	}
@@ -55,7 +60,7 @@ func (data view) OAuthApplicationForm() oauthFormView {
 }
 
 func (data view) OAuthApp(client oauth.Client) oauthAppView {
-	form := oauthFormView{Client: client, Email: data.Site.OAuthEmail, EmailConfigured: client.Allows("email")}
+	form := oauthFormView{Client: client, TrustPrefix: data.Site.TrustLevelPrefix, Email: data.Site.OAuthEmail, EmailConfigured: client.Allows("email")}
 	if data.OAuth.FormIssue != "" && data.OAuth.Client.ID == client.ID {
 		form.Client, form.Issue = data.OAuth.Client, data.OAuth.FormIssue
 	}
@@ -349,6 +354,7 @@ func (app *web) adminOAuth(w http.ResponseWriter, r *http.Request, actor session
 
 func (app *web) manageOAuth(w http.ResponseWriter, r *http.Request, actor sessionUser, admin bool) {
 	ctx := r.Context()
+	site := currentSite(r)
 	data := view{Kind: "oauth", Title: "开放登录", User: actor, AdminPage: admin}
 	root := oauth.Path
 	if admin {
@@ -358,11 +364,11 @@ func (app *web) manageOAuth(w http.ResponseWriter, r *http.Request, actor sessio
 		if data.OAuth.GrantsTab {
 			data.Title = "授权记录"
 		} else {
-			switch minimum := currentSite(r).OAuthApplications.MinTrust; {
+			switch minimum := site.OAuthApplications.MinTrust; {
 			case actor.Silenced:
 				data.OAuth.ApplyIssue = "当前账号处于禁言状态，暂时无法申请应用。"
 			case actor.Trust < minimum:
-				data.OAuth.ApplyIssue = "申请应用需要达到 TL" + strconv.Itoa(minimum) + "。"
+				data.OAuth.ApplyIssue = "申请应用需要达到 " + site.TrustLabel(minimum) + "。"
 			}
 			data.OAuth.ApplyOpen = r.URL.Query().Get("apply") == "1" && data.OAuth.ApplyIssue == ""
 		}

@@ -69,9 +69,9 @@
 
 {{define "admin-tip"}}
 {{$tip := .Tip}}
-{{with $tip.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{with $tip.Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{template "form-error" $tip.Error}}
-<form class="admin-settings" method="post" action="/admin/extensions/plugins/tip">
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/tip" data-admin-settings="tip">
   <fieldset class="settings-group"><div class="settings-row">
     <h2 class="settings-row-title">打赏规则</h2>
     <div class="settings-fields">

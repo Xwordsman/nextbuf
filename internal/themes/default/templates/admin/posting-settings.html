@@ -1,6 +1,6 @@
 {{define "posting-settings"}}
-<form class="admin-settings" action="/admin/settings/posting" method="post">
-  {{if .Saved}}<p class="settings-notice" role="status">发帖设置已保存。</p>{{end}}
+<form class="admin-settings" action="/admin/settings/posting" method="post" data-admin-settings="posting">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>发帖设置已保存。</p>{{end}}
   {{template "form-error" (index .Errors "form")}}
 
   <fieldset class="settings-group">

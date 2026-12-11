@@ -1,6 +1,6 @@
 {{define "link-settings"}}
-<form class="admin-settings" method="post" action="/admin/settings/links" data-link-settings>
-  {{if .Saved}}<p class="settings-notice" role="status">链接设置已保存。</p>{{end}}
+<form class="admin-settings" method="post" action="/admin/settings/links" data-link-settings data-admin-settings="links">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>链接设置已保存。</p>{{end}}
   {{with index .Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
   <fieldset class="settings-group" aria-label="链接格式">
     <div class="settings-fields">

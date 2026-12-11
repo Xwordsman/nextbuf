@@ -1,18 +1,18 @@
 {{define "admin-theme-list"}}
-{{with .Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{with .Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{template "form-error" .Error}}
 <p class="field-hint admin-group-intro">可同时保留同一主题的多个版本。需要回退时，启用列表里的旧版本。预览仅应用于当前管理员会话，30 分钟后自动退出。</p>
 {{if .DevAvailable}}
-<form class="admin-theme-install" method="post" action="/admin/extensions/themes">
+<form class="admin-theme-install" method="post" action="/admin/extensions/themes" data-admin-settings="theme-local" data-admin-settings-region="theme-local" data-admin-settings-target="theme-list">
   {{if .DevPreview}}
   <button class="btn-outline-sm" name="action" value="stop-preview">退出本地预览</button>
   {{else}}
-  <button class="btn-outline-sm" name="action" value="preview-local">预览本地主题</button>
+  <button class="btn-outline-sm" name="action" value="preview-local" data-admin-settings-navigation>预览本地主题</button>
   {{end}}
   <p class="field-hint">保存本地文件后刷新前台页面即可查看修改。</p>
 </form>
 {{end}}
-<div class="admin-node-table-wrap" role="region" aria-label="已安装的主题" tabindex="0">
+<div class="admin-node-table-wrap" role="region" aria-label="已安装的主题" data-admin-settings-region="theme-list" tabindex="0">
   <table class="admin-user-table admin-theme-table">
     <thead>
       <tr><th scope="col">主题</th><th scope="col">版本</th><th scope="col">状态</th><th scope="col">操作</th></tr>
@@ -28,13 +28,13 @@
         <td><span class="node-state" data-open="{{$active}}">{{if $active}}使用中{{else}}已安装{{end}}</span>{{if $preview}} <span class="node-state">预览中</span>{{end}}</td>
         <td>
           <div class="admin-node-row-actions">
-            <form class="admin-node-row-actions" method="post" action="/admin/extensions/themes">
+            <form class="admin-node-row-actions" method="post" action="/admin/extensions/themes" data-admin-settings="theme-{{.ID}}-{{.Version}}" data-admin-settings-target="theme-local theme-list">
               <input type="hidden" name="id" value="{{.ID}}">
               <input type="hidden" name="version" value="{{.Version}}">
               {{if $preview}}
               <button class="btn-outline-sm" name="action" value="stop-preview">退出预览</button>
               {{else}}
-              <button class="btn-outline-sm" name="action" value="preview" aria-label="预览 {{.Name}}">预览</button>
+              <button class="btn-outline-sm" name="action" value="preview" data-admin-settings-navigation aria-label="预览 {{.Name}}">预览</button>
               {{end}}
               {{if not $active}}
               <button class="btn-outline-sm" name="action" value="activate"{{if not $builtin}} aria-label="启用 {{.Name}}"{{end}}>{{if $builtin}}恢复默认{{else}}启用{{end}}</button>
@@ -45,7 +45,7 @@
             {{if not $active}}
             <details class="admin-theme-remove">
               <summary class="btn-outline-sm">卸载</summary>
-              <form method="post" action="/admin/extensions/themes" class="admin-theme-confirm">
+              <form method="post" action="/admin/extensions/themes" class="admin-theme-confirm" data-admin-settings="theme-remove-{{.ID}}-{{.Version}}" data-admin-settings-target="theme-local theme-list">
                 <input type="hidden" name="id" value="{{.ID}}">
                 <input type="hidden" name="version" value="{{.Version}}">
                 <button class="btn-outline-sm" name="action" value="remove" aria-label="确认卸载 {{.Name}}">确认卸载</button>
@@ -60,7 +60,7 @@
     </tbody>
   </table>
 </div>
-<form class="admin-settings admin-theme-install" method="post" enctype="multipart/form-data" action="/admin/extensions/themes/install">
+<form class="admin-settings admin-theme-install" method="post" enctype="multipart/form-data" action="/admin/extensions/themes/install" data-admin-settings="theme-install" data-admin-settings-target="theme-list">
   <fieldset class="settings-group" aria-labelledby="theme-install-heading">
     <h2 id="theme-install-heading" class="settings-row-title">安装主题</h2>
     <div class="settings-fields">

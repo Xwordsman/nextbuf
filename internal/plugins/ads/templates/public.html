@@ -25,7 +25,7 @@
 
 {{define "ads-feedback"}}
 {{with .Issue}}<p class="ads-message ads-error" role="alert">{{.}}</p>{{end}}
-{{with .Notice}}<p class="ads-message" role="status">{{.}}</p>{{end}}
+{{with .Notice}}<p class="ads-message" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{end}}
 
 {{define "ads-admin-application-form"}}

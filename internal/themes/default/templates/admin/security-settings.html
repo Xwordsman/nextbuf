@@ -1,6 +1,6 @@
 {{define "security-settings"}}
-<form class="admin-settings" action="/admin/settings/security" method="post">
-  {{if .Saved}}<p class="settings-notice" role="status">安全设置已保存。</p>{{end}}
+<form class="admin-settings" action="/admin/settings/security" method="post" data-admin-settings="security">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>安全设置已保存。</p>{{end}}
   {{template "form-error" (index .Errors "form")}}
   <fieldset class="settings-group">
     <legend>登录与后台访问</legend>
@@ -99,13 +99,15 @@
 {{else if .User.Backend}}<div class="trust-levels"><a class="button btn-outline-sm" href="/admin">返回控制台</a></div>
 {{else}}<p class="field-hint">此账号拥有后台权限。请先绑定验证器，再进入管理后台。</p>{{end}}
 {{with .AdminAuth}}
+<div data-admin-settings-region="totp">
 {{if .RecoveryCodes}}
-<div class="settings-notice" role="status">验证器已绑定。请保存以下一次性恢复码，每个只能使用一次，本页只展示一次。</div>
+<div class="settings-notice" role="status" data-admin-settings-notice>验证器已绑定。</div>
+<p class="field-hint">请保存以下一次性恢复码，每个只能使用一次，本页只展示一次。</p>
 <ul class="security-recovery-codes">
   {{range .RecoveryCodes}}<li><code>{{.}}</code></li>{{end}}
 </ul>
 {{else}}
-<form class="admin-settings" action="/admin/settings/security/totp" method="post">
+<form class="admin-settings" action="/admin/settings/security/totp" method="post" data-admin-settings="totp" data-admin-settings-target="totp">
   <input type="hidden" name="setup_key" value="{{.SetupKey}}">
   {{template "form-error" .Error}}
   <fieldset class="settings-group">
@@ -135,6 +137,7 @@
   <div class="settings-actions"><button class="button button-primary" type="submit">确认绑定</button></div>
 </form>
 {{end}}
+</div>
 {{end}}
 {{end}}
 

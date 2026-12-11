@@ -66,7 +66,7 @@ func (app *web) userCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	profile, err := app.store.profileIdentity(ctx, username, site.Verification.Enabled && (!site.Verification.HideCard || site.Verification.ShowAvatar()))
+	profile, err := app.store.profileIdentity(ctx, site, username, site.Verification.Enabled && (!site.Verification.HideCard || site.Verification.ShowAvatar()))
 	if err != nil {
 		app.contentError(w, r, err)
 		return
@@ -148,7 +148,7 @@ func (app *web) userCard(w http.ResponseWriter, r *http.Request) {
 			app.contentError(w, r, err)
 			return
 		}
-		if privateSendHint(actor, peer) == "" {
+		if privateSendHint(site, actor, peer) == "" {
 			data.MessageURL = peer.ComposePath()
 			if peer.ConversationID != 0 {
 				data.MessageURL = peer.Path()

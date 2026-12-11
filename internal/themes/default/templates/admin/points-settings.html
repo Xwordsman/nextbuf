@@ -1,5 +1,5 @@
 {{define "point-settings"}}
-<section class="settings-group" aria-labelledby="point-presets-title">
+<section class="settings-group" aria-labelledby="point-presets-title" data-admin-settings-region="point-presets">
   <h2 class="point-presets-title" id="point-presets-title">积分策略预设</h2>
   <p class="point-presets-hint">选择预设填入下方表单，可调整数值后保存。</p>
   <div class="point-presets">
@@ -20,8 +20,8 @@
     </a>
   </div>
 </section>
-<form class="admin-settings" method="post" action="/admin/settings/points">
-  {{if .Saved}}<p class="settings-notice" role="status">积分设置已保存。</p>{{end}}
+<form class="admin-settings" method="post" action="/admin/settings/points" data-admin-settings="points" data-admin-settings-target="point-presets" data-admin-settings-clear-query="preset">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>积分设置已保存。</p>{{end}}
   {{if .Preset}}<p class="settings-notice" role="status">已填入预设。保存后在前台生效。</p>{{end}}
   {{template "form-error" (index .Errors "form")}}
   <fieldset class="settings-group">

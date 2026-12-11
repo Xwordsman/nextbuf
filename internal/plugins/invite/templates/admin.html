@@ -3,7 +3,7 @@
 {{$points := .Site.Points.Name}}
 <div class="invite-admin">
   {{template "invite-feedback" .Invites}}
-  <form class="admin-settings invite-admin-settings" method="post" action="/admin/extensions/plugins/invite" aria-label="邀请设置">
+  <form class="admin-settings invite-admin-settings" method="post" aria-label="邀请设置" data-admin-settings="invite" data-admin-settings-target="invite-issue">
     <input type="hidden" name="action" value="save">
     <fieldset class="invite-admin-panel" aria-labelledby="invite-rules-heading">
       <header class="invite-admin-heading">
@@ -71,7 +71,7 @@
       <h2 id="invite-records-heading">{{template "icon-list"}} 邀请码记录</h2>
       {{if .Invites.Records}}<p class="field-hint">共 {{(index .Invites.Records 0).Total}} 条</p>{{end}}
     </header>
-    {{if $s.Active}}{{template "admin-invite-issue" .}}{{end}}
+    <div data-admin-settings-region="invite-issue">{{if $s.Active}}{{template "admin-invite-issue" .}}{{end}}</div>
     {{template "invite-records" .}}
   </section>
 </div>
@@ -89,11 +89,11 @@
     </div>
     <div class="form-field">
       <label for="invite-batch-days">有效期（天）</label>
-      <input id="invite-batch-days" name="batch_days" type="number" value="{{.Invites.Settings.Days}}" min="0" max="3650" aria-describedby="invite-batch-days-hint" required>
+      <input id="invite-batch-days" name="batch_days" type="number" value="{{.Invites.Settings.Days}}" min="0" max="3650" aria-describedby="invite-batch-days-hint" data-admin-settings-default required>
     </div>
     <div class="form-field">
       <label for="invite-batch-reward">受邀会员奖励（{{.Site.Points.Name}}）</label>
-      <input id="invite-batch-reward" name="batch_invitee_reward" type="number" value="{{.Invites.Settings.NewMemberReward}}" min="0" max="2147483647" required>
+      <input id="invite-batch-reward" name="batch_invitee_reward" type="number" value="{{.Invites.Settings.NewMemberReward}}" min="0" max="2147483647" data-admin-settings-default required>
     </div>
     <button class="btn-outline-sm" type="submit">{{template "icon-plus"}} 生成邀请码</button>
   </div>

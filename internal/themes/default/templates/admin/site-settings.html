@@ -1,6 +1,6 @@
 {{define "site-settings"}}
-<form class="site-settings admin-settings" method="post" action="/admin/settings/site" enctype="multipart/form-data">
-  {{if .Saved}}<p class="settings-notice" role="status">站点设置已保存。</p>{{end}}
+<form class="site-settings admin-settings" method="post" action="/admin/settings/site" enctype="multipart/form-data" data-admin-settings="site">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>站点设置已保存。</p>{{end}}
   {{with index .Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
   <fieldset class="settings-group">
     <legend>站点标识</legend>
@@ -128,13 +128,13 @@
   </fieldset>
   <div class="settings-actions"><button class="button button-primary" type="submit">保存站点设置</button></div>
 </form>
-<section class="admin-settings profile-cover-settings" id="site-profile-cover" aria-labelledby="site-profile-cover-title">
+<section class="admin-settings profile-cover-settings" id="site-profile-cover" data-admin-settings-region="profile-cover" aria-labelledby="site-profile-cover-title">
   <div class="settings-group">
     <h2 id="site-profile-cover-title">个人主页默认封面</h2>
-    {{if .CoverSaved}}<p class="settings-notice" role="status">个人主页默认封面已保存。</p>{{end}}
+    {{if .CoverSaved}}<p class="settings-notice" role="status" data-admin-settings-notice>个人主页默认封面已保存。</p>{{end}}
     {{with .CoverError}}<p class="form-error" role="alert">{{.}}</p>{{end}}
     {{template "profile-cover" .Values.ProfileCoverURL}}
-    <form class="profile-cover-form" method="post" action="/admin/settings/site/profile-cover" enctype="multipart/form-data">
+    <form class="profile-cover-form" method="post" action="/admin/settings/site/profile-cover" enctype="multipart/form-data" data-admin-settings="cover-upload" data-admin-settings-target="profile-cover">
       <input type="hidden" name="action" value="upload">
       <div class="form-field">
         <label for="site-cover-file">上传默认封面</label>
@@ -144,7 +144,7 @@
       <button class="button button-primary" type="submit">保存默认封面</button>
     </form>
     {{if .Values.HasProfileCover}}
-    <form method="post" action="/admin/settings/site/profile-cover">
+    <form method="post" action="/admin/settings/site/profile-cover" data-admin-settings="cover-reset" data-admin-settings-target="profile-cover">
       <button class="button" type="submit" name="action" value="reset">恢复内置封面</button>
     </form>
     {{end}}

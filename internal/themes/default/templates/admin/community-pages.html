@@ -1,6 +1,6 @@
 {{define "admin-community-pages"}}
-<form class="admin-settings" method="post" action="/admin/settings/community-pages">
-  {{if .Saved}}<p class="settings-notice" role="status">社区页面已保存。</p>{{end}}
+<form class="admin-settings" method="post" action="/admin/settings/community-pages" data-admin-settings="community-pages">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>社区页面已保存。</p>{{end}}
   {{with index .Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
   <fieldset class="settings-group">
     <legend>社区资料</legend>

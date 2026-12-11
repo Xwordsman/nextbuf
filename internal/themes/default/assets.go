@@ -88,6 +88,9 @@ var threadQRCodeScript []byte
 //go:embed static/activity-toast.js
 var activityToastScript []byte
 
+//go:embed static/admin-settings.js
+var adminSettingsScript []byte
+
 //go:embed static/link-settings.js
 var linkSettingsScript []byte
 
@@ -133,6 +136,7 @@ var ThreadHighlightURL = fmt.Sprintf("/assets/thread-highlight-%x.js", sha256.Su
 var ThreadMoveURL = fmt.Sprintf("/assets/thread-move-%x.js", sha256.Sum256(threadMoveScript))
 var ThreadQRCodeURL = fmt.Sprintf("/assets/qrcode-generator-%x.mjs", sha256.Sum256(threadQRCodeScript))
 var ActivityToastURL = fmt.Sprintf("/assets/activity-toast-%x.js", sha256.Sum256(activityToastScript))
+var AdminSettingsURL = fmt.Sprintf("/assets/admin-settings-%x.js", sha256.Sum256(adminSettingsScript))
 var LinkSettingsURL = fmt.Sprintf("/assets/link-settings-%x.js", sha256.Sum256(linkSettingsScript))
 var TrustReadingURL = fmt.Sprintf("/assets/trust-reading-%x.js", sha256.Sum256(trustReadingScript))
 var ProfileCoverURL = fmt.Sprintf("/assets/default-profile-cover-%x.jpg", sha256.Sum256(profileCover))
@@ -163,6 +167,7 @@ func RegisterAssets(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+ThreadMoveURL, serveAsset("thread-move.js", "text/javascript; charset=utf-8", threadMoveScript))
 	mux.HandleFunc("GET "+ThreadQRCodeURL, serveAsset("qrcode-generator.mjs", "text/javascript; charset=utf-8", threadQRCodeScript))
 	mux.HandleFunc("GET "+ActivityToastURL, serveAsset("activity-toast.js", "text/javascript; charset=utf-8", activityToastScript))
+	mux.HandleFunc("GET "+AdminSettingsURL, serveAsset("admin-settings.js", "text/javascript; charset=utf-8", adminSettingsScript))
 	mux.HandleFunc("GET "+LinkSettingsURL, serveAsset("link-settings.js", "text/javascript; charset=utf-8", linkSettingsScript))
 	mux.HandleFunc("GET "+TrustReadingURL, serveAsset("trust-reading.js", "text/javascript; charset=utf-8", trustReadingScript))
 	mux.HandleFunc("GET "+ProfileCoverURL, serveAsset("profile-cover.jpg", "image/jpeg", profileCover))

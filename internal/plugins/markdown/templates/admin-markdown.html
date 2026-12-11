@@ -1,8 +1,8 @@
 {{define "admin-markdown"}}
 {{$form := .MarkdownForm}}
-{{if $form.Saved}}<p class="settings-notice" role="status">Markdown 编辑器设置已保存。</p>{{end}}
+{{if $form.Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>Markdown 编辑器设置已保存。</p>{{end}}
 {{template "form-error" $form.Error}}
-<form class="admin-settings" method="post" action="/admin/extensions/plugins/markdown-editor">
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/markdown-editor" data-admin-settings="markdown">
   <fieldset class="settings-group" aria-labelledby="markdown-settings-title">
     <div class="settings-row">
       <h2 class="settings-row-title" id="markdown-settings-title">编辑器</h2>

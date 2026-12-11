@@ -125,7 +125,7 @@
   <h2 id="verification-requirements-heading">申请须知</h2>
   <dl class="verification-requirements">
     <div><dt>申请状态</dt><dd>{{if .Site.Verification.ApplicationsOpen}}接受申请{{else}}暂停申请{{end}}</dd></div>
-    <div><dt>信任等级</dt><dd>{{if .Site.Verification.MinTrust}}TL{{.Site.Verification.MinTrust}} 及以上{{else}}不限等级{{end}}</dd></div>
+    <div><dt>信任等级</dt><dd>{{if .Site.Verification.MinTrust}}{{.Site.TrustLabel .Site.Verification.MinTrust}} 及以上{{else}}不限等级{{end}}</dd></div>
     <div><dt>申请费用</dt><dd>{{if .Site.Verification.Fee}}{{.Site.Verification.Fee}} {{.Site.Points.Name}}{{else}}免费{{end}}</dd></div>
   </dl>
   <p class="verification-review-note">请提交真实有效的材料。证件和联系方式仅供后台核验，审核结果可在认证记录和站内通知中查看。</p>

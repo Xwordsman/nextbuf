@@ -104,7 +104,8 @@ const notificationItems = `
 	FROM post_enhancement_members m WHERE m.user_id = u.id AND m.packet_notification_at IS NOT NULL
 	AND NOT EXISTS (SELECT 1 FROM topic_notification_preferences WHERE user_id = u.id AND topic_id = m.topic_id AND level = 'muted')
 	UNION ALL
-	SELECT id, 'trust', 'level_up', format('信任等级由 TL%s 变更为 TL%s', previous_level, level), '', changed_at, read_at IS NULL, '', ''
+	SELECT id, 'trust', 'level_up', format('信任等级由 %1$s%2$s 变更为 %1$s%3$s',
+		(SELECT trust_level_prefix FROM site_settings WHERE singleton), previous_level, level), '', changed_at, read_at IS NULL, '', ''
 	FROM trust_level_changes WHERE user_id = u.id AND notify AND level <> previous_level
 	UNION ALL
 	SELECT f.id, 'follower', 'follower', '有新的关注者', author.display_name, f.created_at, f.read_at IS NULL, author.username, COALESCE(author.avatar_key, '')

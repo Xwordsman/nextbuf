@@ -70,7 +70,7 @@
           <fieldset class="topic-activity-choice topic-lottery-trust">
             <legend>最低信任等级</legend>
             <div class="topic-activity-options">
-              {{range $input.LotteryLevels}}<label><input class="sr-only" type="radio" name="lottery_min_trust" value="{{.}}"{{if eq . $input.LotteryLevel}} checked{{end}}><span>{{if .}}TL{{.}}{{else}}不限{{end}}</span></label>{{end}}
+              {{range $input.LotteryLevels}}<label><input class="sr-only" type="radio" name="lottery_min_trust" value="{{.}}"{{if eq . $input.LotteryLevel}} checked{{end}}><span>{{if .}}{{$.Site.TrustLabel .}}{{else}}不限{{end}}</span></label>{{end}}
             </div>
           </fieldset>
           <div class="form-field"><label for="lottery-min-people">最低参与人数</label><input id="lottery-min-people" name="lottery_min_people" type="number" min="1" max="{{$input.LotteryParticipantLimit}}" value="{{or $input.LotteryMinPeople "1"}}"></div>

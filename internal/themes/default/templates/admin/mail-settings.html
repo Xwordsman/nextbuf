@@ -6,8 +6,8 @@
 {{if .Templates}}
   {{template "mail-template-editor" .Editor}}
 {{else}}
-<form class="admin-settings mail-service-form" action="/admin/settings/mail" method="post">
-  {{if .Saved}}<p class="settings-notice" role="status">邮件设置已保存。</p>{{end}}
+<form class="admin-settings mail-service-form" action="/admin/settings/mail" method="post" data-admin-settings="mail">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>邮件设置已保存。</p>{{end}}
   {{if .FromEnv}}<p class="settings-notice">当前使用进程环境变量发信。保存此表单后，以后台配置为准。</p>{{end}}
   <fieldset class="settings-group">
     <legend>SMTP 发信服务</legend>
@@ -68,10 +68,10 @@
     <div class="settings-actions"><button class="button button-primary" type="submit">保存邮件设置</button></div>
   </fieldset>
 </form>
-<form class="admin-settings mail-service-form" action="/admin/settings/mail/test" method="post">
+<form class="admin-settings mail-service-form" action="/admin/settings/mail/test" method="post" data-admin-settings="mail-test">
   <fieldset class="settings-group">
     <legend>发信测试</legend>
-    {{if .TestSent}}<p class="settings-notice" role="status">SMTP 服务器已接收测试邮件，请检查收件箱。</p>{{end}}
+    {{if .TestSent}}<p class="settings-notice" role="status" data-admin-settings-notice>SMTP 服务器已接收测试邮件，请检查收件箱。</p>{{end}}
     <div class="settings-fields">
       <div class="form-field">
         <label for="mail-recipient">测试收件邮箱</label>
@@ -98,9 +98,9 @@
   </div>
   <p class="field-hint" id="mail-template-hint">{{.Selected.Hint}}</p>
 </form>
-{{if .Saved}}<p class="settings-notice" role="status">邮件模板已保存。</p>{{end}}
+{{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>邮件模板已保存。</p>{{end}}
 <div class="mail-template-layout">
-  <form class="admin-settings" method="post" action="/admin/settings/mail?tab=templates&amp;kind={{.Selected.Key}}">
+  <form class="admin-settings" method="post" action="/admin/settings/mail?tab=templates&amp;kind={{.Selected.Key}}" data-admin-settings="mail-template" data-admin-settings-target="mail-preview">
     {{template "form-error" .Error}}
     <fieldset class="settings-group">
       <legend>主题与正文</legend>
@@ -126,7 +126,7 @@
   </form>
   <section class="mail-template-preview" aria-labelledby="mail-preview-heading">
     <h2 id="mail-preview-heading">邮件预览</h2>
-    <iframe name="mail-preview" title="邮件模板预览" sandbox src="/admin/settings/mail/preview?kind={{.Selected.Key}}"></iframe>
+    <iframe data-admin-settings-region="mail-preview" name="mail-preview" title="邮件模板预览" sandbox src="/admin/settings/mail/preview?kind={{.Selected.Key}}"></iframe>
   </section>
 </div>
 {{end}}

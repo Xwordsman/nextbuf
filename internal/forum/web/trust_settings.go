@@ -11,7 +11,22 @@ import (
 	"nextbuf/internal/forum/trust"
 )
 
-const adminTrustPath = adminPath + "/settings/trust"
+const (
+	adminTrustPath          = adminPath + "/settings/trust"
+	defaultTrustLevelPrefix = "TL"
+	maxTrustLevelPrefix     = 16
+)
+
+func (site siteSettings) TrustLabel(level int) string {
+	return trustLevelLabel(site.TrustLevelPrefix, level)
+}
+
+func trustLevelLabel(prefix string, level int) string {
+	if prefix == "" {
+		prefix = defaultTrustLevelPrefix
+	}
+	return prefix + strconv.Itoa(level)
+}
 
 type trustNumber struct {
 	Key, Label, Hint string
@@ -78,6 +93,7 @@ func trustFields(level int, r *trust.Rules) (limits, promotion []trustNumber) {
 
 type trustSettingsForm struct {
 	Level             int
+	Prefix            string
 	Tabs              [5]trust.Rules
 	Rules             trust.Rules
 	Limits, Promotion trustNumbersView
@@ -89,6 +105,8 @@ type trustSettingsForm struct {
 	PenaltyPublicNote string
 	PenaltyStatus     []memberPenaltyStatus
 }
+
+func (form trustSettingsForm) PrefixLimit() int { return maxTrustLevelPrefix }
 
 type trustNumbersView struct {
 	Fields []trustNumber
@@ -111,7 +129,8 @@ func (app *web) adminTrustSettings(w http.ResponseWriter, r *http.Request, actor
 		app.databaseError(w, r, err)
 		return
 	}
-	form := trustSettingsForm{Level: level, Tabs: rules, Rules: rules[level], Errors: make(map[string]string)}
+	form := trustSettingsForm{Level: level, Prefix: currentSite(r).TrustLevelPrefix,
+		Tabs: rules, Rules: rules[level], Errors: make(map[string]string)}
 	limits, promotion := trustFields(level, &form.Rules)
 	form.Limits = trustNumbersView{Fields: limits, Errors: form.Errors}
 	form.Promotion = trustNumbersView{Fields: promotion, Errors: form.Errors}
@@ -123,6 +142,23 @@ func (app *web) adminTrustSettings(w http.ResponseWriter, r *http.Request, actor
 			return
 		}
 		switch r.PostForm.Get("action") {
+		case "display":
+			input := r.PostForm.Get("prefix")
+			if !validPublishText(input, maxTrustLevelPrefix, false) {
+				form.Prefix = input
+				form.Errors["prefix"] = "请输入单行前缀，最多 16 个字符。"
+				break
+			}
+			form.Prefix = strings.TrimSpace(input)
+			if form.Prefix == "" {
+				form.Prefix = defaultTrustLevelPrefix
+			}
+			if _, err := app.store.pool.Exec(ctx, `UPDATE site_settings SET trust_level_prefix = $1 WHERE singleton`, form.Prefix); err != nil {
+				app.databaseError(w, r, err)
+				return
+			}
+			seeOther(w, r, path+"&saved=display")
+			return
 		case "save":
 			form.Rules.Name = strings.TrimSpace(r.PostForm.Get("name"))
 			if form.Rules.Name == "" || !validPublishText(form.Rules.Name, 24, false) {

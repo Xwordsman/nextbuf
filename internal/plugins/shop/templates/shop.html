@@ -99,7 +99,7 @@
 {{$shop := .Shop}}
 <header class="feed-heading"><h1>{{.Title}}</h1></header>
 <nav class="shop-tabs" aria-label="商城管理"><a class="btn-outline-sm" href="{{$shop.Base}}">商品与设置</a><a class="btn-outline-sm" href="{{$shop.Base}}/history">交易与使用记录</a><a class="btn-outline-sm" href="{{$shop.Base}}/product/new">新增商品</a></nav>
-{{with $shop.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{with $shop.Notice}}<p class="settings-notice" role="status" data-admin-settings-notice>{{.}}</p>{{end}}
 {{with $shop.Issue}}<p class="settings-error" role="alert">{{.}}</p>{{end}}
 {{if $shop.Editing}}
 {{$product := $shop.Product}}
@@ -122,14 +122,14 @@
 </form>
 {{else if eq $shop.Tab "history"}}{{template "shop-history" .}}
 {{else}}
-<form class="admin-settings shop-admin-form" method="post" action="{{$shop.Base}}">
+<form class="admin-settings shop-admin-form" method="post" data-admin-settings="shop">
   <label class="shop-admin-field">启用商城 <span><input type="checkbox" name="enabled"{{if $shop.Settings.Enabled}} checked{{end}}> 启用后需同时开启积分系统。</span></label>
   <label class="shop-admin-field">全站同时推广名额 <input type="number" name="promotion_limit" min="1" max="50" value="{{$shop.Settings.PromotionLimit}}" required></label>
   <label class="shop-admin-field">签到卡奖励倍率 <input type="number" name="checkin_multiplier" min="1" max="100" value="{{$shop.Settings.Multiplier}}" required></label>
   <div><button class="button button-primary" type="submit">保存设置</button></div>
 </form>
 {{if $shop.Products}}
-<form class="admin-settings" method="post">
+<form class="admin-settings" method="post" data-admin-settings="shop-prices">
 <input type="hidden" name="action" value="save-prices">
 <div class="shop-table"><table class="admin-user-table"><thead><tr><th scope="col">商品</th><th scope="col">类型</th><th scope="col">价格（{{.Site.Points.Name}}）</th><th scope="col">已售</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody>
 {{range $shop.Products}}<tr>

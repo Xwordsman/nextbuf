@@ -1,8 +1,8 @@
 {{define "admin-online-users"}}
 {{$form := .OnlineUsersForm}}
-{{if $form.Saved}}<p class="settings-notice" role="status">在线用户设置已保存。</p>{{end}}
+{{if $form.Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>在线用户设置已保存。</p>{{end}}
 {{template "form-error" $form.Error}}
-<form class="admin-settings" method="post" action="/admin/extensions/plugins/online-users">
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/online-users" data-admin-settings="onlineusers">
   <fieldset class="settings-group" aria-labelledby="online-users-display">
     <div class="settings-row">
       <h2 class="settings-row-title" id="online-users-display">在线用户</h2>

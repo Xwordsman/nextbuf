@@ -91,7 +91,7 @@
     <div><dt>Client ID</dt><dd>{{template "oauth-copy-value" $client.ID}}</dd></div>
     <div><dt>回调地址</dt><dd>{{range $client.Redirects}}<code>{{.}}</code>{{end}}</dd></div>
     <div><dt>授权范围</dt><dd class="oauth-scope-tags">{{range $client.Scopes}}<span>{{template "oauth-scope-label" .}}</span>{{end}}</dd></div>
-    <div><dt>授权所需最低信任等级</dt><dd>{{$client.MinTrust}}级</dd></div>
+    <div><dt>授权所需最低信任等级</dt><dd>{{.Site.TrustLabel $client.MinTrust}}</dd></div>
     <div><dt>创建时间</dt><dd><time datetime="{{dateTime $client.CreatedAt}}">{{.Site.Time.Absolute $client.CreatedAt}}</time></dd></div>
   </dl>
   {{if ne $client.Status "disabled"}}
@@ -159,7 +159,7 @@
   <fieldset class="oauth-trust-field" aria-describedby="{{$trustHelp}}">
     <legend>授权所需最低信任等级</legend>
     <div class="oauth-trust-options">
-      {{range .TrustLevels}}<label><input class="sr-only" type="radio" name="client_min_trust" value="{{.}}"{{if eq . $client.MinTrust}} checked{{end}} required><span>{{.}}级</span></label>{{end}}
+      {{range .TrustLevels}}<label><input class="sr-only" type="radio" name="client_min_trust" value="{{.}}"{{if eq . $client.MinTrust}} checked{{end}} required><span>{{$.TrustLabel .}}</span></label>{{end}}
     </div>
     <small id="{{$trustHelp}}">会员须同时达到此处和社区设置的最低授权等级。</small>
   </fieldset>

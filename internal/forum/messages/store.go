@@ -24,7 +24,7 @@ const (
 
 var (
 	ErrUnavailable = errors.New("当前无法向这位会员发送私信。")
-	ErrTrust       = errors.New("达到信任等级 TL1 后可以发起新会话。")
+	ErrTrust       = errors.New("达到设定的信任等级后可以发起新会话。")
 	ErrSilenced    = errors.New("你的账号当前无法发送私信。")
 	ErrRateLimit   = errors.New("近 1 小时发送私信或联系的会员人数已达上限，请稍后再试。")
 	ErrSubmission  = errors.New("表单已用于发送其他消息，请重新提交。")

@@ -1,14 +1,30 @@
 {{define "trust-settings"}}
 <div class="admin-settings trust-settings">
+  <form method="post" action="/admin/settings/trust?level={{.Level}}" data-admin-settings="trust-display">
+    <input type="hidden" name="action" value="display">
+    <fieldset class="settings-group">
+      <legend>前台等级显示</legend>
+      {{if eq .Saved "display"}}<p class="settings-notice" role="status" data-admin-settings-notice>信任等级显示设置已保存。</p>{{end}}
+      <div class="settings-fields">
+        <div class="form-field">
+          <label for="trust-prefix">等级前缀</label>
+          <input id="trust-prefix" name="prefix" value="{{.Prefix}}" maxlength="{{.PrefixLimit}}" placeholder="TL" spellcheck="false" aria-describedby="trust-prefix-help{{if index .Errors "prefix"}} trust-prefix-error{{end}}"{{if index .Errors "prefix"}} aria-invalid="true"{{end}}>
+          {{with index .Errors "prefix"}}<p class="form-error" id="trust-prefix-error">{{.}}</p>{{end}}
+          <p class="field-hint" id="trust-prefix-help">填写 Lv. 后，前台的 TL2 会显示为 Lv.2。留空恢复默认前缀 TL。</p>
+        </div>
+      </div>
+    </fieldset>
+    <div class="settings-actions"><button class="button button-primary" type="submit">保存显示设置</button></div>
+  </form>
   {{$selected := .Level}}
-  <nav class="trust-levels" aria-label="选择信任等级">
+  <nav class="trust-levels" data-admin-settings-region="trust-levels" aria-label="选择信任等级">
     {{range $level, $rules := .Tabs}}
     <a class="btn-outline-sm" href="/admin/settings/trust?level={{$level}}"{{if eq $level $selected}} aria-current="page"{{end}}><span class="trust-number">TL{{$level}}</span> {{$rules.Name}}</a>
     {{end}}
   </nav>
-  {{if eq .Saved "rules"}}<p class="settings-notice" role="status">TL{{.Level}} 的设置已保存。</p>{{end}}
-  {{if .Errors}}<p class="form-error" role="alert">请检查下方标出的设置项。</p>{{end}}
-  <form method="post" action="/admin/settings/trust?level={{.Level}}">
+  {{if eq .Saved "rules"}}<p class="settings-notice" role="status" data-admin-settings-notice>TL{{.Level}} 的设置已保存。</p>{{end}}
+  {{if and .Errors (not (index .Errors "prefix"))}}<p class="form-error" role="alert">请检查下方标出的设置项。</p>{{end}}
+  <form method="post" action="/admin/settings/trust?level={{.Level}}" data-admin-settings="trust-rules" data-admin-settings-target="trust-levels">
     <input type="hidden" name="action" value="save">
     <fieldset class="settings-group">
       <legend>等级与发言限制</legend>
@@ -55,11 +71,11 @@
     </fieldset>
     <div class="settings-actions"><button class="button button-primary" type="submit">保存 TL{{.Level}} 设置</button></div>
   </form>
-  <form class="trust-member" id="trust-member" method="post" action="/admin/settings/trust?level={{.Level}}#trust-member">
+  <form class="trust-member" id="trust-member" method="post" action="/admin/settings/trust?level={{.Level}}#trust-member" data-admin-settings="trust-member">
     <input type="hidden" name="action" value="assign">
     <fieldset class="settings-group">
       <legend>调整会员等级</legend>
-      {{if eq .Saved "member"}}<p class="settings-notice" role="status">已更新 @{{.Member}} 的信任等级设置。</p>{{end}}
+      {{if eq .Saved "member"}}<p class="settings-notice" role="status" data-admin-settings-notice>已更新 @{{.Member}} 的信任等级设置。</p>{{end}}
       <div class="settings-fields">
         <div class="form-field">
           <label for="trust-username">用户名</label>
@@ -80,11 +96,11 @@
     </fieldset>
     <div class="settings-actions"><button class="button button-primary" type="submit">更新会员等级</button></div>
   </form>
-  <form class="trust-member" id="trust-penalty" method="post" action="/admin/settings/trust?level={{.Level}}#trust-penalty">
+  <form class="trust-member" id="trust-penalty" method="post" action="/admin/settings/trust?level={{.Level}}#trust-penalty" data-admin-settings="trust-penalty">
     <input type="hidden" name="action" value="penalty">
     <fieldset class="settings-group">
       <legend>会员禁言与停权</legend>
-      {{if eq .Saved "penalty"}}<p class="settings-notice" role="status">已处理 @{{.PenaltyMember}} 的处罚。{{range .PenaltyStatus}} {{.Label}}截止于 {{.Until}} UTC。{{else}} 当前没有生效的处罚。{{end}}</p>{{end}}
+      {{if eq .Saved "penalty"}}<p class="settings-notice" role="status" data-admin-settings-notice>已处理 @{{.PenaltyMember}} 的处罚。{{range .PenaltyStatus}} {{.Label}}截止于 {{.Until}} UTC。{{else}} 当前没有生效的处罚。{{end}}</p>{{end}}
       {{with index .Errors "penalty"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
       <div class="settings-fields">
         <div class="form-field">

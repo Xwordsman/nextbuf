@@ -1,6 +1,6 @@
 {{define "time-settings"}}
-<form class="admin-settings" method="post" action="/admin/settings/time">
-  {{if .Saved}}<p class="settings-notice" role="status">时间设置已保存。</p>{{end}}
+<form class="admin-settings" method="post" action="/admin/settings/time" data-admin-settings="time">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>时间设置已保存。</p>{{end}}
   {{template "form-error" (index .Errors "form")}}
 
   <fieldset class="settings-group">

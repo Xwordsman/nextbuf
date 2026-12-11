@@ -1,6 +1,6 @@
 {{define "seo-settings"}}
-<form class="seo-settings admin-settings" method="post" action="/admin/settings/seo">
-  {{if .Saved}}<p class="settings-notice" role="status">SEO 设置已保存。</p>{{end}}
+<form class="seo-settings admin-settings" method="post" action="/admin/settings/seo" data-admin-settings="seo">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>SEO 设置已保存。</p>{{end}}
   {{with index .Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
   <nav class="settings-previews" aria-label="SEO 文件预览">
     <a class="btn-outline-sm" href="/sitemap.xml" target="_blank" rel="noopener">预览 Sitemap.xml</a>

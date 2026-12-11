@@ -1,6 +1,6 @@
 {{define "watermark-settings"}}
-<form class="admin-settings" action="/admin/settings/watermark" method="post" enctype="multipart/form-data">
-  {{if .Saved}}<p class="settings-notice" role="status">水印设置已保存。</p>{{end}}
+<form class="admin-settings" action="/admin/settings/watermark" method="post" enctype="multipart/form-data" data-admin-settings="watermark">
+  {{if .Saved}}<p class="settings-notice" role="status" data-admin-settings-notice>水印设置已保存。</p>{{end}}
   {{template "form-error" (index .Errors "form")}}
   <fieldset class="settings-group">
     <legend>图片水印</legend>

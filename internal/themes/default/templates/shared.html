@@ -113,7 +113,7 @@
 {{- end}}
 
 {{define "author-trust-level" -}}
-{{if .ShowLevel}}<span class="profile-pill profile-level" data-level="{{.Level}}" title="信任等级">TL{{.Level}} {{.TrustName}}</span>{{end}}
+{{if .ShowLevel}}<span class="profile-pill profile-level" data-level="{{.Level}}" title="信任等级">{{.TrustNumber}} {{.TrustName}}</span>{{end}}
 {{- end}}
 
 {{define "topic-participant-avatar" -}}

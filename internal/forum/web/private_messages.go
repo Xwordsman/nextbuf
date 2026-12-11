@@ -109,7 +109,11 @@ func (app *web) privatePreferences(w http.ResponseWriter, r *http.Request, _ ses
 	seeOther(w, r, memberPrivacyPath)
 }
 
-func privateSendHint(actor sessionUser, peer messages.Peer) string {
+func privateTrustHint(site siteSettings) string {
+	return "达到信任等级 " + site.TrustLabel(messages.StartTrust) + " 后可以发起新会话。"
+}
+
+func privateSendHint(site siteSettings, actor sessionUser, peer messages.Peer) string {
 	switch {
 	case actor.Silenced:
 		return messages.ErrSilenced.Error()
@@ -118,7 +122,7 @@ func privateSendHint(actor sessionUser, peer messages.Peer) string {
 	case !peer.CanSend:
 		return messages.ErrUnavailable.Error()
 	case peer.ConversationID == 0 && !actor.IsAdmin && actor.Trust < messages.StartTrust:
-		return messages.ErrTrust.Error()
+		return privateTrustHint(site)
 	default:
 		return ""
 	}
@@ -139,7 +143,7 @@ func (app *web) composePrivateMessage(w http.ResponseWriter, r *http.Request, ac
 		seeOther(w, r, peer.Path())
 		return
 	}
-	data := privateMessagesView{Peer: peer, Submission: newReplySubmission(), SendHint: privateSendHint(actor, peer)}
+	data := privateMessagesView{Peer: peer, Submission: newReplySubmission(), SendHint: privateSendHint(currentSite(r), actor, peer)}
 	data.CanSend = data.SendHint == ""
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
@@ -176,7 +180,7 @@ func (app *web) privateConversation(w http.ResponseWriter, r *http.Request, acto
 		app.contentError(w, r, err)
 		return
 	}
-	data := privateMessagesView{Peer: peer, Submission: newReplySubmission(), SendHint: privateSendHint(actor, peer)}
+	data := privateMessagesView{Peer: peer, Submission: newReplySubmission(), SendHint: privateSendHint(currentSite(r), actor, peer)}
 	data.CanSend = data.SendHint == ""
 	status := http.StatusOK
 	if r.Method == http.MethodGet && query.Has("quote") {
@@ -285,7 +289,11 @@ func (app *web) sendPrivateMessage(w http.ResponseWriter, r *http.Request, actor
 	case errors.Is(err, messages.ErrRateLimit):
 		data.Error = err.Error()
 		return http.StatusTooManyRequests
-	case errors.Is(err, messages.ErrUnavailable), errors.Is(err, messages.ErrTrust), errors.Is(err, messages.ErrSilenced):
+	case errors.Is(err, messages.ErrTrust):
+		data.Error = privateTrustHint(currentSite(r))
+		data.CanSend = false
+		return http.StatusForbidden
+	case errors.Is(err, messages.ErrUnavailable), errors.Is(err, messages.ErrSilenced):
 		data.Error = err.Error()
 		data.CanSend = false
 		return http.StatusForbidden
