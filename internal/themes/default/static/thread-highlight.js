@@ -48,9 +48,7 @@
     const link = event.target.closest('[data-thread-highlight-link]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const menu = link.closest('details');
-    returnFocus = menu.querySelector('summary');
-    menu.open = false;
+    returnFocus = link;
     form.reset();
     sync();
     dialog.showModal();

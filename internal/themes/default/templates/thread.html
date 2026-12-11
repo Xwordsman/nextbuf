@@ -3,6 +3,7 @@
 {{- $topicURL := .Site.Links.TopicPath .Topic.ID}}
 {{- $userCard := and .Site.UserCardEnabled (not .Topic.Hidden) (not .Topic.Deleted)}}
 {{- $header := themeFragment .ThemeBundle .ThemeAssets "topic-header" .Topic .Site false}}
+{{template "thread-management-actions" .}}
 <header class="thread-heading">
   <div class="thread-heading-top">
     <div class="thread-heading-toolbar">
@@ -57,7 +58,7 @@
   {{if .Topic.Deleted}}<p class="post-status">此主题已在回收站，仅超级管理员可在前台查看。</p>{{else if .Topic.Hidden}}<p class="post-status">此主题已隐藏，仅有巡查权限的成员可见。</p>{{end}}
 </header>
 {{- if or (not .Posts) (ne (index .Posts 0).Position 1)}}
-  {{template "thread-management-fallback" .}}
+  {{template "thread-management-actions" .}}
   {{template "thread-reply-composer" .}}
   {{template "thread-reply-view" .}}
 {{- end}}
@@ -355,8 +356,6 @@
   {{- $topicURL := $page.Site.Links.TopicPath $page.Topic.ID}}
   {{- $patrol := $page.User.CanPatrol $page.Topic.NodeID}}
   {{- $userCard := and $page.Site.UserCardEnabled (not $page.Topic.Hidden) (not $page.Topic.Deleted)}}
-  {{- $showManagement := and (or (not $page.ThreadFragment) $page.ThreadPostsRefresh) $page.CanManageThread}}
-  {{- $managementInFooter := false}}
   {{if gt .Position 1}}<div class="thread-reply-group" data-reply-group{{with .FloorRoot}} data-reply-root="{{.}}"{{end}}>{{end}}
   {{- $postURL := $page.Site.Links.ReplyLocation $page.Topic.ID .Position}}
   {{- $actionURL := $page.Thread.ViewPath (printf "%s/replies/%d/actions" $topicPath .Position)}}
@@ -548,8 +547,7 @@
         </div>
       </footer>
       {{if $canVote}}<p class="reply-vote-error" role="status" data-reply-vote-error></p>{{end}}
-      {{else if or .Revision $canReact .PendingReports $showManagement}}
-      {{$managementInFooter = $showManagement}}
+      {{else if or .Revision $canReact .PendingReports}}
       {{$canOrganize := and $canReact $page.User.CanEditTopic}}
       <footer class="reply-actions thread-main-actions" aria-label="主题操作">
         <div class="reply-action-summary">
@@ -581,12 +579,7 @@
             </form>
             {{end}}
             {{if $canTip}}{{template "tip-action" (printf "%s/tip/1" $topicPath)}}{{end}}
-          {{end}}
-          {{if or $canReact $showManagement}}
-          <div class="thread-main-share-actions">
-            {{if $canReact}}{{template "thread-share-menu" (threadShareMenu (printf "%s%s" $page.Site.Origin $shareURL) .Post ($page.Site.Time.Absolute .CreatedAt) $displayFloor)}}{{end}}
-            {{if $showManagement}}{{template "thread-management-menu" $page}}{{end}}
-          </div>
+            {{template "thread-share-menu" (threadShareMenu (printf "%s%s" $page.Site.Origin $shareURL) .Post ($page.Site.Time.Absolute .CreatedAt) $displayFloor)}}
           {{end}}
           {{$showEdit := and (not $page.ThreadManagement.Edit) (or $canEdit $canOrganize)}}
           {{if or $showEdit .PendingReports}}
@@ -607,7 +600,7 @@
   </article>
   {{if eq .Position 1}}
     {{if not $page.ThreadFragment}}
-      {{if not $managementInFooter}}{{template "thread-management-fallback" $page}}{{end}}
+      {{template "thread-management-actions" $page}}
       {{template "thread-reply-composer" $page}}
     {{end}}
     {{if not .Blocked}}{{with $page.Ads.TopicAd}}{{template "ads-inline" .}}{{end}}{{end}}

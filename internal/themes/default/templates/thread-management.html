@@ -1,71 +1,55 @@
-{{define "thread-management-menu"}}
+{{define "thread-management-actions"}}
+{{if .CanManageThread}}
 {{$manage := .ThreadManagement}}
 {{$topic := .Topic}}
 {{$path := topicActionPath $topic.ID}}
 {{$canClose := .User.CanCloseTopic $topic}}
 {{$patrol := .User.CanPatrol $topic.NodeID}}
-  <details class="popover-anchor reply-popover thread-management-menu" id="topic-management" data-dismissible-menu>
-    <summary class="reply-action">{{template "icon-settings"}} 管理主题</summary>
-    <div class="popover reply-menu menu-list">
-      {{if $topic.Deleted}}
-        <form method="post" action="{{$path}}/manage/restore-trash">
-          <button class="menu-item" type="submit">从回收站恢复</button>
-        </form>
-      {{else}}
-        {{if $manage.Edit}}<a class="menu-item" href="{{$path}}/manage/edit">{{template "icon-edit"}} 编辑主题</a>{{end}}
-        {{if $manage.Staff}}
-          {{if $manage.CanAnnounce}}<form method="post" action="{{$path}}/manage/{{if $manage.Announced}}unannounce{{else}}announce{{end}}"><button class="menu-item" type="submit">{{if $manage.Announced}}撤下首页公告{{else}}推送到首页公告{{end}}</button></form>{{end}}
-          <form method="post" action="{{$path}}/manage/{{if $manage.Pinned}}unpin{{else}}pin{{end}}"><button class="menu-item" type="submit">{{if $manage.Pinned}}取消全站置顶{{else}}全站置顶{{end}}</button></form>
-          <form method="post" action="{{$path}}/manage/{{if $topic.NodePinned}}node-unpin{{else}}node-pin{{end}}"><button class="menu-item" type="submit">{{if $topic.NodePinned}}取消节点内置顶{{else}}节点内置顶{{end}}</button></form>
-          <form method="post" action="{{$path}}/manage/{{if $topic.Featured}}unfeature{{else}}feature{{end}}"><button class="menu-item" type="submit">{{if $topic.Featured}}取消精华{{else}}设为精华{{end}}</button></form>
-          <a class="menu-item" href="{{$path}}/manage/highlight" data-thread-highlight-link>高亮标题</a>
-          <div class="thread-menu-divider">
-            <form method="post" action="{{$path}}/manage/promote"><button class="menu-item" type="submit">提升主题</button></form>
-            <form method="post" action="{{$path}}/manage/demote"><button class="menu-item" type="submit">下沉主题</button></form>
-            {{if $manage.Ranked}}<form method="post" action="{{$path}}/manage/reset-rank"><button class="menu-item" type="submit">恢复默认排序</button></form>{{end}}
-          </div>
-        {{else if .CanPinThreadInNode}}
-          <form method="post" action="{{$path}}/node-pin"><button class="menu-item" name="action" value="{{if $topic.NodePinned}}unpin{{else}}pin{{end}}" type="submit">{{if $topic.NodePinned}}取消节点内置顶{{else}}节点内置顶{{end}}</button></form>
-        {{end}}
-        {{if or $manage.Staff $canClose}}
-          <div{{if $manage.Staff}} class="thread-menu-divider"{{end}}>
-            {{if $manage.Staff}}
-            <form method="post" action="{{$path}}/manage/{{if $topic.Locked}}unlock{{else}}lock{{end}}">
-              <button class="menu-item" type="submit">{{if $topic.Locked}}重新开放主题{{else}}关闭主题{{end}}</button>
-            </form>
-            {{else}}
-            <form method="post" action="{{$path}}/moderation">
-              <input type="hidden" name="position" value="1">
-              <button class="menu-item" name="action" value="{{if $topic.Locked}}unlock{{else}}lock{{end}}" type="submit">{{if $topic.Locked}}重新开放主题{{else}}关闭主题{{end}}</button>
-            </form>
-            {{end}}
-            {{if $patrol}}
-            <form method="post" action="{{$path}}/moderation">
-              <input type="hidden" name="position" value="1">
-              <button class="menu-item" name="action" value="{{if $topic.Hidden}}restore{{else}}hide{{end}}" type="submit">{{if $topic.Hidden}}恢复主题可见性{{else}}隐藏主题{{end}}</button>
-            </form>
-            {{end}}
-            {{if $manage.Staff}}<a class="menu-item" href="{{$path}}/manage/move" data-thread-move-link>移动主题</a>{{end}}
-          </div>
-        {{end}}
-        {{if $manage.Staff}}
-          <div class="thread-menu-divider">
-            {{if $manage.CanSilence}}
-            {{if .CanManageBlackhouse}}<a class="menu-item" href="{{blackhouseManagePath $topic.Username}}" data-blackhouse-manage>{{template "icon-block"}} 小黑屋处罚（作者）</a>
-            {{else}}<a class="menu-item{{if not $manage.Silenced}} danger{{end}}" href="{{$path}}/manage/{{if $manage.Silenced}}unsilence{{else}}silence{{end}}">{{if $manage.Silenced}}解除作者禁言{{else}}禁言主题作者{{end}}</a>{{end}}
-            {{end}}
-            <a class="menu-item danger" href="{{$path}}/manage/trash">删除主题</a>
-          </div>
-        {{end}}
+<div class="thread-management-actions" role="group" aria-label="管理主题">
+  {{if $topic.Deleted}}
+    <form method="post" action="{{$path}}/manage/restore-trash">
+      <button class="btn-outline-sm" type="submit">从回收站恢复</button>
+    </form>
+  {{else}}
+    {{if $manage.Edit}}<a class="btn-outline-sm" href="{{$path}}/manage/edit">编辑主题</a>{{end}}
+    {{if $manage.Staff}}
+      {{if $manage.CanAnnounce}}<form method="post" action="{{$path}}/manage/{{if $manage.Announced}}unannounce{{else}}announce{{end}}"><button class="btn-outline-sm" type="submit">{{if $manage.Announced}}撤下首页公告{{else}}推送到首页公告{{end}}</button></form>{{end}}
+      <form method="post" action="{{$path}}/manage/{{if $manage.Pinned}}unpin{{else}}pin{{end}}"><button class="btn-outline-sm" type="submit">{{if $manage.Pinned}}取消全站置顶{{else}}全站置顶{{end}}</button></form>
+      <form method="post" action="{{$path}}/manage/{{if $topic.NodePinned}}node-unpin{{else}}node-pin{{end}}"><button class="btn-outline-sm" type="submit">{{if $topic.NodePinned}}取消节点内置顶{{else}}节点内置顶{{end}}</button></form>
+      <form method="post" action="{{$path}}/manage/{{if $topic.Featured}}unfeature{{else}}feature{{end}}"><button class="btn-outline-sm" type="submit">{{if $topic.Featured}}取消精华{{else}}设为精华{{end}}</button></form>
+      <a class="btn-outline-sm" href="{{$path}}/manage/highlight" data-thread-highlight-link>高亮标题</a>
+      <form method="post" action="{{$path}}/manage/promote"><button class="btn-outline-sm" type="submit">提升主题</button></form>
+      <form method="post" action="{{$path}}/manage/demote"><button class="btn-outline-sm" type="submit">下沉主题</button></form>
+      {{if $manage.Ranked}}<form method="post" action="{{$path}}/manage/reset-rank"><button class="btn-outline-sm" type="submit">恢复默认排序</button></form>{{end}}
+      <form method="post" action="{{$path}}/manage/{{if $topic.Locked}}unlock{{else}}lock{{end}}">
+        <button class="btn-outline-sm" type="submit">{{if $topic.Locked}}重新开放主题{{else}}关闭主题{{end}}</button>
+      </form>
+    {{else}}
+      {{if .CanPinThreadInNode}}
+      <form method="post" action="{{$path}}/node-pin"><button class="btn-outline-sm" name="action" value="{{if $topic.NodePinned}}unpin{{else}}pin{{end}}" type="submit">{{if $topic.NodePinned}}取消节点内置顶{{else}}节点内置顶{{end}}</button></form>
       {{end}}
-    </div>
-  </details>
-{{end}}
-
-{{define "thread-management-fallback"}}
-{{if .CanManageThread}}
-<div class="thread-management-fallback">
-  {{template "thread-management-menu" .}}
+      {{if $canClose}}
+      <form method="post" action="{{$path}}/moderation">
+        <input type="hidden" name="position" value="1">
+        <button class="btn-outline-sm" name="action" value="{{if $topic.Locked}}unlock{{else}}lock{{end}}" type="submit">{{if $topic.Locked}}重新开放主题{{else}}关闭主题{{end}}</button>
+      </form>
+      {{end}}
+    {{end}}
+    {{if and $patrol (or $manage.Staff $canClose)}}
+    <form method="post" action="{{$path}}/moderation">
+      <input type="hidden" name="position" value="1">
+      <button class="btn-outline-sm" name="action" value="{{if $topic.Hidden}}restore{{else}}hide{{end}}" type="submit">{{if $topic.Hidden}}恢复主题可见性{{else}}隐藏主题{{end}}</button>
+    </form>
+    {{end}}
+    {{if $manage.Staff}}
+      <a class="btn-outline-sm" href="{{$path}}/manage/move" data-thread-move-link>移动主题</a>
+      {{if $manage.CanSilence}}
+        {{if .CanManageBlackhouse}}<a class="btn-outline-sm" href="{{blackhouseManagePath $topic.Username}}" data-blackhouse-manage>小黑屋处罚（作者）</a>
+        {{else}}<a class="btn-outline-sm{{if not $manage.Silenced}} danger{{end}}" href="{{$path}}/manage/{{if $manage.Silenced}}unsilence{{else}}silence{{end}}">{{if $manage.Silenced}}解除作者禁言{{else}}禁言主题作者{{end}}</a>{{end}}
+      {{end}}
+      <a class="btn-outline-sm danger" href="{{$path}}/manage/trash">删除主题</a>
+    {{end}}
+  {{end}}
 </div>
 {{end}}
 {{end}}

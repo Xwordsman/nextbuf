@@ -10,21 +10,15 @@
   const thread = dialog.closest('.thread-content');
   let returnFocus;
 
-  function labelLinks(root) {
-    for (const link of root.querySelectorAll('[data-thread-move-link]')) {
-      link.setAttribute('aria-haspopup', 'dialog');
-      link.setAttribute('aria-controls', dialog.id);
-    }
+  for (const link of thread.querySelectorAll('[data-thread-move-link]')) {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.setAttribute('aria-controls', dialog.id);
   }
-  labelLinks(thread);
-  thread.addEventListener('thread-posts-added', event => event.detail.forEach(labelLinks));
   thread.addEventListener('click', event => {
     const link = event.target.closest('[data-thread-move-link]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const menu = link.closest('details');
-    returnFocus = menu.querySelector('summary');
-    menu.open = false;
+    returnFocus = link;
     form.reset();
     error.textContent = '';
     dialog.showModal();
