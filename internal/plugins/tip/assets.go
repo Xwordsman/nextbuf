@@ -17,7 +17,7 @@ var stylesheet []byte
 var script []byte
 
 var (
-	StylesheetURL = fmt.Sprintf("/assets/plugins/tip-%x.css", sha256.Sum256(stylesheet))
+	StylesheetURL = "/assets/plugins/tip-" + themes.AssetVersion(stylesheet) + ".css"
 	ScriptURL     = fmt.Sprintf("/assets/plugins/tip-%x.js", sha256.Sum256(script))
 )
 

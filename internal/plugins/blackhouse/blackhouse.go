@@ -96,7 +96,7 @@ var stylesheet []byte
 var script []byte
 
 var (
-	StylesheetURL = fmt.Sprintf("/assets/plugins/blackhouse-%x.css", sha256.Sum256(stylesheet))
+	StylesheetURL = "/assets/plugins/blackhouse-" + themes.AssetVersion(stylesheet) + ".css"
 	ScriptURL     = fmt.Sprintf("/assets/plugins/blackhouse-%x.js", sha256.Sum256(script))
 )
 

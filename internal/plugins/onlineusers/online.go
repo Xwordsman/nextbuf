@@ -125,7 +125,7 @@ var stylesheet []byte
 var script []byte
 
 var (
-	StylesheetURL = fmt.Sprintf("/assets/plugins/online-users-%x.css", sha256.Sum256(stylesheet))
+	StylesheetURL = "/assets/plugins/online-users-" + themes.AssetVersion(stylesheet) + ".css"
 	ScriptURL     = fmt.Sprintf("/assets/plugins/online-users-%x.js", sha256.Sum256(script))
 )
 

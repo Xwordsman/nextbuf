@@ -114,8 +114,8 @@ var stylesheet = []byte(strings.NewReplacer(
 	`url("fonts/plus-jakarta-sans-latin.woff2")`, `url("`+sansFontURL+`")`,
 	`url("fonts/jetbrains-mono-latin.woff2")`, `url("`+monoFontURL+`")`,
 ).Replace(string(stylesheetSource)))
-var StylesheetURL = fmt.Sprintf("/assets/forum-%x.css", sha256.Sum256(stylesheet))
-var HomeStylesheetURL = fmt.Sprintf("/assets/home-%x.css", sha256.Sum256(homeStylesheet))
+var StylesheetURL = "/assets/forum-" + themes.AssetVersion(stylesheet) + ".css"
+var HomeStylesheetURL = "/assets/home-" + themes.AssetVersion(homeStylesheet) + ".css"
 var AccountMenuURL = fmt.Sprintf("/assets/account-menu-%x.js", sha256.Sum256(menuScript))
 var AuthDialogURL = fmt.Sprintf("/assets/auth-dialog-%x.js", sha256.Sum256(authDialogScript))
 var CommunityAccessURL = fmt.Sprintf("/assets/community-access-%x.js", sha256.Sum256(communityAccessScript))

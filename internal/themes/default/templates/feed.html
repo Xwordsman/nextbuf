@@ -1,16 +1,16 @@
 {{define "feed"}}
-{{if not .CurrentNodeMembership.ID}}
-{{if or .ActiveNode .Search .Tag}}
+{{- if not .CurrentNodeMembership.ID}}
+{{- if or .ActiveNode .Search .Tag}}
 <header class="feed-heading">
   <h1>{{.Title}} {{if and .CurrentNode .CurrentNode.Official}}{{template "node-official-badge"}}{{end}}</h1>
 </header>
-{{end}}
-{{end}}
+{{- end}}
+{{- end}}
 {{if and .Announcements (not (or .ActiveNode .Search .Tag))}}{{template "home-announcements" .}}{{end}}
 <div class="feed-toolbar">
   <nav class="feed-tabs" aria-label="主题排序与筛选">
     {{range .FeedTabs}}{{if or $.Site.PostEnhanceEnabled (not .Enhancement)}}
-    {{$active := eq $.Order .Order}}
+    {{- $active := eq $.Order .Order}}
     <a class="feed-tab{{if $active}} active{{end}}" href="{{$.Site.Links.FeedURL (or (and (not .Order) $.LatestFeedPath) $.FeedPath) $.Search $.Tag .Order}}"{{if $active}} aria-current="page"{{end}}>{{.Label}}</a>
     {{end}}{{end}}
   </nav>
@@ -25,59 +25,59 @@
     </form>
   </div>
 </div>
-{{if or (and .ActiveNode (not .CurrentNodeMembership.ID)) .Search .Tag}}
+{{- if or (and .ActiveNode (not .CurrentNodeMembership.ID)) .Search .Tag}}
 <div class="feed-filters">
   {{if and .ActiveNode (not .CurrentNodeMembership.ID)}}<a class="active-filter-pill" href="{{.Site.Links.FeedURL "/" .Search .Tag .Order}}" aria-label="清除节点筛选">{{range .Nodes}}{{if eq .Slug $.ActiveNode}}{{.Name}}{{end}}{{end}} {{template "icon-close"}}</a>{{end}}
   {{if .Search}}<a class="active-filter-pill" href="{{.Site.Links.FeedURL .FeedPath "" .Tag .Order}}" aria-label="清除搜索">{{.Search}} {{template "icon-close"}}</a>{{end}}
   {{if .Tag}}<a class="active-filter-pill" href="{{.Site.Links.FeedURL .FeedPath .Search "" .Order}}" aria-label="清除标签筛选">#{{.Tag}} {{template "icon-close"}}</a>{{end}}
   {{if and .Description (not .Search) (not .CurrentNodeMembership.ID)}}<span>{{.Description}}</span>{{end}}
 </div>
-{{end}}
-{{if and .Search .Site.Search.Recommendations}}
+{{- end}}
+{{- if and .Search .Site.Search.Recommendations}}
 <nav class="feed-filters search-recommendations" aria-label="推荐搜索">
   <span>推荐搜索</span>
   {{range .Site.Search.Recommendations}}<a class="mini-tag" href="{{$.Site.Links.FeedURL "/" . "" ""}}">{{.}}</a>{{end}}
 </nav>
-{{end}}
+{{- end}}
 {{template "shop-promotions" .}}
 {{if .LiveFeedSnapshot}}<button class="live-update live-feed-update" type="button" data-live-feed-button hidden><span class="icon ti-arrow-up" aria-hidden="true"></span><span data-live-label></span></button><span class="sr-only" role="status" data-live-feed-announcement></span>{{end}}
 {{template "feed-results" .}}
-{{end}}
+{{- end}}
 
 {{define "feed-results"}}
 <section id="feed-results" data-layout="{{if .Cards}}cards{{else}}list{{end}}" aria-label="主题列表"{{if .LiveFeedSnapshot}} data-live-feed="{{.LiveFeedScope}}" data-live-snapshot="{{.LiveFeedSnapshot}}"{{end}}>
-  {{if .Topics}}
+  {{- if .Topics}}
   {{template "feed-list-header" .}}
   <div id="feed-topics" class="topic-stream">
     {{template "feed-topics" .}}
   </div>
-  {{else if .Links.First}}
+  {{- else if .Links.First}}
     {{template "empty" "这一页暂无主题"}}
-  {{else if or .Search .Tag}}
+  {{- else if or .Search .Tag}}
     <div class="empty-state"><h2>没有找到符合条件的主题</h2><p>试试其他关键词或标签。</p><a class="btn-outline-sm" href="{{.FeedPath}}">重置筛选</a></div>
-  {{else if .EnhancementLabel}}
+  {{- else if .EnhancementLabel}}
     {{template "empty" (printf "暂无%s主题" .EnhancementLabel)}}
-  {{else if eq .Order "hot"}}
+  {{- else if eq .Order "hot"}}
     {{template "empty" "暂无热门主题"}}
-  {{else if eq .Order "featured"}}
+  {{- else if eq .Order "featured"}}
     {{template "empty" "暂无精华主题"}}
-  {{else}}
+  {{- else}}
     <div class="empty-state">
       <h2>这里还没有主题</h2>
       {{if .Nodes}}<a class="btn-outline-sm" href="{{template "new-topic-url" .}}"{{if .ShowTopicComposer}} data-compose-topic{{end}}>发布主题</a>
       {{else}}<p>第一篇主题发布后会显示在这里。</p>{{end}}
     </div>
-  {{end}}
+  {{- end}}
   <div class="feed-footer"{{if and .ScrollFeed .Links.Next}} data-feed-scroll{{end}}>
     <span data-feed-count>当前显示 {{len .Topics}} 篇主题</span>
-    {{if .FeedPages}}
+    {{- if .FeedPages}}
     {{template "numbered-pagination" .}}
     {{else}}{{template "pagination" .Links}}{{end}}
   </div>
   {{if and .ScrollFeed .Links.Next}}<p class="feed-load-status" role="status" data-feed-load-status></p>{{end}}
   <p class="toast" role="status" data-feed-status></p>
 </section>
-{{end}}
+{{- end}}
 
 {{define "feed-chunk"}}
 <div data-feed-chunk>
@@ -93,25 +93,25 @@
 {{end}}
 
 {{define "feed-topics"}}
-    {{range $i, $topic := .Topics}}
-    {{$list := themeFragment $.ThemeBundle $.ThemeAssets "topic-list-item" . $.Site $.User.Preferences.NewTab}}
-    {{$card := themeFragment $.ThemeBundle $.ThemeAssets "topic-card" . $.Site $.User.Preferences.NewTab}}
-    {{$enhancement := index $.EnhancementCards .ID}}
-    {{$author := index $.PublicAuthors .Username}}
-    {{$showVerification := and $.Site.Verification.ShowList $author.Verification.Kind}}
-    {{$online := index $.OnlineUsernames .Username}}
-    {{$reading := index $.FeedReading .ID}}
+    {{- range $i, $topic := .Topics}}
+    {{- $list := themeFragment $.ThemeBundle $.ThemeAssets "topic-list-item" . $.Site $.User.Preferences.NewTab}}
+    {{- $card := themeFragment $.ThemeBundle $.ThemeAssets "topic-card" . $.Site $.User.Preferences.NewTab}}
+    {{- $enhancement := index $.EnhancementCards .ID}}
+    {{- $author := index $.PublicAuthors .Username}}
+    {{- $showVerification := and $.Site.Verification.ShowList $author.Verification.Kind}}
+    {{- $online := index $.OnlineUsernames .Username}}
+    {{- $reading := index $.FeedReading .ID}}
     <article class="topic-row" data-topic-id="{{.ID}}">
       {{template "topic-highlight-stylesheet" .}}
       {{if not .Highlighted}}{{with topicHighlightAsset (index $.ShopHighlights .ID)}}<link rel="stylesheet" href="{{.}}">{{end}}{{end}}
       {{with $list}}<div data-theme-feed-part="list">{{.}}</div>{{end}}
       {{with $card}}<div data-theme-feed-part="cards">{{.}}</div>{{end}}
-      {{if not (and $list $card)}}
+      {{- if not (and $list $card)}}
       {{if or $list $card}}<div data-theme-feed-part="{{if $list}}cards{{else}}list{{end}}" class="theme-feed-default">{{end}}
       <div class="topic-main">
         <div class="card-author-row">
           <div class="card-author-left">
-            {{$look := index $.ShopLooks .Username}}
+            {{- $look := index $.ShopLooks .Username}}
             <a class="author-profile-link" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
               <span class="card-author-name author-profile-name"{{with $look.Color}} data-shop-tone="{{.}}"{{end}}>{{.Author}}</span>
               {{if $showVerification}}{{template "verification-linked-mark" $author.Verification}}{{end}}
@@ -153,12 +153,12 @@
         {{template "member-avatar" (verifiedAvatar (memberAvatar .Username .Author .AvatarKey 38 "" (index $.ShopLooks .Username).Frame $online) $author.Verification (and (not $showVerification) $.Site.Verification.ShowAvatar))}}
       </a>
       <div class="participants-cell" role="group" aria-label="参与者">
-        {{$authorAvatar := memberAvatar .Username .Author .AvatarKey 24 "participant-avatar" (index $.ShopLooks .Username).Frame $online}}
+        {{- $authorAvatar := memberAvatar .Username .Author .AvatarKey 24 "participant-avatar" (index $.ShopLooks .Username).Frame $online}}
         {{template "topic-participant-avatar" (topicParticipantAvatar $.Site .Username (printf "%s（发起者）" .Author) (verifiedAvatar $authorAvatar $author.Verification (and (not $showVerification) $.Site.Verification.ShowAvatar)))}}
-        {{range .Participants}}
-        {{$participantAvatar := memberAvatar .Username .Name .AvatarKey 24 "participant-avatar" (index $.ShopLooks .Username).Frame (index $.OnlineUsernames .Username)}}
+        {{- range .Participants}}
+        {{- $participantAvatar := memberAvatar .Username .Name .AvatarKey 24 "participant-avatar" (index $.ShopLooks .Username).Frame (index $.OnlineUsernames .Username)}}
         {{template "topic-participant-avatar" (topicParticipantAvatar $.Site .Username .Name (verifiedAvatar $participantAvatar (index $.PublicAuthors .Username).Verification $.Site.Verification.ShowAvatar))}}
-        {{end}}
+        {{- end}}
         {{with .OtherParticipants}}<span class="participant-count" title="另有 {{.}} 位参与者"><span aria-hidden="true">+{{.}}</span><span class="sr-only">另有 {{.}} 位参与者</span></span>{{end}}
       </div>
       <div class="stat-num stat-replies{{if ge .ReplyCount 50}} high{{end}}">
@@ -170,13 +170,13 @@
         <span aria-hidden="true" title="{{.ViewCount}}">{{.ViewCountLabel}}</span>
       </div>
       <div class="stat-activity">
-        {{if .LastReplyAt}}
+        {{- if .LastReplyAt}}
         <time datetime="{{dateTime .LastReplyAt}}" title="{{$.Site.Time.Absolute .LastReplyAt}}"><span class="sr-only">最后回复 </span>{{$.Site.Time.Display .LastReplyAt}}</time>
         {{if .LastReplyUsername}}<a class="stat-reply-author" href="{{$.Site.Links.UserPath .LastReplyUsername}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.LastReplyUsername}}"{{end}} title="{{.LastReplyAuthor}}"><span class="sr-only">回复者 </span>{{.LastReplyAuthor}}</a>
         {{else}}<span class="stat-reply-author" title="{{.LastReplyAuthor}}"><span class="sr-only">回复者 </span>{{.LastReplyAuthor}}</span>{{end}}
-        {{else}}
+        {{- else}}
         <span class="sr-only">暂无回复</span><span aria-hidden="true">—</span>
-        {{end}}
+        {{- end}}
       </div>
       <div class="card-actions">
         <div class="card-action-group">
@@ -185,11 +185,11 @@
         </div>
       </div>
       {{if or $list $card}}</div>{{end}}
-      {{end}}
+      {{- end}}
     </article>
     {{with index $.Ads.Feed $i}}{{template "ads-feed-row" .}}{{end}}
-    {{end}}
-{{end}}
+    {{- end}}
+{{- end}}
 
 {{define "card-images"}}
 <figure class="media-carousel" aria-label="主题图片" data-card-images>

@@ -1,9 +1,9 @@
-{{define "head"}}
+{{define "head" -}}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.}}</title>
   <link rel="stylesheet" href="{{stylesheet}}">
-{{end}}
+{{- end}}
 
 {{define "site-header"}}
 <header class="topbar{{if not .Site.Search.Enabled}} topbar-without-search{{end}}">
@@ -284,7 +284,7 @@
 {{define "node-dot"}}<span class="node-dot" data-node="{{.}}" data-color="{{colorIndex .}}" aria-hidden="true"></span>{{end}}
 {{define "node-logo"}}
   {{if .LogoID}}
-    <span class="node-logo" aria-hidden="true"><img src="{{nodeLogoURL .LogoID}}" alt="" decoding="async"></span>
+    <span class="node-logo" aria-hidden="true"><img src="{{nodeLogoURL .LogoID}}?thumbnail=1" alt="" decoding="async" fetchpriority="low"></span>
   {{else}}
     <span class="node-logo node-logo-default" data-color="{{colorIndex .Slug}}" aria-hidden="true">{{template "icon-nodes"}}</span>
   {{end}}

@@ -1,31 +1,31 @@
 {{define "thread"}}
-{{$topicPath := topicActionPath .Topic.ID}}
-{{$topicURL := .Site.Links.TopicPath .Topic.ID}}
-{{$userCard := and .Site.UserCardEnabled (not .Topic.Hidden) (not .Topic.Deleted)}}
-{{$header := themeFragment .ThemeBundle .ThemeAssets "topic-header" .Topic .Site false}}
+{{- $topicPath := topicActionPath .Topic.ID}}
+{{- $topicURL := .Site.Links.TopicPath .Topic.ID}}
+{{- $userCard := and .Site.UserCardEnabled (not .Topic.Hidden) (not .Topic.Deleted)}}
+{{- $header := themeFragment .ThemeBundle .ThemeAssets "topic-header" .Topic .Site false}}
 <header class="thread-heading">
   <div class="thread-heading-top">
     <div class="thread-heading-toolbar">
-      {{with .CurrentNode}}
+      {{- with .CurrentNode}}
       <a class="topic-node-tag thread-heading-node" href="{{$.Site.Links.NodePath .Slug}}">{{template "node-logo" .}}<span class="thread-heading-node-name">{{.Name}}</span></a>
-      {{end}}
+      {{- end}}
       {{template "thread-heading-actions" .}}
     </div>
     <div class="thread-heading-title">
-      {{with $header}}
+      {{- with $header}}
       <div class="thread-heading-custom" data-thread-author="{{.Topic.Username}}">
         {{template "thread-title-cards" $}}
         <div class="thread-heading-custom-content">{{.}}</div>
         {{template "thread-tip-total" $}}
       </div>
-      {{else}}
+      {{- else}}
       <h1{{if .Topic.Highlighted}}{{template "topic-highlight-attributes" .Topic}}{{else}}{{with index .ShopHighlights .Topic.ID}}{{template "shop-highlight-attributes" .}}{{end}}{{end}}>{{template "thread-title-cards" .}}{{.Title}}</h1>
-      {{end}}
+      {{- end}}
     </div>
   </div>
-  {{if not $header}}
-  {{$author := index .PublicAuthors .Topic.Username}}
-  {{$showVerification := and (not .Site.Verification.HideTopic) $author.Verification.Kind}}
+  {{- if not $header}}
+  {{- $author := index .PublicAuthors .Topic.Username}}
+  {{- $showVerification := and (not .Site.Verification.HideTopic) $author.Verification.Kind}}
   <p class="thread-facts" data-thread-author="{{.Topic.Username}}">
     <a class="author-profile-link" href="{{.Site.Links.UserPath .Topic.Username}}"{{if $userCard}} data-user-card="{{.Topic.Username}}"{{end}}>
       {{template "member-avatar" (verifiedAvatar (memberAvatar .Topic.Username .Topic.Author .Topic.AvatarKey 24 "" (index .ShopLooks .Topic.Username).Frame (index .OnlineUsernames .Topic.Username)) $author.Verification (and (not $showVerification) .Site.Verification.ShowAvatar))}}
@@ -47,28 +47,28 @@
     <a class="post-position" href="{{.Thread.ReplyURL .Site.Links .Topic.ID 1 false}}" aria-label="第 1 楼，首帖链接" title="首帖链接">#1</a>
     {{template "thread-tip-total" .}}
   </p>
-  {{end}}
+  {{- end}}
   {{with .Topic.Tags}}<div class="thread-tags" aria-label="主题标签">
     {{range .}}<a class="mini-tag" href="{{$.Site.Links.TagPath .}}">#{{.}}</a>{{end}}
   </div>{{end}}
-  {{if and .Enhancement.Config.Kind .Posts (gt (index .Posts 0).Position 1)}}
+  {{- if and .Enhancement.Config.Kind .Posts (gt (index .Posts 0).Position 1)}}
   <p><a class="btn-outline-sm" href="{{.Thread.Link $topicURL}}#post-enhancement">查看主题活动</a></p>
-  {{end}}
+  {{- end}}
   {{if .Topic.Deleted}}<p class="post-status">此主题已在回收站，仅超级管理员可在前台查看。</p>{{else if .Topic.Hidden}}<p class="post-status">此主题已隐藏，仅有巡查权限的成员可见。</p>{{end}}
 </header>
-{{if or (not .Posts) (ne (index .Posts 0).Position 1)}}
+{{- if or (not .Posts) (ne (index .Posts 0).Position 1)}}
   {{template "thread-management-fallback" .}}
   {{template "thread-reply-composer" .}}
   {{template "thread-reply-view" .}}
-{{end}}
-{{if .Posts}}
+{{- end}}
+{{- if .Posts}}
 {{if .LiveThreadBaseline}}<div class="live-thread-update" data-live-thread-prompt hidden><button class="live-update" type="button"><span class="icon ti-arrow-down" aria-hidden="true"></span><span data-live-label></span></button></div><span class="sr-only" role="status" data-live-thread-announcement></span>{{end}}
 <div class="thread-posts" id="thread-posts" data-reply-layout="{{.Thread.ReplyLayout}}" data-live-path="{{.Thread.ViewPath $topicURL}}"{{if .Thread.ReplyView.Descending}} data-reply-descending{{end}}{{if .Thread.ReplyView.AuthorOnly}} data-reply-author-only{{end}}{{if .LiveThreadBaseline}} data-live-thread="{{.Topic.ID}}" data-live-after="{{.LiveThreadBaseline}}"{{end}}{{if .Links.Next}} data-live-has-next{{end}}>
   {{template "thread-posts" .}}
 </div>
-{{else}}
+{{- else}}
 <p class="post-status">这一页暂无帖子。</p>
-{{end}}
+{{- end}}
 <div class="thread-scroll" data-thread-pagination{{if .ScrollReplies}} data-thread-scroll{{end}}>
   {{template "pagination" .Links}}
   <p class="feed-load-status" role="status" data-thread-load-status></p>
@@ -80,7 +80,7 @@
 {{if and .ThreadManagement.Staff (not .Topic.Deleted)}}{{template "thread-move-dialog" .}}{{end}}
 {{if .CanHighlightThread}}{{template "thread-highlight-dialog" .}}{{end}}
 {{if .CanOpenTipDialog}}{{template "tip-dialog" .}}{{end}}
-{{end}}
+{{- end}}
 
 {{define "thread-title-cards" -}}
 {{if .Topic.Locked}}<span class="topic-enhancement-card thread-closed-card" id="reply"><span class="topic-enhancement-name">已关闭</span></span> {{end -}}
@@ -303,7 +303,7 @@
 
 {{define "thread-posts"}}
   {{range .ThreadEntries}}{{template "thread-post-entry" .}}{{end}}
-{{end}}
+{{- end}}
 
 {{define "thread-author-restriction"}}
 <span data-thread-author-restriction{{if not .Topic.AuthorRestriction}} hidden{{end}}>{{template "member-restriction-badge" (restrictionBadge .Topic.AuthorRestriction .Topic.RestrictionEnds .Site.Time "restriction-topic")}}</span>
@@ -338,29 +338,29 @@
 {{end}}
 
 {{define "thread-post-entry"}}
-  {{$page := .Page}}
-  {{$topicPath := topicActionPath $page.Topic.ID}}
-  {{$topicURL := $page.Site.Links.TopicPath $page.Topic.ID}}
-  {{$patrol := $page.User.CanPatrol $page.Topic.NodeID}}
-  {{$userCard := and $page.Site.UserCardEnabled (not $page.Topic.Hidden) (not $page.Topic.Deleted)}}
-  {{$showManagement := and (or (not $page.ThreadFragment) $page.ThreadPostsRefresh) $page.CanManageThread}}
-  {{$managementInFooter := false}}
+  {{- $page := .Page}}
+  {{- $topicPath := topicActionPath $page.Topic.ID}}
+  {{- $topicURL := $page.Site.Links.TopicPath $page.Topic.ID}}
+  {{- $patrol := $page.User.CanPatrol $page.Topic.NodeID}}
+  {{- $userCard := and $page.Site.UserCardEnabled (not $page.Topic.Hidden) (not $page.Topic.Deleted)}}
+  {{- $showManagement := and (or (not $page.ThreadFragment) $page.ThreadPostsRefresh) $page.CanManageThread}}
+  {{- $managementInFooter := false}}
   {{if gt .Position 1}}<div class="thread-reply-group" data-reply-group{{with .FloorRoot}} data-reply-root="{{.}}"{{end}}>{{end}}
-  {{$postURL := $page.Site.Links.ReplyLocation $page.Topic.ID .Position}}
-  {{$actionURL := $page.Thread.ViewPath (printf "%s/replies/%d/actions" $topicPath .Position)}}
-  {{$canEdit := and (not .Hidden) (not .AuthorRestriction) (not $page.Topic.Hidden) .MayEditVisibility ($page.User.CanEditBody .Post)}}
-  {{$trackReading := and $page.User.ID (not .Hidden) (not .Blocked) (not .AuthorRestriction) (not $page.Topic.Hidden)}}
-  {{$canReadTrash := or (not .Deleted) $page.User.IsAdmin}}
-  {{$flat := eq $page.Thread.ReplyLayout "flat"}}
-  {{$nestedChild := and (not $flat) .FloorRoot}}
-  {{$displayFloor := .Position}}
-  {{$postLabel := printf "第 %d 楼" .Position}}
-  {{if eq .Position 1}}
-    {{$postLabel = "主题正文"}}
-  {{else if $nestedChild}}
-    {{$displayFloor = 0}}
-    {{$postLabel = "楼中楼回复"}}
-  {{end}}
+  {{- $postURL := $page.Site.Links.ReplyLocation $page.Topic.ID .Position}}
+  {{- $actionURL := $page.Thread.ViewPath (printf "%s/replies/%d/actions" $topicPath .Position)}}
+  {{- $canEdit := and (not .Hidden) (not .AuthorRestriction) (not $page.Topic.Hidden) .MayEditVisibility ($page.User.CanEditBody .Post)}}
+  {{- $trackReading := and $page.User.ID (not .Hidden) (not .Blocked) (not .AuthorRestriction) (not $page.Topic.Hidden)}}
+  {{- $canReadTrash := or (not .Deleted) $page.User.IsAdmin}}
+  {{- $flat := eq $page.Thread.ReplyLayout "flat"}}
+  {{- $nestedChild := and (not $flat) .FloorRoot}}
+  {{- $displayFloor := .Position}}
+  {{- $postLabel := printf "第 %d 楼" .Position}}
+  {{- if eq .Position 1}}
+    {{- $postLabel = "主题正文"}}
+  {{- else if $nestedChild}}
+    {{- $displayFloor = 0}}
+    {{- $postLabel = "楼中楼回复"}}
+  {{- end}}
   <article id="post-{{.Position}}" class="thread-post{{if gt .Position 1}} thread-reply{{end}}" aria-label="{{$postLabel}}" data-post-position="{{.Position}}"{{if .ContextOnly}} data-floor-context{{end}}{{if not $nestedChild}} data-timeline-marker="{{if not $flat}}{{.RootFloorNumber}}{{end}}"{{if and (not .ContextOnly) (not .Destroyed) $canReadTrash (or (not .Hidden) $patrol)}} data-post-date="{{$page.Site.Time.TimelineDate .CreatedAt}}"{{end}}{{end}}>
     {{if .ContextOnly}}
     <p class="post-content post-status"><a class="post-position" href="{{$page.Thread.Link $postURL}}">#{{.Position}}</a> 楼主在此楼有回复</p>

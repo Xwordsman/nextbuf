@@ -2,9 +2,7 @@ package aiagents
 
 import (
 	"bytes"
-	"crypto/sha256"
 	_ "embed"
-	"fmt"
 	"net/http"
 
 	"nextbuf/internal/themes"
@@ -13,7 +11,7 @@ import (
 //go:embed static/admin.css
 var adminStylesheet []byte
 
-var AdminStylesheetURL = fmt.Sprintf("/assets/plugins/ai-agents-admin-%x.css", sha256.Sum256(adminStylesheet))
+var AdminStylesheetURL = "/assets/plugins/ai-agents-admin-" + themes.AssetVersion(adminStylesheet) + ".css"
 
 func RegisterAssets(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+AdminStylesheetURL, func(w http.ResponseWriter, r *http.Request) {

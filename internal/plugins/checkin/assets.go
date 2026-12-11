@@ -25,7 +25,7 @@ var (
 var (
 	AutomaticScriptURL = fmt.Sprintf("/assets/plugins/automatic-checkin-%x.js", sha256.Sum256(automaticScript))
 	DialogScriptURL    = fmt.Sprintf("/assets/plugins/checkin-dialog-%x.js", sha256.Sum256(dialogScript))
-	StylesheetURL      = fmt.Sprintf("/assets/plugins/checkin-%x.css", sha256.Sum256(stylesheet))
+	StylesheetURL      = "/assets/plugins/checkin-" + themes.AssetVersion(stylesheet) + ".css"
 )
 
 func RegisterAssets(mux *http.ServeMux) {

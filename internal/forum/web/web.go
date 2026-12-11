@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -43,16 +44,17 @@ const (
 )
 
 type web struct {
-	store            store
-	registrationMail *mail.Mailer
-	trustedProxies   []netip.Prefix
-	httpSessionAddr  netip.AddrPort
-	searchLimiter    searchLimiter
-	captcha          turnstile
-	themeFiles       *themes.Files
-	plugins          *plugins.Store
-	live             *liveHub
-	cache            *redis.Client
+	store              store
+	registrationMail   *mail.Mailer
+	trustedProxies     []netip.Prefix
+	httpSessionAddr    netip.AddrPort
+	searchLimiter      searchLimiter
+	captcha            turnstile
+	themeFiles         *themes.Files
+	plugins            *plugins.Store
+	live               *liveHub
+	cache              *redis.Client
+	nodeLogoThumbnails sync.Map
 }
 
 func NewHandler(pool *pgxpool.Pool) http.Handler {

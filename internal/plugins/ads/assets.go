@@ -23,7 +23,7 @@ var portalScript []byte
 var placementScript []byte
 
 // The promotion interface must still render when ad-placement resources are filtered.
-var StylesheetURL = fmt.Sprintf("/assets/plugins/promotion-ui-%x.css", sha256.Sum256(stylesheet))
+var StylesheetURL = "/assets/plugins/promotion-ui-" + themes.AssetVersion(stylesheet) + ".css"
 var PortalScriptURL = fmt.Sprintf("/assets/plugins/promotion-ui-%x.js", sha256.Sum256(portalScript))
 
 const PlacementScriptURL = "/assets/plugins/ads/ads.js"

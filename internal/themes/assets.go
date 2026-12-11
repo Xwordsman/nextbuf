@@ -1,10 +1,18 @@
 package themes
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"net/http"
 	"time"
 )
+
+// AssetVersion identifies immutable content in an asset URL.
+func AssetVersion(content []byte) string {
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:8])
+}
 
 // ServeImmutableAsset serves a static asset whose URL includes its content hash.
 func ServeImmutableAsset(w http.ResponseWriter, r *http.Request, name, contentType string, content io.ReadSeeker) {

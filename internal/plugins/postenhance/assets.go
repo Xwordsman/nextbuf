@@ -23,8 +23,8 @@ var activityPanelsStylesheet []byte
 var lotteryDetailScript []byte
 
 var LotteryDateTimeScriptURL = fmt.Sprintf("/assets/plugins/lottery-date-time-%x.js", sha256.Sum256(lotteryDateTimeScript))
-var LotteryDateTimeStylesheetURL = fmt.Sprintf("/assets/plugins/lottery-date-time-%x.css", sha256.Sum256(lotteryDateTimeStylesheet))
-var ActivityPanelsStylesheetURL = fmt.Sprintf("/assets/plugins/activity-panels-%x.css", sha256.Sum256(activityPanelsStylesheet))
+var LotteryDateTimeStylesheetURL = "/assets/plugins/lottery-date-time-" + themes.AssetVersion(lotteryDateTimeStylesheet) + ".css"
+var ActivityPanelsStylesheetURL = "/assets/plugins/activity-panels-" + themes.AssetVersion(activityPanelsStylesheet) + ".css"
 var LotteryDetailScriptURL = fmt.Sprintf("/assets/plugins/lottery-detail-%x.js", sha256.Sum256(lotteryDetailScript))
 
 func RegisterAssets(mux *http.ServeMux) {

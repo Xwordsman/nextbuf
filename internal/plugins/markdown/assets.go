@@ -22,7 +22,7 @@ var (
 
 var (
 	ScriptURL     = fmt.Sprintf("/assets/plugins/markdown-%x.js", sha256.Sum256(script))
-	StylesheetURL = fmt.Sprintf("/assets/plugins/markdown-%x.css", sha256.Sum256(stylesheet))
+	StylesheetURL = "/assets/plugins/markdown-" + themes.AssetVersion(stylesheet) + ".css"
 	RichScriptURL = fmt.Sprintf("/assets/plugins/markdown-rich-%x.js", sha256.Sum256(richScript))
 )
 

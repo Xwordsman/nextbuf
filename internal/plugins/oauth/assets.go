@@ -16,7 +16,7 @@ var stylesheet []byte
 //go:embed static/portal.js
 var portalScript []byte
 
-var StylesheetURL = fmt.Sprintf("/assets/plugins/oauth-portal-%x.css", sha256.Sum256(stylesheet))
+var StylesheetURL = "/assets/plugins/oauth-portal-" + themes.AssetVersion(stylesheet) + ".css"
 var PortalScriptURL = fmt.Sprintf("/assets/plugins/oauth-portal-%x.js", sha256.Sum256(portalScript))
 
 func RegisterAssets(mux *http.ServeMux) {

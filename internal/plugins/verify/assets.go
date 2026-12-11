@@ -22,9 +22,9 @@ var adminStylesheet []byte
 //go:embed static/*.png
 var badgeImages embed.FS
 
-var StylesheetURL = fmt.Sprintf("/assets/plugins/verify-%x.css", sha256.Sum256(stylesheet))
-var BadgeStylesheetURL = fmt.Sprintf("/assets/plugins/verify-badges-%x.css", sha256.Sum256(badgeStylesheet))
-var AdminStylesheetURL = fmt.Sprintf("/assets/plugins/verify-admin-%x.css", sha256.Sum256(adminStylesheet))
+var StylesheetURL = "/assets/plugins/verify-" + themes.AssetVersion(stylesheet) + ".css"
+var BadgeStylesheetURL = "/assets/plugins/verify-badges-" + themes.AssetVersion(badgeStylesheet) + ".css"
+var AdminStylesheetURL = "/assets/plugins/verify-admin-" + themes.AssetVersion(adminStylesheet) + ".css"
 
 type badgeImage struct {
 	url  string
