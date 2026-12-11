@@ -1,0 +1,18 @@
+{{define "visibility-card" -}}
+{{if .Edit -}}
+<div data-visibility-block="{{.Kind}}">{{.Body}}</div>
+{{else -}}
+<div class="markdown-visibility" data-visibility="{{.Kind}}"{{if .Unlocked}} data-unlocked{{end}}>
+  <div class="markdown-visibility-heading">
+    <span class="icon ti-{{.Icon}}" aria-hidden="true"></span>
+    <strong>{{.Title}}</strong>
+    {{if .Vote}}<form action="{{.Vote}}" method="post" data-visibility-like>
+      <input type="hidden" name="enabled" value="true">
+      <button type="submit" name="kind" value="like" class="btn-outline-sm">{{.Action}}</button>
+    </form>{{else if .Link}}<a class="btn-outline-sm" href="{{.Link}}"{{if eq .Action "登录"}} data-auth-open="登录" aria-haspopup="dialog"{{end}}>{{.Action}}</a>{{end}}
+  </div>
+  {{if .Unlocked}}<div class="markdown-visibility-body">{{.Body}}</div>{{end}}
+  {{if .Vote}}<p class="markdown-visibility-error" role="status" data-visibility-error></p>{{end}}
+</div>
+{{end -}}
+{{end}}

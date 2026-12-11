@@ -1,0 +1,129 @@
+{{define "ads-member-dashboard"}}
+{{$tab := .Ads.MineTab}}
+<div class="ads-page ads-mine">
+  {{template "ads-public-tabs" .}}
+  <header class="ads-mine-header">
+    <div>
+      <h1>我的推广</h1>
+      <p>管理广告、认证商家和订单。</p>
+    </div>
+    <a class="button button-primary ads-mine-button" href="/ads"><span class="icon ti-plus" aria-hidden="true"></span>投放新推广</a>
+  </header>
+
+  <nav class="ads-mine-tabs" aria-label="我的推广导航">
+    <a href="/ads/mine"{{if eq $tab "ads"}} aria-current="page"{{end}}>我的广告</a>
+    <a href="/ads/mine/partners"{{if eq $tab "partners"}} aria-current="page"{{end}}>认证商家</a>
+    <a href="/ads/mine/orders"{{if eq $tab "orders"}} aria-current="page"{{end}}>订单</a>
+  </nav>
+
+  {{template "ads-feedback" .Ads}}
+  {{if eq .Kind "ads-order"}}
+    <h2 class="ads-mine-subtitle">推广订单</h2>
+    {{template "ads-order-detail" .}}
+  {{else if eq .Kind "ads-payments"}}
+    <div class="ads-mine-line"><h2 class="ads-mine-subtitle">人民币付款记录</h2><a href="/ads/mine/orders">返回订单</a></div>
+    {{template "ad-payments" .}}
+  {{else if eq $tab "partners"}}
+    {{template "ads-mine-partners" .}}
+  {{else if eq $tab "orders"}}
+    {{template "ads-mine-orders" .}}
+  {{else}}
+    {{template "ads-mine-ads" .}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "ads-mine-ads"}}
+<p class="ads-mine-note">查看图片广告、文字广告和信息流广告的投放状态与数据。素材审核通过后开始投放，投放期间可以提交新素材。</p>
+{{if .Ads.Campaigns}}
+  <div class="ads-order-list">
+    {{range .Ads.Campaigns}}{{$creative := .Current}}
+    <article class="ads-panel ads-order-summary ads-mine-campaign">
+      <div>
+        <p class="ads-order-meta">{{template "ads-mine-kind" .}}</p>
+        <h2><a href="/ads/mine/order/{{.ID}}?from=ads">{{$creative.Title}}</a></h2>
+        {{with .Ends}}<p class="ads-order-meta">到期时间 {{$.Site.Time.Absolute .}}</p>{{end}}
+      </div>
+      {{template "ads-mine-campaign-status" .}}
+      <div class="ads-order-metrics"><span>{{.Impressions}} 曝光</span><span>{{.Clicks}} 点击</span><span>{{.CTR}} 点击率</span></div>
+      {{if and .Editable $.Ads.Settings.SelfServe (not $.User.Silenced)}}<a class="btn-outline-sm" href="/ads/mine/order/{{.ID}}?from=ads&amp;edit=1#ads-edit">修改素材</a>{{end}}
+    </article>
+    {{end}}
+  </div>
+  {{template "numbered-pagination" .}}
+{{else}}
+  <p class="ads-mine-empty">你还没有投放过广告。</p>
+  {{$catalog := .Ads.Catalog}}
+  <div class="ads-actions">
+    {{with $catalog.Banner}}{{if not .Unavailable}}<a class="button button-primary ads-mine-button" href="/ads/apply?kind=banner">投放图片广告</a>{{end}}{{end}}
+    {{with $catalog.Text}}{{if not .Unavailable}}<a class="button button-neutral ads-mine-button" href="/ads/apply?kind=text">投放文字广告</a>{{end}}{{end}}
+    {{with $catalog.Feed}}{{if not .Unavailable}}<a class="button button-neutral ads-mine-button" href="/ads/apply?kind=feed">投放信息流广告</a>{{end}}{{end}}
+  </div>
+{{end}}
+{{end}}
+
+{{define "ads-mine-partners"}}
+{{if .Ads.Campaigns}}
+  <div class="ads-order-list">
+    {{range .Ads.Campaigns}}{{$creative := .Current}}
+    <article class="ads-panel ads-order-summary ads-mine-campaign">
+      <div class="ads-mine-brand">
+        {{if $creative.HasImage}}
+          <img class="ads-mine-brand-logo" src="{{$creative.ImageURL}}" width="56" height="56" alt="" loading="lazy" decoding="async">
+        {{else}}
+          <span class="ads-mine-brand-logo" aria-hidden="true">{{$creative.BrandInitial}}</span>
+        {{end}}
+        <div>
+          <h2><a href="/ads/mine/order/{{.ID}}?from=partners">{{$creative.Title}}</a></h2>
+          {{with $creative.Description}}<p class="ads-mine-note">{{.}}</p>{{end}}
+          {{with .Ends}}<p class="ads-order-meta">到期时间 {{$.Site.Time.Absolute .}}</p>{{end}}
+        </div>
+      </div>
+      <div class="ads-mine-brand-actions">
+        {{template "ads-mine-campaign-status" .}}
+        {{if and .Editable $.Ads.Settings.SelfServe (not $.User.Silenced)}}<a class="btn-outline-sm" href="/ads/mine/order/{{.ID}}?from=partners&amp;edit=1#ads-edit">修改资料</a>{{end}}
+      </div>
+    </article>
+    {{end}}
+  </div>
+  {{template "numbered-pagination" .}}
+{{end}}
+{{with .Ads.Catalog.Partner}}
+  <section class="ads-mine-partner-offer" aria-label="申请认证商家">
+    <p>认证通过后，品牌将展示在<a href="/partners">合作伙伴</a>目录，发帖时会显示合作商家标识。{{if .Price}}按年购买，{{.Amount}} / {{.Unit}}。{{else}}可免费申请，有效期一年。{{end}}</p>
+    {{if .Unavailable}}<p>{{.Unavailable}}</p>{{else}}<a class="button button-primary ads-mine-button" href="/ads/apply?kind=partner">申请认证商家</a>{{end}}
+  </section>
+{{end}}
+{{end}}
+
+{{define "ads-mine-orders"}}
+<div class="ads-mine-line">
+  <p class="ads-mine-note">付款确认后生成推广订单并进入审核，免费申请直接进入审核。可在这里查看审核状态和退款进度。</p>
+  <a href="/ads/mine/payments">人民币付款记录 {{template "icon-next"}}</a>
+</div>
+{{if .Ads.Campaigns}}
+  <div class="ads-order-list">
+    {{range .Ads.Campaigns}}{{$creative := .Current}}
+    <article class="ads-panel ads-order-summary ads-mine-campaign">
+      <div>
+        <p class="ads-order-meta">第 {{.ID}} 号订单 · {{template "ads-mine-kind" .}}</p>
+        <h2><a href="/ads/mine/order/{{.ID}}">{{$creative.Title}}</a></h2>
+        {{with .Paid}}<p class="ads-order-meta">付款时间 {{$.Site.Time.Absolute .}}</p>{{end}}
+      </div>
+      <span class="ads-status">{{.State}}</span>
+      <div class="ads-order-metrics"><span>{{.Amount $.Site.Points.Name}}</span><span>{{.TermLabel}}</span></div>
+      {{if eq .Status "awaiting_payment"}}<a class="btn-outline-sm" href="/ads/mine/order/{{.ID}}">查看付款方式</a>{{end}}
+    </article>
+    {{end}}
+  </div>
+  {{template "numbered-pagination" .}}
+{{else}}
+  <p class="ads-mine-empty">还没有订单。</p>
+{{end}}
+{{end}}
+
+{{define "ads-mine-kind"}}{{if eq .Kind "banner"}}图片广告{{else if eq .Kind "text"}}文字广告{{else if eq .Kind "partner"}}认证商家{{else}}{{.Label}}{{end}}{{end}}
+
+{{define "ads-mine-campaign-status"}}
+<div class="ads-mine-status"><span class="ads-status">{{.State}}</span>{{if and .Pending.ID .Starts}}<span class="ads-order-meta">新素材待审核</span>{{end}}</div>
+{{end}}

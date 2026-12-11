@@ -1,0 +1,157 @@
+.checkin-dialog, .checkin-page {
+  --checkin-gold-start: light-dark(#fff199, #483810);
+  --checkin-gold-end: light-dark(#ffcc21, #352706);
+  --checkin-gold-ink: light-dark(#4b2900, #ffe698);
+  --checkin-action: light-dark(#c44706, #ffb45f);
+  --checkin-action-on: light-dark(#fff, #332000);
+  --checkin-soft-gold: light-dark(#fff1ab, #584519);
+  --checkin-accent-surface: light-dark(#fff9df, #251c0c);
+  --checkin-green: light-dark(#538914, #284715);
+  --checkin-green-on: light-dark(#fff, #dcf7bc);
+  --checkin-pad: 20px;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+}
+
+.checkin-dialog {
+  inline-size: min(462px, calc(100% - 24px));
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--checkin-gold-end) 55%, var(--border));
+  border-radius: 20px;
+  box-shadow: 0 20px 64px #070b1b55;
+}
+
+.checkin-dialog[open] { display: flex; flex-direction: column; }
+.checkin-dialog::backdrop { background: #1118279c; }
+html:has(.checkin-dialog[open]) { overflow: hidden; }
+.checkin-page { inline-size: min(100%, 462px); margin: 0 auto; }
+
+.checkin-heading, .checkin-toolbar { padding-inline: var(--checkin-pad); }
+.checkin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 16px 10px;
+  background: var(--checkin-gold-start);
+  color: var(--checkin-gold-ink);
+}
+.checkin-heading :is(h1, h2) { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; font-weight: 750; }
+.checkin-heading .icon { color: var(--checkin-action); }
+.checkin-heading form { margin: 0; }
+.checkin-close {
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border: 1px solid color-mix(in srgb, var(--checkin-gold-ink) 18%, transparent);
+  border-radius: 50%;
+  background: var(--checkin-accent-surface);
+  color: var(--checkin-gold-ink);
+  cursor: pointer;
+}
+.checkin-close:hover { background: var(--checkin-soft-gold); }
+.checkin-close .icon { color: inherit; font-size: 14px; }
+
+.checkin-contents { display: flex; flex-direction: column; min-block-size: 0; }
+.checkin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 4px 14px;
+  background: linear-gradient(var(--checkin-gold-start), var(--checkin-gold-end));
+  color: var(--checkin-gold-ink);
+}
+.checkin-tabs, .checkin-balance { border-radius: 999px; background: var(--checkin-soft-gold); }
+.checkin-tabs, .checkin-rank-tabs, .checkin-rank-sort, .checkin-month-nav { display: flex; align-items: center; gap: 2px; }
+.checkin-tabs, .checkin-rank-tabs, .checkin-rank-sort { padding: 3px; }
+.checkin-tabs a, .checkin-balance, .checkin-rank-tabs a, .checkin-rank-sort a, .checkin-month-nav > :is(a, [aria-disabled]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 29px;
+  padding-inline: 10px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.checkin-tabs a { border-radius: 999px; }
+.checkin-tabs a[aria-current] { background: var(--checkin-accent-surface); color: var(--checkin-action); }
+.checkin-tabs a:hover, .checkin-balance:hover { background: var(--checkin-accent-surface); }
+.checkin-balance { min-block-size: 32px; white-space: nowrap; }
+.checkin-balance strong { font-variant-numeric: tabular-nums; }
+
+.checkin-body { padding: 16px var(--checkin-pad) 20px; }
+.checkin-dialog .checkin-body { overflow-y: auto; overscroll-behavior: contain; }
+.checkin-today { padding-block: 10px 2px; text-align: center; }
+.checkin-today h2 { margin: 0; font-size: 23px; font-weight: 750; }
+.checkin-today h2.is-checked, .checkin-today p strong { color: var(--positive); }
+.checkin-today > p { margin: 4px 0 14px; color: var(--text-secondary); font-size: 13px; }
+.checkin-claim-form { display: grid; justify-items: center; gap: 9px; margin: 0; }
+.checkin-claim-form label { font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+.checkin-claim { min-inline-size: 176px; min-block-size: 41px; border-radius: 8px; font-weight: 700; }
+.checkin-claim.button-primary { background: var(--checkin-action); border-color: var(--checkin-action); color: var(--checkin-action-on); }
+.checkin-claim.button-primary:hover { filter: brightness(.92); }
+.checkin-claim:disabled { background: var(--bg-inset); color: var(--text-secondary); border-color: transparent; cursor: default; }
+.checkin-message { margin: 0; padding: 14px var(--checkin-pad); color: var(--text-secondary); font-size: 13px; }
+.checkin-today .checkin-notice { margin: 8px 0 0; }
+
+.checkin-divider { display: flex; align-items: center; gap: 10px; margin-block: 23px 14px; color: var(--text-muted); font-size: 12px; }
+.checkin-divider::before, .checkin-divider::after { content: ""; flex: 1; block-size: 1px; background: var(--border); }
+.checkin-month-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; margin-block-end: 6px; }
+.checkin-month-bar h3, .checkin-monthly-ranks h2 { margin: 0; font-size: 16px; }
+.checkin-month-nav { gap: 4px; }
+.checkin-month-nav > :is(a, [aria-disabled]) { min-block-size: 28px; padding-inline: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-subtle); color: var(--text-secondary); }
+.checkin-month-nav > a:hover { background: var(--bg-hover); }
+.checkin-month-nav > [aria-disabled] { color: var(--text-muted); opacity: .65; }
+.checkin-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; font-size: 13px; }
+.checkin-calendar > span { display: grid; place-content: center; min-block-size: 24px; color: var(--text-muted); }
+.checkin-calendar .checkin-day { gap: 1px; aspect-ratio: 1; border-radius: 8px; background: var(--bg-subtle); color: var(--text-primary); }
+.checkin-calendar .is-other-month { background: transparent; color: var(--text-muted); opacity: .65; }
+.checkin-day[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--checkin-action); font-weight: 750; }
+.checkin-calendar .is-checked { background: var(--checkin-green); color: var(--checkin-green-on); font-weight: 750; }
+.checkin-day.is-checked[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--checkin-green-on); }
+.checkin-calendar .icon { font-size: 14px; }
+
+.checkin-rank-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; padding-block-end: 10px; border-bottom: 1px solid var(--border); }
+.checkin-rank-tabs, .checkin-rank-sort { border-radius: 7px; background: var(--bg-hover); color: var(--text-secondary); }
+.checkin-rank-tabs a, .checkin-rank-sort a { border-radius: 5px; }
+.checkin-rank-tabs a[aria-current] { background: var(--checkin-action); color: var(--checkin-action-on); }
+.checkin-rank-sort a { min-block-size: 25px; padding-inline: 7px; font-size: 12px; }
+.checkin-rank-sort a[aria-current] { background: var(--bg-inset); color: var(--text-primary); }
+.checkin-rank-tabs a:not([aria-current]):hover, .checkin-rank-sort a:not([aria-current]):hover { background: var(--bg-active); color: var(--text-primary); }
+.checkin-ranks { display: grid; gap: 1px; margin: 8px 0 0; padding: 0; list-style: none; }
+.checkin-ranks li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-block-size: 62px; padding-inline: 6px; border-radius: 8px; }
+.checkin-ranks li:hover { background: var(--bg-hover); }
+.checkin-rank-position { color: var(--text-secondary); text-align: center; font-family: var(--font-mono); font-size: 13px; font-style: italic; font-weight: 650; }
+.checkin-rank-position .icon { font-size: 20px; }
+.checkin-rank-position[data-position="1"] { color: light-dark(#a36900, #ffd244); }
+.checkin-rank-position[data-position="2"] { color: light-dark(#61758d, #bdcbe0); }
+.checkin-rank-position[data-position="3"] { color: light-dark(#b54a22, #ff9e70); }
+.checkin-rank-user { display: flex; align-items: center; gap: 9px; min-inline-size: 0; color: var(--text-primary); }
+.checkin-rank-user .avatar { flex-shrink: 0; }
+.checkin-rank-identity { display: grid; gap: 2px; min-inline-size: 0; }
+.checkin-rank-identity :is(strong, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checkin-rank-identity strong { font-size: 13px; font-weight: 750; }
+.checkin-rank-identity small { font-size: inherit; }
+.checkin-rank-identity > span { color: var(--text-secondary); font-size: 12px; }
+.checkin-rank-identity .icon { color: var(--checkin-action); }
+.checkin-rank-value { padding: 3px 8px; border-radius: 999px; background: var(--checkin-action); color: var(--checkin-action-on); font-size: 12px; font-weight: 650; white-space: nowrap; }
+.checkin-rank-value.is-streak { background: var(--danger-soft); color: var(--danger); }
+.checkin-rank-pagination { justify-content: center; gap: 10px; margin-block-start: 10px; padding-block-start: 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); }
+.checkin-monthly-ranks { border-top: 1px solid var(--border); }
+.checkin-empty { color: var(--text-secondary); font-size: 13px; text-align: center; padding-block: 12px; }
+
+@media (max-width: 420px) {
+  .checkin-dialog, .checkin-page { --checkin-pad: 13px; }
+  .checkin-ranks li { gap: 5px; padding-inline: 2px; }
+  .checkin-rank-user { gap: 6px; }
+  .checkin-rank-sort a, .checkin-rank-tabs a { padding-inline: 6px; }
+}

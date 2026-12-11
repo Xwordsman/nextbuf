@@ -1,0 +1,46 @@
+{{define "admin-blackhouse"}}
+{{$settings := .Site.Blackhouse}}
+{{if .PluginSettingsSaved}}<p class="settings-notice" role="status">小黑屋操作已保存。</p>{{end}}
+{{template "form-error" .Blackhouse.Error}}
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/blackhouse">
+  <input type="hidden" name="action" value="settings">
+  <fieldset class="settings-group" aria-labelledby="blackhouse-toggle">
+    <div class="settings-row">
+      <h2 class="settings-row-title" id="blackhouse-toggle">处罚公示</h2>
+      <div class="settings-fields">
+        <label class="settings-check"><input type="checkbox" name="enabled"{{if $settings.Enabled}} checked{{end}}> 启用小黑屋</label>
+        <p class="field-hint">公示当前生效的处罚。管理员可在此页，也可在用户卡片、个人主页和帖子中处理处罚。</p>
+        {{if and $settings.Enabled .Site.Open}}<p><a class="btn-outline-sm" href="{{blackhousePath}}">查看公示</a></p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group" aria-labelledby="blackhouse-audience">
+    <div class="settings-row">
+      <h2 class="settings-row-title" id="blackhouse-audience">可见范围</h2>
+      <div class="settings-fields">
+        <label class="settings-check"><input type="checkbox" name="public"{{if $settings.Public}} checked{{end}}> 向未登录访客公开</label>
+        <label class="settings-check"><input type="checkbox" name="nav"{{if not $settings.HideNav}} checked{{end}}> 在左侧「更多」显示入口</label>
+        <div class="form-field"><label for="blackhouse-default-note">默认处罚说明</label><input id="blackhouse-default-note" name="default_note" maxlength="200" value="{{$settings.DefaultNote}}"></div>
+        <p class="field-hint">未勾选访客公开时，仅登录会员可查看公示。</p>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/blackhouse">
+  <input type="hidden" name="request_key" value="{{.Blackhouse.RequestKey}}">
+  <fieldset class="settings-group"><div class="settings-row">
+    <h2 class="settings-row-title">会员处罚</h2>
+    <div class="settings-fields">
+      <div class="form-field"><label for="blackhouse-member">UID 或用户名</label><input id="blackhouse-member" name="member" maxlength="32" required></div>
+      <div class="form-field"><label for="blackhouse-scope">处罚范围</label><select id="blackhouse-scope" name="kind"><option value="silence">仅禁止发帖和回复</option><option value="login">限制登录</option><option value="suspend">禁止访问</option></select></div>
+      <div class="form-field"><label for="blackhouse-duration">处罚期限</label><select id="blackhouse-duration" name="duration"><option value="days">按天数</option><option value="deadline">指定截止时间</option><option value="forever">永久</option></select></div>
+      <div class="form-field"><label for="blackhouse-days">天数</label><input id="blackhouse-days" name="days" type="number" min="1" max="3650" value="1"></div>
+      <div class="form-field"><label for="blackhouse-deadline">截止时间（{{.Site.Time.Zone}}）</label><input id="blackhouse-deadline" name="deadline" type="datetime-local"></div>
+      <div class="form-field"><label for="blackhouse-note">说明</label><input id="blackhouse-note" name="note" maxlength="200"><p class="field-hint">施加处罚时作为公示说明。解除时仅后台可见。</p></div>
+    </div>
+  </div></fieldset>
+  <div class="settings-actions"><button class="button button-primary" name="action" value="apply">执行处罚</button> <button class="button button-secondary" name="action" value="revoke">解除处罚</button></div>
+</form>
+{{template "blackhouse-records" .}}
+{{end}}

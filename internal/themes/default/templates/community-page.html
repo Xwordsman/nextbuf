@@ -1,0 +1,92 @@
+{{define "community-page"}}
+{{$about := eq .Kind "community-about"}}
+<div class="community-page">
+  <nav class="community-tabs" aria-label="社区页面">
+    {{range .Site.CommunityLinks}}
+    <a href="{{.Path}}"{{if eq .Key $.CommunityPage.Key}} aria-current="page"{{end}}><i class="icon {{.Icon}}" aria-hidden="true"></i>{{.Title}}</a>
+    {{end}}
+  </nav>
+  <article class="community-layout{{if or $about .CommunityHeadings}} community-layout-split{{end}}" aria-labelledby="community-page-title">
+    <header class="community-page-header">
+      {{if $about}}{{template "brand-image" .}}{{end}}
+      <div>
+        <h1 id="community-page-title">{{if $about}}关于 {{.SiteName}}{{else}}{{.Title}}{{end}}</h1>
+        {{with .Description}}<p class="community-page-summary">{{.}}</p>{{end}}
+      </div>
+    </header>
+    {{if and (not $about) .CommunityHeadings}}
+    <nav class="community-aside community-toc" aria-labelledby="community-toc-title">
+      <h2 id="community-toc-title">本页目录</h2>
+      <ul>
+        {{range .CommunityHeadings}}<li{{if .Sublevel}} class="community-toc-sublevel"{{end}}><a href="#{{.ID}}">{{.Title}}</a></li>{{end}}
+      </ul>
+    </nav>
+    {{end}}
+    <div class="community-article-content">
+      {{if $about}}
+      {{$staff := .CommunityAbout}}
+      <ul class="community-overview" aria-label="社区概况">
+        <li><i class="icon ti-user" aria-hidden="true"></i><span>{{.Stats.Members}} 位成员</span></li>
+        <li><i class="icon ti-settings" aria-hidden="true"></i><span>{{len $staff.Admins}} 位管理员</span></li>
+        <li><i class="icon ti-flag" aria-hidden="true"></i><span>{{len $staff.Moderators}} 位版主</span></li>
+        {{with .Stats.InstalledAt}}<li><i class="icon ti-calendar" aria-hidden="true"></i><span><time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{$.Site.Time.Date .}}</time> 创建</span></li>{{end}}
+      </ul>
+      {{end}}
+      {{with .CommunityBody}}<div class="community-page-content post-body markdown-body">{{.}}</div>{{end}}
+      {{if $about}}
+      {{$staff := .CommunityAbout}}
+      {{if or $staff.Admins $staff.Moderators}}
+      <section class="community-team" aria-labelledby="community-team-title">
+        <h2 id="community-team-title">站务团队</h2>
+        <div class="community-team-groups">
+          {{range $staff.StaffGroups}}{{if .Members}}
+          <section>
+            <h3>{{.Title}}</h3>
+            <ul class="community-team-list">
+              {{range .Members}}
+              <li>
+                <a href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+                  {{template "member-avatar" (memberAvatar .Username .Name .AvatarKey 38 "" "")}}
+                  <span><strong>{{.Name}}</strong><small>@{{.Username}}</small></span>
+                </a>
+              </li>
+              {{end}}
+            </ul>
+          </section>
+          {{end}}{{end}}
+        </div>
+      </section>
+      {{end}}
+      {{end}}
+    </div>
+    {{if $about}}
+    <aside class="community-aside" aria-label="联系与社区统计">
+      <section class="community-contact" aria-labelledby="community-contact-title">
+        <h2 id="community-contact-title"><i class="icon ti-mail" aria-hidden="true"></i>联系站务</h2>
+        {{if .CommunityAbout.ContactEmail}}
+        <p>站点问题、账号问题和意见反馈可发送至社区邮箱。</p>
+        <a href="mailto:{{.CommunityAbout.ContactEmail}}">{{.CommunityAbout.ContactEmail}}</a>
+        {{else}}
+        <p>遇到违规内容，可通过该内容菜单提交举报。{{if or .CommunityAbout.Admins .CommunityAbout.Moderators}}涉及账号或站点的问题，可联系<a href="#community-team-title">站务团队</a>。{{end}}</p>
+        {{end}}
+      </section>
+      <section class="community-page-statistics" aria-labelledby="community-statistics-title">
+        <h2 id="community-statistics-title"><i class="icon ti-chart-bar" aria-hidden="true"></i>社区活跃度</h2>
+        <dl class="community-counts">
+          <div><dt>公开主题</dt><dd>{{.Stats.Topics}}</dd></div>
+          <div><dt>公开回复</dt><dd>{{.Stats.Replies}}</dd></div>
+        </dl>
+        <dl class="community-activity">
+          <div><dt><i class="icon ti-book" aria-hidden="true"></i>近 7 天新主题</dt><dd>{{.CommunityAbout.WeeklyTopics}}</dd></div>
+          <div><dt><i class="icon ti-pencil" aria-hidden="true"></i>今日发帖</dt><dd>{{.CommunityAbout.Activity.TodayPosts}}</dd></div>
+          <div><dt><i class="icon ti-user" aria-hidden="true"></i>近 7 天活跃用户</dt><dd>{{.CommunityAbout.Activity.WeeklyActiveMembers}}</dd></div>
+          <div><dt><i class="icon ti-user-plus" aria-hidden="true"></i>近 7 天注册</dt><dd>{{.CommunityAbout.Activity.WeeklyRegistrations}}</dd></div>
+          <div><dt><i class="icon ti-thumb-up" aria-hidden="true"></i>累计点赞</dt><dd>{{.CommunityAbout.Activity.Likes}}</dd></div>
+          <div><dt><i class="icon ti-layout-grid" aria-hidden="true"></i>公开节点</dt><dd>{{.Stats.Nodes}}</dd></div>
+        </dl>
+      </section>
+    </aside>
+    {{end}}
+  </article>
+</div>
+{{end}}

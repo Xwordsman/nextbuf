@@ -1,0 +1,111 @@
+{{define "member-profile-settings"}}
+{{$profile := .MemberSettings.Profile}}
+<div class="member-account member-profile-settings" data-account-dialog="{{$profile.Dialog}}">
+  {{with $profile.Notice}}<p class="member-account-notice" role="status" data-setting-notice>{{.}}</p>{{end}}
+
+  {{if not .User.Silenced}}
+  <section class="member-account-section profile-cover-settings" id="profile-cover-settings" aria-labelledby="preferences-cover-title">
+    <h2 id="preferences-cover-title">个人主页封面</h2>
+    {{template "profile-cover" (or $profile.CoverURL .Site.ProfileCoverURL)}}
+    {{with $profile.CoverError}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+    <form class="profile-cover-form" method="post" action="/preferences/profile/cover" enctype="multipart/form-data">
+      <input type="hidden" name="action" value="upload">
+      <div class="form-field">
+        <label for="member-cover-file">上传新封面</label>
+        <input id="member-cover-file" name="cover_file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="member-cover-hint" required>
+        <p class="field-hint" id="member-cover-hint">静态 JPG、PNG 或 WebP，最大 2 MB。横图会从中央裁切。</p>
+      </div>
+      <button class="button button-primary" type="submit">保存封面</button>
+    </form>
+    {{if $profile.CoverURL}}
+    <form method="post" action="/preferences/profile/cover">
+      <button class="button" type="submit" name="action" value="reset">恢复站点默认封面</button>
+    </form>
+    {{end}}
+  </section>
+  {{end}}
+
+  <section class="member-account-section" aria-labelledby="preferences-profile-title">
+    <h2 id="preferences-profile-title">个人资料</h2>
+    {{range $profile.Fields}}{{template "profile-setting-row" .}}{{end}}
+    <button class="member-account-row" id="preferences-profile-badge-title" type="button" data-open-account="title" aria-haspopup="dialog">
+      <span class="member-account-label">显示头衔</span>
+      <span class="member-account-value"><span class="profile-setting-value">{{or $profile.Title "未设置"}}</span>{{template "icon-next"}}</span>
+    </button>
+  </section>
+
+  <section class="member-account-section" aria-labelledby="preferences-profile-display">
+    <h2 id="preferences-profile-display">展示</h2>
+    {{range $profile.Switches}}
+    <form method="post" action="/preferences/profile" class="profile-switch-row" data-save-setting="{{.Key}}">
+      <input type="hidden" name="field" value="{{.Key}}">
+      <button class="member-account-row" type="submit" name="value" value="{{not .Enabled}}" role="switch" aria-checked="{{.Enabled}}"
+        aria-labelledby="profile-switch-{{.Key}}" aria-describedby="profile-switch-hint-{{.Key}}">
+        <span class="member-account-label member-account-summary">
+          <span id="profile-switch-{{.Key}}">{{.Label}}</span>
+          <small id="profile-switch-hint-{{.Key}}">{{.Hint}}</small>
+        </span>
+        <span class="member-account-value"><span class="profile-setting-switch" aria-hidden="true"></span></span>
+      </button>
+    </form>
+    {{end}}
+  </section>
+
+  <section class="member-account-section" aria-labelledby="preferences-profile-posts">
+    <h2 id="preferences-profile-posts">帖子</h2>
+    {{template "profile-setting-row" $profile.Signature}}
+  </section>
+
+  {{if .Site.Verification.Enabled}}
+  <section class="member-account-section" aria-label="身份认证">
+    <a class="member-account-row" href="{{verificationRecordsPath}}"><span class="member-account-label">身份认证</span><span class="member-account-value">管理认证{{template "icon-next"}}</span></a>
+  </section>
+  {{end}}
+
+  {{range $profile.Fields}}{{template "profile-setting-dialog" .}}{{end}}
+  {{template "profile-setting-dialog" $profile.Signature}}
+  <dialog id="member-account-title" class="member-account-dialog" aria-labelledby="profile-title-dialog">
+    <h2 id="profile-title-dialog">显示头衔</h2>
+    {{if eq $profile.Dialog "title"}}{{template "form-error" $profile.Error}}{{end}}
+    <form class="account-form" method="post" action="/preferences/profile">
+      <input type="hidden" name="field" value="title">
+      <fieldset class="profile-title-options">
+        <legend class="sr-only">选择显示头衔</legend>
+        {{range $profile.Titles}}
+        <label><input type="radio" name="value" value="{{.Value}}"{{if eq .Value $profile.TitleChoice}} checked autofocus{{end}}> {{.Label}}</label>
+        {{end}}
+      </fieldset>
+      <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary" type="submit">保存</button></div>
+    </form>
+  </dialog>
+  <noscript><p class="member-settings-empty">启用 JavaScript 后可打开资料编辑弹窗。</p></noscript>
+</div>
+{{end}}
+
+{{define "profile-setting-row"}}
+<button class="member-account-row" type="button" data-open-account="{{.Key}}" aria-haspopup="dialog">
+  <span class="member-account-label">{{.Label}}</span>
+  <span class="member-account-value"><span class="profile-setting-value">{{or .Value "未填写"}}</span>{{template "icon-next"}}</span>
+</button>
+{{end}}
+
+{{define "profile-setting-dialog"}}
+<dialog id="member-account-{{.Key}}" class="member-account-dialog" aria-labelledby="profile-heading-{{.Key}}">
+  <h2 id="profile-heading-{{.Key}}">{{.Label}}</h2>
+  <form class="account-form" method="post" action="/preferences/profile">
+    <input type="hidden" name="field" value="{{.Key}}">
+    <div class="form-field">
+      <label class="sr-only" for="profile-value-{{.Key}}">{{.Label}}</label>
+      {{if .Multiline}}
+      <textarea id="profile-value-{{.Key}}" name="value" rows="5" maxlength="{{.Limit}}" autofocus{{if .Error}} aria-invalid="true" aria-describedby="profile-error-{{.Key}}"{{else if .Hint}} aria-describedby="profile-hint-{{.Key}}"{{end}}>
+{{.Input}}</textarea>
+      {{else}}
+      <input id="profile-value-{{.Key}}" name="value" type="{{if eq .Key "website"}}url{{else}}text{{end}}" value="{{.Input}}" maxlength="{{.Limit}}" autofocus{{if eq .Key "name"}} required autocomplete="nickname"{{end}}{{if .Error}} aria-invalid="true" aria-describedby="profile-error-{{.Key}}"{{else if .Hint}} aria-describedby="profile-hint-{{.Key}}"{{end}}>
+      {{end}}
+      {{with .Hint}}<p class="field-note" id="profile-hint-{{$.Key}}">{{.}}</p>{{end}}
+      {{with .Error}}<p class="field-error" id="profile-error-{{$.Key}}" role="alert">{{.}}</p>{{end}}
+    </div>
+    <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary" type="submit">保存</button></div>
+  </form>
+</dialog>
+{{end}}

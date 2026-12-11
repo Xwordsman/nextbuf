@@ -1,0 +1,104 @@
+{{define "admin-private-message-list"}}
+{{$list := .AdminMessages}}
+<div class="admin-report-counts"><span>待处理 <strong>{{$list.Pending}}</strong></span></div>
+<form class="filter-bar" method="get" action="{{.AdminUserPath}}" aria-label="筛选私信举报">
+  <div class="form-field">
+    <label for="private-filter-state">处理状态</label>
+    <select id="private-filter-state" name="state">{{range $list.States}}<option value="{{.Value}}"{{if eq .Value $list.State}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+  </div>
+  <div class="form-field"><label for="private-filter-sender">发送人</label><input id="private-filter-sender" name="sender" placeholder="用户名或显示名称" value="{{$list.Sender}}"></div>
+  <div class="form-field"><label for="private-filter-recipient">收件人</label><input id="private-filter-recipient" name="recipient" placeholder="用户名或显示名称" value="{{$list.Recipient}}"></div>
+  <div class="form-field"><label for="private-filter-thread">会话 ID</label><input id="private-filter-thread" name="conversation" inputmode="numeric" pattern="[0-9]+" value="{{$list.Conversation}}"></div>
+  <div class="form-field"><label for="private-filter-from">举报起始日期</label><input id="private-filter-from" type="date" name="from" value="{{$list.From}}"></div>
+  <div class="form-field"><label for="private-filter-to">举报截止日期</label><input id="private-filter-to" type="date" name="to" value="{{$list.To}}"></div>
+  <div class="filter-bar-actions">
+    <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+    {{if $list.Back}}<a class="btn-outline-sm" href="{{.AdminUserPath}}">重置</a>{{end}}
+  </div>
+</form>
+<p class="admin-topic-count">筛选结果 {{$list.Matches}} 条</p>
+{{if $list.Items}}
+<div class="admin-node-table-wrap" role="region" aria-label="私信举报列表" tabindex="0">
+  <table class="admin-report-table private-admin-table">
+    <thead><tr><th scope="col">举报 ID</th><th scope="col">会话 ID</th><th scope="col">发送人</th><th scope="col">收件人</th><th scope="col">举报时间</th><th scope="col">处理状态</th><th scope="col">操作</th></tr></thead>
+    <tbody>
+      {{range $list.Items}}
+      <tr>
+        <th scope="row">#{{.ID}}</th><td>#{{.ConversationID}}</td>
+        <td><a href="{{$.Site.Links.UserPath .Sender}}">@{{.Sender}}</a></td><td><a href="{{$.Site.Links.UserPath .Recipient}}">@{{.Recipient}}</a></td>
+        <td><time datetime="{{dateTime .ReportedAt}}" title="{{$.Site.Time.Absolute .ReportedAt}}">{{$.Site.Time.Display .ReportedAt}}</time></td>
+        <td><span class="node-state"{{if not .Resolution}} data-open="true"{{end}}>{{.Status}}</span></td>
+        <td class="admin-topic-actions-cell"><a class="btn-outline-sm" href="{{.Path}}{{$list.Back}}" aria-label="查看私信举报 {{.ID}}">查看举报</a></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}{{template "empty" "没有符合条件的私信举报"}}{{end}}
+{{if .FeedPages}}
+<nav class="pagination admin-topic-pages" aria-label="私信举报分页">
+  {{range .FeedPages}}
+  {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+  {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+  {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{define "admin-private-message-detail"}}
+{{$data := .AdminMessages}}
+{{$report := $data.Report}}
+<div class="private-review">
+  {{with $data.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+  <section class="private-review-section" aria-labelledby="private-review-message">
+    <header class="private-heading"><h2 id="private-review-message">被举报的消息</h2><span class="node-state"{{if not $report.Resolution}} data-open="true"{{end}}>{{$report.Status}}</span></header>
+    <dl class="private-review-meta">
+      <div><dt>会话</dt><dd>#{{$report.ConversationID}}</dd></div><div><dt>消息</dt><dd>#{{$report.MessageID}}</dd></div>
+      <div><dt>发送人</dt><dd><a href="{{.Site.Links.UserPath $report.Sender}}">@{{$report.Sender}}</a></dd></div>
+      <div><dt>收件人／举报人</dt><dd><a href="{{.Site.Links.UserPath $report.Recipient}}">@{{$report.Recipient}}</a></dd></div>
+      <div><dt>发送时间</dt><dd><time datetime="{{dateTime $data.SentAt}}">{{.Site.Time.Absolute $data.SentAt}}</time></dd></div>
+      <div><dt>举报时间</dt><dd><time datetime="{{dateTime $report.ReportedAt}}">{{.Site.Time.Absolute $report.ReportedAt}}</time></dd></div>
+    </dl>
+    {{with $data.Body}}<blockquote class="private-message-body">{{.}}</blockquote>{{end}}
+    {{if $data.HasImage}}<a class="btn-outline-sm" href="{{$report.Path}}/image" target="_blank" rel="noopener noreferrer">{{template "icon-photo"}} 查看被举报图片</a>{{end}}
+    {{if $data.Deleted}}<p class="panel-description">发送者已删除这条消息。</p>{{end}}
+    <h3>举报理由</h3><p class="private-review-reason">{{$data.Reason}}</p>
+  </section>
+  <section class="private-review-section" id="private-review-context" aria-labelledby="private-review-context-title">
+    <h2 id="private-review-context-title">会话上下文</h2>
+    {{if $data.ContextOpen}}
+      {{if $data.Context}}
+      <ol class="private-review-context-list">
+        {{range $data.Context}}
+        <li><div class="private-message-meta"><strong>@{{.Username}}</strong><span>{{if lt .ID $report.MessageID}}举报消息之前{{else}}举报消息之后{{end}} · #{{.ID}}</span><time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Absolute .CreatedAt}}</time></div>{{if or .Deleted .Hidden}}<p class="private-message-body is-hidden">{{if .Deleted}}此消息已删除。{{else}}此消息已被管理团队隐藏。{{end}}</p>{{else}}{{if .Body}}<p class="private-message-body">{{.Body}}</p>{{end}}{{if .ImageWidth}}<p class="panel-description">[图片]</p>{{end}}{{end}}</li>
+        {{end}}
+      </ol>
+      {{else}}<p class="panel-description">被举报消息附近没有其他消息。</p>{{end}}
+    {{else}}
+      <p class="panel-description">按需查看前后各两条消息。系统会记录查看人和查看范围。</p><a class="btn-outline-sm" href="{{$data.ContextPath}}">{{template "icon-show"}} 查看相邻消息</a>
+    {{end}}
+  </section>
+  {{if or (not $report.Resolution) $report.Hidden}}
+  <section class="private-review-section" aria-labelledby="private-review-action">
+    <h2 id="private-review-action">{{if $report.Hidden}}恢复消息{{else}}处理举报{{end}}</h2>
+    <form class="admin-settings private-review-form" method="post" action="{{$data.ActionPath}}">
+      {{if not $report.Hidden}}
+      <div class="form-field"><label for="private-review-resolution">处理方式</label><select id="private-review-resolution" name="action" required><option value="">选择处理方式</option><option value="dismissed">驳回举报</option><option value="confirmed">确认违规并保留</option><option value="hidden">确认违规并隐藏</option></select></div>
+      {{else}}<input type="hidden" name="action" value="restored">{{end}}
+      <div class="form-field"><label for="private-review-reason">处理原因</label><textarea id="private-review-reason" name="reason" rows="3" maxlength="500" required{{if $data.Issue}} aria-describedby="private-review-error"{{end}}>{{$data.DecisionReason}}</textarea>
+      {{with $data.Issue}}<p class="field-error" id="private-review-error" role="alert">{{.}}</p>{{end}}</div>
+      <button class="button button-primary" type="submit">{{if $report.Hidden}}恢复这条消息{{else}}保存处理结果{{end}}</button>
+    </form>
+  </section>
+  {{end}}
+  <section class="private-review-section" aria-labelledby="private-review-audit">
+    <h2 id="private-review-audit">审计记录</h2><p class="panel-description">最近 25 条查看和处理记录。</p>
+    {{if $data.Audit}}<ol class="private-review-audit" role="list">{{range $data.Audit}}
+      <li><strong>{{.Label}}</strong><span>@{{.Actor}} · <time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Absolute .CreatedAt}}</time></span>
+      {{with .Reason}}<p class="private-review-reason">{{.}}</p>{{end}}
+      {{with .ContextIDs}}<span>相邻消息 {{range .}} #{{.}}{{end}}</span>{{end}}</li>
+    {{end}}</ol>{{end}}
+  </section>
+</div>
+{{end}}

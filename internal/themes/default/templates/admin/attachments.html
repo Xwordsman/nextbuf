@@ -1,0 +1,97 @@
+{{define "admin-attachment-list"}}
+{{$list := .AdminAttachments}}
+<form class="filter-bar" method="get" action="{{.AdminForumPath}}" aria-label="筛选附件">
+  <div class="form-field filter-bar-search">
+    <label for="attachment-filter-query">文件名</label>
+    <input id="attachment-filter-query" type="search" name="q" value="{{$list.Query}}" maxlength="100" placeholder="搜索原始文件名">
+  </div>
+  <div class="form-field">
+    <label for="attachment-filter-type">类型</label>
+    <select id="attachment-filter-type" name="type">
+      <option value="">全部类型</option>
+      <option value="image"{{if eq $list.Type "image"}} selected{{end}}>图片</option>
+      <option value="file"{{if eq $list.Type "file"}} selected{{end}}>其他文件</option>
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="attachment-filter-extension">保存后缀</label>
+    <input id="attachment-filter-extension" name="ext" value="{{$list.Extension}}" maxlength="13" pattern="\.?[A-Za-z0-9]{1,12}" placeholder="如 webp" autocapitalize="off" spellcheck="false">
+  </div>
+  <div class="form-field">
+    <label for="attachment-filter-owner">上传者 UID</label>
+    <input id="attachment-filter-owner" name="owner" value="{{$list.Owner}}" maxlength="19" pattern="[0-9]+" inputmode="numeric">
+  </div>
+  <div class="form-field">
+    <label for="attachment-filter-topic">主题 ID</label>
+    <input id="attachment-filter-topic" name="topic" value="{{$list.Topic}}" maxlength="19" pattern="[0-9]+" inputmode="numeric">
+  </div>
+  <div class="filter-bar-actions">
+    <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+    {{if or $list.Query $list.Type $list.Extension $list.Owner $list.Topic}}<a class="btn-outline-sm" href="{{.AdminForumPath}}">重置</a>{{end}}
+  </div>
+</form>
+{{if $list.Deleted}}<p class="settings-notice" role="status">已删除附件。</p>{{end}}
+<p class="admin-topic-count">共 {{$list.Total}} 个附件</p>
+{{if $list.Items}}
+<div class="admin-node-table-wrap" role="region" aria-label="附件列表" tabindex="0">
+  <table class="admin-attachment-table">
+    <thead>
+      <tr><th scope="col">预览</th><th scope="col">文件名</th><th scope="col">关联主题</th><th scope="col">大小</th><th scope="col">类型</th><th scope="col">上传者</th><th scope="col">上传时间</th><th scope="col">操作</th></tr>
+    </thead>
+    <tbody>
+    {{range $list.Items}}
+      {{$path := .Path}}
+      <tr>
+        <td>{{if and .Size .IsImage}}<a class="admin-attachment-preview" href="{{$path}}/file" aria-label="预览 {{.Name}}"><img src="{{$path}}/file" alt="" width="44" height="44" loading="lazy" decoding="async"></a>{{else}}<span class="admin-topic-meta">—</span>{{end}}</td>
+        <th scope="row" class="admin-attachment-name">{{.Name}}</th>
+        <td class="admin-attachment-topic">
+          {{if .TopicID}}
+            <a href="{{.TopicLocation $list.Back}}">{{.Topic}}</a>
+            <div class="admin-topic-meta">#{{.TopicID}}{{if eq .Position 1}} · 首帖{{else if .Position}} · 第 {{.Position}} 楼{{end}}</div>
+          {{else if .Topic}}{{.Topic}}{{end}}
+          {{if .ReviewID}}
+            <div class="admin-topic-meta">{{if $.User.IsAdmin}}<a href="{{.ReviewLocation $list.Back}}">待审核 #{{.ReviewID}}</a>{{else}}待审核 #{{.ReviewID}}{{end}}</div>
+          {{else if not .TopicID}}<span class="admin-topic-meta">未关联</span>{{end}}
+        </td>
+        <td class="admin-attachment-size">{{.SizeLabel}}</td>
+        <td><span class="node-state" title="{{.MediaType}}">{{.Extension}}</span></td>
+        <td class="admin-attachment-owner"><a href="{{$.Site.Links.UserPath .Username}}">{{.Owner}}</a><div class="admin-topic-meta">{{template "member-uid" (memberUID .OwnerID false)}}</div></td>
+        <td><time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time></td>
+        <td class="admin-topic-actions-cell">
+          <div class="admin-topic-row-actions">
+            {{if .Size}}<a class="btn-outline-sm" href="{{$path}}/file?download=1" download aria-label="下载 {{.Name}}">下载</a>{{end}}
+            <button class="btn-outline-sm" type="button" popovertarget="attachment-actions-{{.Key}}" aria-label="{{.Name}}的更多操作">更多 {{template "icon-chevron"}}</button>
+            <div id="attachment-actions-{{.Key}}" class="admin-topic-menu menu-list" popover>
+              <a class="menu-item danger" href="{{$path}}/delete{{$list.Back}}">删除附件</a>
+            </div>
+          </div>
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}
+  {{template "empty" "没有符合条件的附件"}}
+{{end}}
+{{if .FeedPages}}
+<nav class="pagination admin-topic-pages" aria-label="附件管理分页">
+  {{range .FeedPages}}
+    {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+    {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+    {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{define "admin-attachment-delete"}}
+<form class="admin-settings admin-topic-destroy" method="post">
+  <p>将永久删除附件「{{.File.Name}}」。{{if .File.Position}}附件会从「{{.File.Topic}}」{{if eq .File.Position 1}}的首帖{{else}}第 {{.File.Position}} 楼{{end}}移除。{{else if .File.ReviewID}}附件会从待审核内容中移除。{{end}}删除后无法恢复。</p>
+  <input type="hidden" name="created" value="{{.File.CreatedAt.UnixMicro}}">
+  <div class="settings-actions admin-node-form-actions">
+    <a class="btn-outline-sm" href="{{.Back}}">取消</a>
+    <button class="btn-outline-sm node-delete-link" type="submit">永久删除附件</button>
+  </div>
+</form>
+{{end}}

@@ -1,0 +1,58 @@
+{{define "lottery-date-time"}}
+{{$days := .TopicForm.Enhance.LotteryDayLimit}}{{$zone := .Site.Time.Zone}}
+<div class="form-field lottery-draw-picker" data-lottery-date-time data-picker-script="{{lotteryDateTimeScript}}" data-picker-style="{{lotteryDateTimeStyle}}" data-zone="{{$zone}}" data-days="{{$days}}">
+  <label id="lottery-draw-label" for="lottery-draw-at">开奖时间 <span class="lottery-draw-hint" title="{{$zone}}">（最远 {{$days}} 天后<span class="sr-only">，站点时区 {{$zone}}</span>）</span></label>
+  <input id="lottery-draw-at" name="lottery_draw_at" type="datetime-local" value="{{or .TopicForm.Enhance.LotteryDraw .Site.Time.DefaultLotteryDraw}}">
+  <div class="lottery-draw-inputs" role="group" aria-labelledby="lottery-draw-label" hidden>
+    <div class="lottery-draw-control">
+      <button type="button" data-draw-trigger="date" aria-label="选择开奖日期" aria-haspopup="dialog" aria-expanded="false" aria-controls="lottery-draw-calendar">{{template "icon-calendar"}}<span>选择日期</span></button>
+      <button type="button" data-draw-clear="date" aria-label="清除开奖日期" hidden>{{template "icon-close"}}</button>
+    </div>
+    <div class="lottery-draw-control">
+      <button type="button" data-draw-trigger="time" aria-label="选择开奖时刻" aria-haspopup="dialog" aria-expanded="false" aria-controls="lottery-draw-clock">{{template "icon-clock"}}<span>选择时刻</span></button>
+      <button type="button" data-draw-clear="time" aria-label="清除开奖时刻" hidden>{{template "icon-close"}}</button>
+    </div>
+  </div>
+  <div id="lottery-draw-calendar" class="lottery-draw-panel lottery-draw-calendar" popover="auto" role="dialog" aria-label="选择开奖日期" hidden>
+    <div class="lottery-draw-date-quick" role="group" aria-label="快捷日期">
+      <button type="button" data-draw-day="today">今天</button>
+      <button type="button" data-draw-day="tomorrow">明天</button>
+      <button type="button" data-draw-day="monday">下周一</button>
+      <button type="button" data-draw-day="week">一周后</button>
+      <button type="button" data-draw-day="last">{{$days}} 天后</button>
+    </div>
+    <div class="lottery-draw-month">
+      <div class="lottery-draw-month-heading">
+        <button type="button" data-draw-month="-1" aria-label="上个月">{{template "icon-prev"}}</button>
+        <strong data-draw-month-label aria-live="polite"></strong>
+        <button type="button" data-draw-month="1" aria-label="下个月">{{template "icon-next"}}</button>
+      </div>
+      <div class="lottery-draw-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+      <div class="lottery-draw-days" data-draw-days role="group" aria-label="日期"></div>
+      <div class="lottery-draw-footer">
+        <span data-draw-date-summary></span>
+        <button type="button" class="lottery-draw-secondary" data-draw-today>回到今天</button>
+      </div>
+    </div>
+  </div>
+  <div id="lottery-draw-clock" class="lottery-draw-panel lottery-draw-clock" popover="auto" role="dialog" aria-label="选择开奖时刻" hidden>
+    <div class="lottery-draw-time-quick" role="group" aria-label="快捷时刻">
+      <button type="button" data-draw-time="now">现在</button>
+      <button type="button" data-draw-time="hour">1 小时后</button>
+      <button type="button" data-draw-time="09:00">09:00</button>
+      <button type="button" data-draw-time="12:00">12:00</button>
+      <button type="button" data-draw-time="18:00">18:00</button>
+      <button type="button" data-draw-time="21:00">21:00</button>
+    </div>
+    <div class="lottery-draw-time-columns">
+      <div><span id="lottery-draw-hour-label">时</span><div class="lottery-draw-time-list" data-draw-hours role="group" aria-labelledby="lottery-draw-hour-label"></div></div>
+      <div><span id="lottery-draw-minute-label">分</span><div class="lottery-draw-time-list" data-draw-minutes role="group" aria-labelledby="lottery-draw-minute-label"></div></div>
+    </div>
+    <div class="lottery-draw-footer">
+      <span data-draw-time-summary aria-live="polite"></span>
+      <button type="button" class="lottery-draw-secondary" data-draw-cancel>取消</button>
+      <button type="button" class="lottery-draw-confirm" data-draw-confirm>确定</button>
+    </div>
+  </div>
+</div>
+{{end}}

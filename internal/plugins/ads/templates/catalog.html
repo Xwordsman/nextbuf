@@ -1,0 +1,155 @@
+{{define "ads-catalog"}}
+{{$catalog := .Ads.Catalog}}
+{{$settings := .Ads.Settings}}
+<div class="ads-catalog">
+  <header class="ads-catalog-heading">
+    <h1>投放推广</h1>
+    <p>在 {{.SiteName}} 展示你的品牌、产品或活动。选定推广方式后，付款并提交审核，审核通过即可投放。</p>
+  </header>
+
+  <div class="ads-catalog-grid" role="region" aria-label="推广方式" tabindex="0">
+    {{with $catalog.Partner}}
+    <section class="ads-panel ads-catalog-card" aria-labelledby="ads-catalog-partner">
+      <header class="ads-catalog-card-heading">
+        <h2 id="ads-catalog-partner"><span class="ads-product-icon icon ti-certificate" aria-hidden="true"></span>合作伙伴</h2>
+        <p>让品牌出现在公开的合作伙伴目录，社区成员也可以从帖子署名找到你。</p>
+      </header>
+      <figure class="ads-demo">
+        <figcaption>合作伙伴目录示例</figcaption>
+        <div class="ads-demo-partner">
+          <span class="ads-demo-brand icon ti-certificate" aria-hidden="true"></span>
+          <div><strong>你的品牌</strong><span class="ads-demo-muted">品牌简介与官网</span></div>
+          <span class="ads-demo-muted ads-demo-website">访问官网 <span class="icon ti-link" aria-hidden="true"></span></span>
+        </div>
+        <div class="ads-demo-author"><span class="icon ti-user" aria-hidden="true"></span> @你的账号 <span class="ads-partner-mark">合作商家</span></div>
+      </figure>
+      <ul class="ads-catalog-benefits">
+        <li><span class="icon ti-check" aria-hidden="true"></span>公开目录展示品牌图片、简介和官网链接</li>
+        <li><span class="icon ti-check" aria-hidden="true"></span>在主题列表和帖子署名旁展示合作商家标识</li>
+      </ul>
+      {{template "ads-catalog-purchase" .}}
+    </section>
+    {{end}}
+
+    {{with $catalog.Banner}}
+    <section class="ads-panel ads-catalog-card" aria-labelledby="ads-catalog-images">
+      <header class="ads-catalog-card-heading">
+        <h2 id="ads-catalog-images"><span class="ads-product-icon icon ti-photo" aria-hidden="true"></span>图片广告</h2>
+        <p>在页面侧栏全宽展示横幅，适合推广产品与活动。</p>
+      </header>
+      <figure class="ads-demo">
+        <figcaption>{{.Name}}示例 · {{.Spec}}</figcaption>
+        <div class="ads-demo-banner"><span class="icon ti-photo" aria-hidden="true"></span></div>
+      </figure>
+      <ul class="ads-catalog-benefits">
+        <li><span class="icon ti-check" aria-hidden="true"></span>在已开启的页面侧栏{{if $settings.Rotate}}轮播{{else}}平铺{{end}}展示</li>
+        <li><span class="icon ti-check" aria-hidden="true"></span>图片直达目标链接，支持查看曝光和点击</li>
+      </ul>
+      {{template "ads-catalog-purchase" .}}
+    </section>
+    {{end}}
+
+    {{with $catalog.Text}}
+    <section class="ads-panel ads-catalog-card" aria-labelledby="ads-catalog-text">
+      <header class="ads-catalog-card-heading">
+        <h2 id="ads-catalog-text"><span class="ads-product-icon icon ti-list" aria-hidden="true"></span>文字广告</h2>
+        <p>用一行简短文案引导读者访问你的产品、活动或服务。</p>
+      </header>
+      <figure class="ads-demo">
+        <figcaption>侧栏文字位示例</figcaption>
+        <div class="ads-demo-text">
+          <strong>广告推广</strong>
+          <div class="ads-text-links ads-demo-text-links" role="group" aria-label="文字广告示例">
+            <span class="ads-text-ad"><span class="ads-text-copy">你的推广文案</span></span>
+            <span class="ads-text-ad"><span class="ads-text-copy">另一条文字推广</span></span>
+          </div>
+        </div>
+      </figure>
+      <ul class="ads-catalog-benefits">
+        <li><span class="icon ti-check" aria-hidden="true"></span>填写标题和目标链接，标题{{.Spec}}</li>
+        <li><span class="icon ti-check" aria-hidden="true"></span>侧栏每条占半行，支持查看曝光和点击</li>
+      </ul>
+      {{template "ads-catalog-purchase" .}}
+    </section>
+    {{end}}
+
+    {{with $catalog.Feed}}
+    <section class="ads-panel ads-catalog-card" aria-labelledby="ads-catalog-feed">
+      <header class="ads-catalog-card-heading">
+        <h2 id="ads-catalog-feed"><span class="ads-product-icon icon ti-chart-bar" aria-hidden="true"></span>信息流广告</h2>
+        <p>在社区内容流中展示带广告标识的推广，支持标题、简介和图片。</p>
+      </header>
+      <figure class="ads-demo">
+        <figcaption>{{if or $settings.HomeFeed $settings.NodeFeed}}主题列表{{else}}帖子内{{end}}示例</figcaption>
+        {{if or $settings.HomeFeed $settings.NodeFeed}}
+        <div class="ads-demo-feed" data-layout="list">
+          <span class="ads-demo-thumbnail icon ti-photo" aria-hidden="true"></span>
+          <div>
+            <div class="topic-title-line">
+              <span class="topic-title">你的广告标题</span>
+              {{if $settings.ShowFeedDescription}}<span class="ads-feed-description">一句话介绍你的产品或服务。</span>{{end}}
+            </div>
+            <div class="ads-feed-meta"><span>@{{$.User.Username}}</span>{{template "ads-feed-label"}}</div>
+          </div>
+        </div>
+        {{else}}
+        <div class="ads-inline">
+          {{template "ads-inline-sponsor" $.User.Username}}
+          <div class="ads-inline-copy"><strong class="ads-inline-title">你的广告标题</strong><p>一句话介绍你的产品或服务。</p></div>
+          {{template "ads-inline-footer" "example.com"}}
+        </div>
+        {{end}}
+      </figure>
+      <ul class="ads-catalog-benefits">
+        {{if or $settings.HomeFeed $settings.NodeFeed}}<li><span class="icon ti-check" aria-hidden="true"></span>已开启的列表每 {{$settings.FeedEvery}} 条主题设一个广告位，每页最多 {{$settings.FeedLimit}} 条</li>{{end}}
+        {{if $settings.TopicPost}}<li><span class="icon ti-check" aria-hidden="true"></span>帖子内「加入讨论」下方设有广告位</li>{{end}}
+        <li><span class="icon ti-check" aria-hidden="true"></span>支持查看曝光、点击和点击率</li>
+      </ul>
+      {{template "ads-catalog-purchase" .}}
+    </section>
+    {{end}}
+  </div>
+
+  {{template "ads-catalog-faq" .}}
+</div>
+{{end}}
+
+{{define "ads-catalog-purchase"}}
+<footer class="ads-catalog-purchase">
+  <div class="ads-catalog-price">
+    <span><strong>{{.Amount}}</strong>{{if .Price}} / {{.Unit}}{{end}}</span>
+  </div>
+  {{if .Unavailable}}<span class="ads-catalog-unavailable">{{.Unavailable}}</span>
+  {{else}}<a class="button button-primary" href="/ads/apply?kind={{.Kind}}" aria-label="{{if .Price}}申请投放{{else}}免费申请{{end}} · {{.Name}}">{{if .Price}}申请投放{{else}}免费申请{{end}}{{template "icon-next"}}</a>{{end}}
+</footer>
+{{end}}
+
+{{define "ads-catalog-faq"}}
+<section class="ads-catalog-faq" aria-labelledby="ads-faq-title">
+  <h2 id="ads-faq-title">常见问题</h2>
+  <details open>
+    <summary>怎么申请和付款？ <span class="icon ti-chevron-down" aria-hidden="true"></span></summary>
+    <p>选择推广方式和周期，填写素材。{{if eq .Ads.Settings.PaymentMode "points"}}在申请表使用{{.Site.Points.Name}}支付，支付成功后生成订单并进入审核。{{else}}前往付款页面查看收款说明，转账后提交流水号，站务确认到账后生成订单并进入审核。{{end}}免费申请直接进入审核。</p>
+  </details>
+  <details>
+    <summary>什么时候开始展示？ <span class="icon ti-chevron-down" aria-hidden="true"></span></summary>
+    <p>素材审核通过后开始投放。合作伙伴有效期为一年，其他广告可选 1 个月、3 个月、6 个月或 1 年。</p>
+  </details>
+  <details>
+    <summary>审核未通过怎么退款？ <span class="icon ti-chevron-down" aria-hidden="true"></span></summary>
+    <p>首次提交的素材未通过审核时，系统会全额退回{{.Site.Points.Name}}支付款项。人民币订单由站务办理退款，可在订单详情查看进度。</p>
+  </details>
+  <details>
+    <summary>投放期间可以更换素材吗？ <span class="icon ti-chevron-down" aria-hidden="true"></span></summary>
+    <p>可以在推广订单中提交新素材。审核期间继续展示原素材，新素材审核通过后替换，沿用原投放周期。</p>
+  </details>
+  <details>
+    <summary>素材和目标链接有什么要求？ <span class="icon ti-chevron-down" aria-hidden="true"></span></summary>
+    <p>目标链接须为有效的 HTTP 或 HTTPS 地址。图片支持 PNG、JPEG、GIF 和 WebP，单张最大 2 MB。侧栏横幅约 4∶1，推荐 800 × 200 像素。文字广告最多 20 字。</p>
+  </details>
+  <details>
+    <summary>在哪里查看推广效果？ <span class="icon ti-chevron-down" aria-hidden="true"></span></summary>
+    <p>侧栏广告和信息流广告的曝光、点击和点击率可在「我的推广」中查看。</p>
+  </details>
+</section>
+{{end}}

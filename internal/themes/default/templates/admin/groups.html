@@ -1,0 +1,88 @@
+{{define "admin-group-list"}}
+{{if .AdminGroupSaved}}<p class="settings-notice" role="status">管理组已保存。</p>{{end}}
+<p class="field-hint admin-group-intro">管理组分配后台访问与前台巡查职责。会员发帖、上传等日常权限由信任等级决定。</p>
+<div class="admin-node-table-wrap" role="region" aria-label="管理组列表" tabindex="0">
+  <table class="admin-user-table admin-group-table">
+    <thead>
+      <tr>
+        <th scope="col">组 ID</th><th scope="col">管理组名称</th><th scope="col">后台访问</th><th scope="col">前台巡查</th>
+        <th scope="col">成员数</th><th scope="col">职责说明</th><th scope="col">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .AdminGroups}}
+      <tr>
+        <td class="mono">{{.ID}}</td>
+        <th scope="row">{{.Name}}</th>
+        <td><span class="node-state" data-open="{{.Backend}}">{{if eq .ID 99}}全部后台{{else if .Backend}}论坛管理{{else}}禁止访问{{end}}</span></td>
+        <td><span class="node-state" data-open="{{ne .Patrol "none"}}">{{if eq .Patrol "all"}}全站巡查{{else if eq .Patrol "nodes"}}指定节点{{else}}无巡查权限{{end}}</span>
+          {{if eq .Patrol "nodes"}}<div class="admin-topic-meta">{{len .NodeIDs}} 个节点</div>{{end}}</td>
+        <td><a class="point-settings-link mono" href="{{.MembersPath}}" aria-label="查看 {{.Name}} 的 {{.Members}} 位成员">{{.Members}} 人</a></td>
+        <td class="admin-group-description">{{if .Description}}{{.Description}}{{else}}—{{end}}</td>
+        <td><div class="admin-node-row-actions">
+          <a class="btn-outline-sm" href="{{.EditPath}}" aria-label="编辑 {{.Name}}">编辑</a>
+          <a class="btn-outline-sm" href="{{.MembersPath}}" aria-label="查看 {{.Name}} 的成员">成员</a>
+        </div></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
+
+{{define "admin-group-form"}}
+{{$g := .Group}}
+{{template "form-error" (index .Errors "form")}}
+<form class="admin-settings" method="post" action="{{.Action}}">
+  <input type="hidden" name="revision" value="{{$g.Revision}}">
+  <fieldset class="settings-group" aria-labelledby="admin-page-title">
+    <div class="settings-fields">
+      {{if $g.ID}}<div class="form-field"><h2 class="settings-row-title">组 ID</h2><p class="settings-static-value mono">{{$g.ID}}</p></div>{{end}}
+      <div class="form-field">
+        <label for="group-name">管理组名称</label>
+        <input id="group-name" name="name" maxlength="40" value="{{$g.Name}}" required{{if index .Errors "name"}} aria-invalid="true" aria-describedby="group-name-error"{{end}}>
+        {{with index .Errors "name"}}<p class="form-error" id="group-name-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="group-backend">后台访问权限</label>
+        <select id="group-backend" name="backend"{{if $g.Locked}} disabled{{end}} aria-describedby="group-backend-help{{if index .Errors "backend"}} group-backend-error{{end}}"{{if index .Errors "backend"}} aria-invalid="true"{{end}}>
+          <option value="no"{{if not $g.Backend}} selected{{end}}>禁止访问</option>
+          <option value="yes"{{if $g.Backend}} selected{{end}}>{{if eq $g.ID 99}}全部后台{{else}}控制台与论坛管理{{end}}</option>
+        </select>
+        <p class="field-hint" id="group-backend-help">{{if $g.Locked}}此内置组的后台权限固定。{{else}}允许访问控制台及主题、回帖、附件和举报管理。{{end}}</p>
+        {{with index .Errors "backend"}}<p class="form-error" id="group-backend-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="group-patrol">前台巡查权限</label>
+        <select id="group-patrol" name="patrol"{{if $g.Locked}} disabled{{end}} aria-describedby="group-patrol-help{{if index .Errors "patrol"}} group-patrol-error{{end}}"{{if index .Errors "patrol"}} aria-invalid="true"{{end}}>
+          <option value="none"{{if eq $g.Patrol "none"}} selected{{end}}>无巡查权限</option>
+          <option value="nodes"{{if eq $g.Patrol "nodes"}} selected{{end}}>指定节点</option>
+          <option value="all"{{if eq $g.Patrol "all"}} selected{{end}}>全站公开节点</option>
+        </select>
+        <p class="field-hint" id="group-patrol-help">{{if $g.Locked}}此内置组的前台巡查范围固定。{{else}}巡查可隐藏与恢复内容、锁定主题及处理举报。{{end}}</p>
+        {{with index .Errors "patrol"}}<p class="form-error" id="group-patrol-error">{{.}}</p>{{end}}
+      </div>
+      {{if not $g.Locked}}
+      <div class="form-field">
+        <h2 class="settings-row-title" id="group-nodes">巡查节点</h2>
+        <div class="admin-group-nodes" role="group" aria-labelledby="group-nodes" aria-describedby="group-nodes-help">
+          {{range .Nodes}}<label class="node-checkbox"><input type="checkbox" name="node_id" value="{{.ID}}"{{if .Selected}} checked{{end}}><span>{{.Name}} <small>{{.Slug}}{{if not .Public}} · 已关闭{{end}}</small></span></label>
+          {{else}}<p class="field-hint">当前没有可选节点。</p>{{end}}
+        </div>
+        <p class="field-hint" id="group-nodes-help">选择「指定节点」时生效。同组成员共用这些节点，节点开放期间可巡查。</p>
+        {{with index .Errors "nodes"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      {{end}}
+      <div class="form-field">
+        <label for="group-description">职责说明</label>
+        <textarea id="group-description" name="description" rows="4" maxlength="500"{{if index .Errors "description"}} aria-invalid="true" aria-describedby="group-description-error"{{end}}>{{$g.Description}}</textarea>
+        {{with index .Errors "description"}}<p class="form-error" id="group-description-error">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions admin-node-form-actions">
+    <a class="btn-outline-sm" href="/admin/users/groups">取消</a>
+    <button class="button button-primary" type="submit">{{if $g.ID}}保存管理组{{else}}添加管理组{{end}}</button>
+  </div>
+</form>
+{{end}}

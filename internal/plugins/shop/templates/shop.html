@@ -1,0 +1,154 @@
+{{define "shop-highlight-attributes"}}{{if topicHighlightAsset .}} data-topic-highlighted="{{.}}"{{else}} data-shop-tone="{{.}}"{{end}}{{end}}
+
+{{define "shop-tabs"}}
+<nav class="shop-tabs" aria-label="积分商城">
+  <a class="btn-outline-sm" href="/shop"{{if and (eq .Kind "shop") (ne .Shop.Tab "number")}} aria-current="page"{{end}}>商品</a>
+  <a class="btn-outline-sm" href="/shop/numbers"{{if eq .Shop.Tab "number"}} aria-current="page"{{end}}>独立靓号</a>
+  {{if .User.ID}}<a class="btn-outline-sm" href="/shop/inventory"{{if eq .Kind "shop-inventory"}} aria-current="page"{{end}}>我的背包</a>
+  <a class="btn-outline-sm" href="/shop/history"{{if eq .Kind "shop-history"}} aria-current="page"{{end}}>购买与使用记录</a>{{end}}
+</nav>
+{{end}}
+
+{{define "shop-public"}}
+<section class="shop-page">
+  <header class="feed-heading"><h1>{{.Title}}</h1>{{if .User.ID}}<p>余额 <strong>{{.User.PointBalance}} {{.Site.Points.Name}}</strong></p>{{end}}</header>
+  {{template "shop-tabs" .}}
+  {{with .Shop.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+  {{with .Shop.Issue}}<p class="settings-error" role="alert">{{.}}</p>{{end}}
+  {{if eq .Kind "shop"}}
+  {{if eq .Shop.Tab "number"}}
+  <nav class="shop-tabs" aria-label="靓号分类">
+    <a class="btn-outline-sm" href="/shop/numbers"{{if not .Shop.NumberCategory}} aria-current="page"{{end}}>全部靓号</a>
+    {{range .Shop.NumberCategories}}<a class="btn-outline-sm" href="/shop/numbers/category/{{.}}"{{if eq . $.Shop.NumberCategory}} aria-current="page"{{end}}>{{shopNumberCategory .}}</a>{{end}}
+  </nav>
+  {{else}}
+  <nav class="shop-tabs" aria-label="商品分类">
+    <a class="btn-outline-sm" href="/shop"{{if not .Shop.Tab}} aria-current="page"{{end}}>全部</a>
+    {{range .Shop.Kinds}}{{if ne . "number"}}<a class="btn-outline-sm" href="/shop/category/{{.}}"{{if eq . $.Shop.Tab}} aria-current="page"{{end}}>{{shopLabel .}}</a>{{end}}{{end}}
+  </nav>
+  {{end}}
+  <div class="shop-grid">
+  {{range .Shop.Products}}
+    <article class="panel shop-card">
+      <small>{{if .NumberCategory}}{{shopNumberCategory .NumberCategory}}{{else}}{{shopLabel .Kind}}{{end}}</small><h2>{{.Name}}</h2>
+      {{template "shop-product-preview" .}}
+      <p>{{.Description}}{{if .Number}} <strong>#{{.Number}}</strong>{{end}}</p>
+      <dl><div><dt>价格</dt><dd>{{.Price}} {{$.Site.Points.Name}}</dd></div><div><dt>库存</dt><dd>{{if lt .Stock 0}}不限{{else}}剩余 {{shopStock .}}{{end}}</dd></div><div><dt>有效期</dt><dd>{{.Duration}}</dd></div></dl>
+      {{if .SoldOut}}<button class="button button-secondary" type="button" disabled>已售罄</button>
+      {{else if $.User.ID}}
+      <form method="post" action="/shop">
+        <input type="hidden" name="request_key" value="{{shopRequestKey}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="price" value="{{.Price}}">
+        <input type="hidden" name="catalog_kind" value="{{$.Shop.Tab}}">
+        {{with $.Shop.NumberCategory}}<input type="hidden" name="number_category" value="{{.}}">{{end}}
+        {{if gt .PurchaseLimit 1}}<label class="shop-purchase-quantity">数量 <input type="number" name="quantity" min="1" max="{{.PurchaseLimit}}" value="1" required></label>{{end}}
+        <button class="button button-primary" name="action" value="purchase" aria-label="购买{{.Name}}"{{if $.User.Silenced}} disabled{{end}}>购买</button>
+      </form>
+      {{else}}<a class="button button-secondary" href="{{authURL "/login" $.Shop.Base}}">登录购买</a>{{end}}
+    </article>
+  {{else}}<p class="panel-description">当前没有在售商品。</p>{{end}}
+  </div>
+  {{if .Shop.History}}<section class="shop-recent-purchases"><h2>最近消费</h2>{{template "shop-history" .}}</section>{{end}}
+  {{else if eq .Kind "shop-inventory"}}
+  <div class="shop-grid">
+  {{range .Shop.Items}}
+    <article class="panel shop-card">
+      <small>{{shopLabel .Kind}}</small><h2 data-shop-tone="{{.Appearance}}">{{.Name}}</h2>
+      {{if .Number}}<p>独立靓号 #{{.Number}} 已显示在个人主页。</p>{{else if .Expires}}<p>到期时间 {{shopExpires $.Site.Time .Expires}}</p>{{else}}<p>{{.Duration}}</p>{{end}}
+      {{if and (not $.User.Silenced) (or .TopicEffect .Equipment)}}
+      <form class="shop-item-action" method="post" action="/shop">
+        <input type="hidden" name="request_key" value="{{shopRequestKey}}"><input type="hidden" name="id" value="{{.ID}}">
+        {{if .TopicEffect}}
+          {{if $.Shop.Topics}}<label>选择近期主题 <select name="topic"><option value="">请选择</option>{{range $.Shop.Topics}}<option value="{{.ID}}">{{.Title}}</option>{{end}}</select></label>{{end}}
+          <label>主题 ID{{if $.Shop.Topics}}（也可手动输入）{{end}} <input type="number" name="topic_id" min="1"{{if not $.Shop.Topics}} required{{end}}></label>
+          {{if eq .Kind "highlight"}}<label>高亮颜色 <input name="color" list="shop-highlight-colors" pattern="#[0-9a-fA-F]{6}" maxlength="7" placeholder="使用商品默认色"></label>{{end}}
+          <button class="button button-primary" name="action" value="use">使用</button>
+        {{else}}<button class="button button-secondary" name="action" value="{{if .Equipped}}remove{{else}}equip{{end}}">{{if .Equipped}}卸下{{else}}装备{{end}}</button>{{end}}
+      </form>
+      {{else if and (eq .Kind "checkin") $.Site.CheckIn.Enabled}}<a class="button button-secondary" href="/checkin">去签到</a>{{end}}
+    </article>
+  {{else}}<p class="panel-description">背包中暂无可用道具。</p>{{end}}
+  </div>
+  <datalist id="shop-highlight-colors"><option value="#ef4444" label="红"><option value="#f97316" label="橙"><option value="#eab308" label="金"><option value="#10b981" label="绿"><option value="#06b6d4" label="青"><option value="#3b82f6" label="蓝"><option value="#a855f7" label="紫"><option value="#ec4899" label="粉"><option value="#334155" label="灰"></datalist>
+  {{else}}{{template "shop-history" .}}{{end}}
+  {{template "plugin-pages" .FeedPages}}
+</section>
+{{end}}
+
+{{define "shop-product-preview"}}
+{{if eq .Kind "frame"}}
+  <p class="shop-effect-preview"><span class="avatar-circle shop-preview-avatar" data-shop-frame="{{.Appearance}}" aria-hidden="true">N</span> 头像框预览</p>
+{{else if eq .Kind "color"}}
+  <p class="shop-effect-preview"><strong data-shop-tone="{{.Appearance}}">社区会员</strong></p>
+{{else if eq .Kind "highlight"}}
+  <p class="shop-effect-preview"><strong data-shop-tone="{{.Appearance}}">主题标题示例</strong></p>
+{{else if eq .Kind "uid-mark"}}
+  <p class="shop-effect-preview"><span class="uid-chip shop-uid-gold">UID 12345</span></p>
+{{end}}
+{{end}}
+
+{{define "shop-history"}}
+{{$public := eq .Kind "shop"}}
+{{if .Shop.History}}
+<div class="shop-table"><table class="admin-user-table"><thead><tr>{{if or .AdminPage $public}}<th scope="col">会员</th>{{end}}<th scope="col">时间</th><th scope="col">{{if $public}}类型{{else}}操作{{end}}</th><th scope="col">道具</th><th scope="col">支出</th></tr></thead><tbody>
+{{range .Shop.History}}<tr>{{if $public}}<td><a href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>{{.Username}}</a></td>{{else if $.AdminPage}}<td>{{.Username}}</td>{{end}}<td>{{$.Site.Time.Absolute .At}}</td><td>{{if $public}}{{shopLabel .Kind}}{{else if eq .Action "checkin"}}签到使用{{else}}{{shopLabel .Action}}{{end}}</td><td>{{.Name}}{{if gt .Quantity 1}} × {{.Quantity}}{{end}}</td><td>{{.Price}} {{$.Site.Points.Name}}</td></tr>{{end}}
+</tbody></table></div>
+{{else}}<p class="panel-description">暂无购买与使用记录。</p>{{end}}
+{{end}}
+
+{{define "admin-shop"}}
+{{$shop := .Shop}}
+<header class="feed-heading"><h1>{{.Title}}</h1></header>
+<nav class="shop-tabs" aria-label="商城管理"><a class="btn-outline-sm" href="{{$shop.Base}}">商品与设置</a><a class="btn-outline-sm" href="{{$shop.Base}}/history">交易与使用记录</a><a class="btn-outline-sm" href="{{$shop.Base}}/product/new">新增商品</a></nav>
+{{with $shop.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{with $shop.Issue}}<p class="settings-error" role="alert">{{.}}</p>{{end}}
+{{if $shop.Editing}}
+{{$product := $shop.Product}}
+<form class="admin-settings shop-admin-form" method="post">
+  <h2>{{if $product.ID}}编辑商品{{else}}新增商品{{end}}</h2>
+  <label class="shop-admin-field">商品标识 <input name="code" value="{{$product.Code}}" maxlength="64" pattern="[a-z0-9_\-]{2,64}" required{{if $product.ID}} readonly{{end}}></label>
+  <label class="shop-admin-field">名称 <input name="name" value="{{$product.Name}}" maxlength="64" required></label>
+  <label class="shop-admin-field">说明 <input name="description" value="{{$product.Description}}" maxlength="255"></label>
+  <label class="shop-admin-field">类型 <select name="kind"{{if $product.ID}} disabled{{end}}>{{range $shop.Kinds}}<option value="{{.}}"{{if eq . $product.Kind}} selected{{end}}>{{shopLabel .}}</option>{{end}}</select></label>
+  <label class="shop-admin-field">外观颜色 <select name="appearance"><option value="">无</option>{{range $shop.Tones}}<option value="{{.}}"{{if eq . $product.Appearance}} selected{{end}}>{{shopLabel .}}</option>{{end}}</select></label>
+  <label class="shop-admin-field">独立靓号 <input name="number" type="number" min="0" value="{{$product.Number}}"{{if $product.ID}} readonly{{end}}></label>
+  {{if or (not $product.ID) (eq $product.Kind "number")}}<label class="shop-admin-field">靓号分类 <select name="number_category"><option value="">未分类</option>{{range $shop.NumberCategories}}<option value="{{.}}"{{if eq . $product.NumberCategory}} selected{{end}}>{{shopNumberCategory .}}</option>{{end}}</select></label>{{end}}
+  <label class="shop-admin-field">价格（{{.Site.Points.Name}}） <input name="price" type="number" min="0" max="1000000000" value="{{$product.Price}}" required></label>
+  <label class="shop-admin-field">有效小时数 <input name="hours" type="number" min="0" max="8760" value="{{$product.Hours}}" required></label>
+  <label class="shop-admin-field">库存（-1 为不限） <input name="stock" type="number" min="-1" value="{{$product.Stock}}" required></label>
+  <label class="shop-admin-field">每位会员持有上限 <input name="hold" type="number" min="1" max="100" value="{{$product.Hold}}" required></label>
+  <p class="field-hint">靓号库存与持有上限均设为 1。靓号、UID 金标和签到卡填写 0 小时。昵称颜色和头像框填写 0 小时表示永久装备。</p>
+  <label><input type="checkbox" name="listed"{{if $product.Listed}} checked{{end}}> 上架</label>
+  <div><button class="button button-primary" type="submit">保存商品</button></div>
+</form>
+{{else if eq $shop.Tab "history"}}{{template "shop-history" .}}
+{{else}}
+<form class="admin-settings shop-admin-form" method="post" action="{{$shop.Base}}">
+  <label class="shop-admin-field">启用商城 <span><input type="checkbox" name="enabled"{{if $shop.Settings.Enabled}} checked{{end}}> 启用后需同时开启积分系统。</span></label>
+  <label class="shop-admin-field">全站同时推广名额 <input type="number" name="promotion_limit" min="1" max="50" value="{{$shop.Settings.PromotionLimit}}" required></label>
+  <label class="shop-admin-field">签到卡奖励倍率 <input type="number" name="checkin_multiplier" min="1" max="100" value="{{$shop.Settings.Multiplier}}" required></label>
+  <div><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+{{if $shop.Products}}
+<form class="admin-settings" method="post">
+<input type="hidden" name="action" value="save-prices">
+<div class="shop-table"><table class="admin-user-table"><thead><tr><th scope="col">商品</th><th scope="col">类型</th><th scope="col">价格（{{.Site.Points.Name}}）</th><th scope="col">已售</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody>
+{{range $shop.Products}}<tr>
+  <td><strong>{{.Name}}</strong> <small>{{.Code}}</small><input type="hidden" name="product" value="{{.ID}}"><input type="hidden" name="previous-price-{{.ID}}" value="{{.Price}}"><input type="hidden" name="previous-listed-{{.ID}}" value="{{.Listed}}"></td>
+  <td>{{shopLabel .Kind}}</td>
+  <td><input name="price-{{.ID}}" type="number" min="0" max="1000000000" value="{{.Price}}" aria-label="{{.Name}}的价格" required></td>
+  <td>{{.Sold}}</td><td><label><input type="checkbox" name="listed-{{.ID}}" aria-label="上架{{.Name}}"{{if .Listed}} checked{{end}}> 上架</label></td>
+  <td><a class="btn-outline-sm" href="{{$shop.Base}}/product/{{.ID}}">编辑</a></td>
+</tr>{{end}}
+</tbody></table></div>
+<div class="settings-actions"><button class="button button-primary" type="submit">保存本页价格与上架状态</button></div>
+</form>
+{{end}}
+{{end}}
+{{template "plugin-pages" .FeedPages}}
+{{end}}
+
+{{define "shop-promotions"}}
+{{if .ShopPromotions}}<section class="shop-promotions" aria-labelledby="shop-promotions-title"><h2 id="shop-promotions-title">主题推广</h2><ul>
+{{range .ShopPromotions}}<li><a href="{{$.Site.Links.TopicPath .TopicID}}">{{.Title}}</a><small>{{.NodeName}} · {{shopLabel .Kind}}</small></li>{{end}}
+</ul></section>{{end}}
+{{end}}

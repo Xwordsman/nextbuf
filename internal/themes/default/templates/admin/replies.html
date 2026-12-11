@@ -1,0 +1,110 @@
+{{define "admin-reply-list"}}
+{{$list := .AdminReplies}}
+<form class="filter-bar" method="get" action="{{.AdminForumPath}}" aria-label="筛选回帖">
+  <div class="form-field filter-bar-search">
+    <label for="reply-filter-query">正文关键词</label>
+    <input id="reply-filter-query" type="search" name="q" value="{{$list.Query}}" maxlength="100" placeholder="搜索回帖正文">
+  </div>
+  <div class="form-field">
+    <label for="reply-filter-state">状态</label>
+    <select id="reply-filter-state" name="state">
+      <option value="">全部状态</option>
+      {{range $list.States}}<option value="{{.Value}}"{{if eq .Value $list.State}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="reply-filter-author">作者</label>
+    <input id="reply-filter-author" name="author" value="{{$list.Author}}" maxlength="100" placeholder="@用户名或 UID" autocapitalize="off" spellcheck="false">
+  </div>
+  <div class="form-field">
+    <label for="reply-filter-topic">主题 ID</label>
+    <input id="reply-filter-topic" name="topic" value="{{$list.Topic}}" maxlength="19" pattern="[0-9]+" inputmode="numeric">
+  </div>
+  <div class="form-field">
+    <label for="reply-filter-id">回帖 ID</label>
+    <input id="reply-filter-id" name="id" value="{{$list.ID}}" maxlength="19" pattern="[0-9]+" inputmode="numeric">
+  </div>
+  <div class="filter-bar-actions">
+    <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+    {{if or $list.Query $list.Author $list.Topic $list.State $list.ID}}<a class="btn-outline-sm" href="{{.AdminForumPath}}">重置</a>{{end}}
+  </div>
+</form>
+{{with $list.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+<p class="admin-topic-count">共 {{$list.Total}} 条回帖</p>
+{{if $list.Items}}
+<div class="admin-node-table-wrap" role="region" aria-label="回帖列表" tabindex="0">
+  <table class="admin-reply-table">
+    <thead>
+      <tr><th scope="col">ID</th><th scope="col">所属主题</th><th scope="col">作者</th><th scope="col">楼层</th><th scope="col">正文摘要</th><th scope="col">发布时间</th><th scope="col">状态</th><th scope="col">操作</th></tr>
+    </thead>
+    <tbody>
+    {{range $list.Items}}
+      {{$path := .Path}}
+      {{$location := .Location $.Site.Links $list.Back}}
+      <tr>
+        <th scope="row">{{.ID}}</th>
+        <td class="admin-reply-topic"><a href="{{$location}}">{{.Title}}</a><div class="admin-topic-meta">#{{.TopicID}}</div></td>
+        <td><a href="{{$.Site.Links.UserPath .Username}}">{{.Author}}</a><div class="admin-topic-meta">@{{.Username}} · {{template "member-uid" (memberUID .AuthorID false)}}</div></td>
+        <td><span class="post-position">#{{.Position}}</span></td>
+        <td class="admin-reply-summary">{{.Summary}}</td>
+        <td><time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time></td>
+        <td>
+          <div class="admin-topic-state">
+            {{if .Deleted}}<span class="node-state">回收站</span>
+            {{else if .Hidden}}<span class="node-state">已隐藏</span>
+            {{else if .PubliclyVisible}}<span class="node-state" data-open="true">可见</span>
+            {{else}}<span class="node-state">未公开</span>{{end}}
+            {{if .TopicDeleted}}<span class="node-state">主题在回收站</span>{{else if .TopicHidden}}<span class="node-state">主题已隐藏</span>{{end}}
+            {{if not .NodeOpen}}<span class="node-state">节点已关闭</span>{{end}}
+          </div>
+        </td>
+        <td class="admin-topic-actions-cell">
+          <div class="admin-topic-row-actions">
+            <a class="btn-outline-sm" href="{{$location}}" aria-label="定位回帖 {{.ID}}">定位</a>
+            <button class="btn-outline-sm" type="button" popovertarget="reply-actions-{{.ID}}" aria-label="回帖 {{.ID}}的更多操作">更多 {{template "icon-chevron"}}</button>
+            <form id="reply-actions-{{.ID}}" class="admin-topic-menu menu-list" popover method="post" action="{{$path}}/action{{$list.Back}}">
+              {{if .Deleted}}
+                <button class="menu-item" name="action" value="restore-trash" type="submit">从回收站恢复</button>
+                <hr>
+                <a class="menu-item danger" href="{{$path}}/destroy{{$list.Back}}">彻底销毁</a>
+              {{else}}
+                <button class="menu-item" name="action" value="{{if .Hidden}}restore{{else}}hide{{end}}" type="submit">{{if .Hidden}}取消隐藏{{else}}隐藏{{end}}</button>
+                <hr>
+                <button class="menu-item danger" name="action" value="trash" type="submit">移入回收站</button>
+              {{end}}
+            </form>
+          </div>
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}
+  {{template "empty" "没有符合条件的回帖"}}
+{{end}}
+{{if .FeedPages}}
+<nav class="pagination admin-topic-pages" aria-label="回帖管理分页">
+  {{range .FeedPages}}
+    {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+    {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+    {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{define "admin-reply-destroy"}}
+<form class="admin-settings admin-topic-destroy" method="post">
+  <p>将永久清除「{{.Reply.Title}}」第 {{.Reply.Position}} 楼的正文、附件和相关互动。该楼层会显示「该回复已删除」，内容无法恢复。</p>
+  <div class="form-field">
+    <label for="reply-confirmation">输入回帖 ID {{.Reply.ID}} 确认</label>
+    <input id="reply-confirmation" name="confirmation" inputmode="numeric" pattern="[0-9]+" maxlength="19" required autocomplete="off"{{if .Error}} aria-invalid="true" aria-describedby="reply-confirmation-error"{{end}}>
+    {{if .Error}}<p class="field-error" id="reply-confirmation-error" role="alert">{{.Error}}</p>{{end}}
+  </div>
+  <div class="settings-actions admin-node-form-actions">
+    <a class="btn-outline-sm" href="{{.Back}}">取消</a>
+    <button class="btn-outline-sm node-delete-link" type="submit">永久销毁回帖</button>
+  </div>
+</form>
+{{end}}

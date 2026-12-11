@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh-CN"{{if .IsAuthPage}} class="auth-document"{{end}} data-theme="{{.ThemeMode}}" data-avatar-shape="{{.Site.AvatarShape}}" data-online-dot-pulse="{{.Site.OnlineUsers.DotPulse}}">
+<head>
+  {{template "head" .PageTitle}}
+  {{if not .IsAuthPage}}
+  {{if .IsHomeFeed}}<link rel="stylesheet" href="{{homeStylesheet}}">{{end}}
+  {{if and .Site.Verification.Enabled (not .AdminPage)}}<link rel="stylesheet" href="{{verificationBadgeStylesheet}}">{{end}}
+  {{if or .IsAdsPage (eq .Kind "admin-ads") (and .Site.Ads.Enabled (eq .Kind "list" "thread"))}}<link rel="stylesheet" href="{{promotionStylesheet}}">{{end}}
+  {{if or .IsAdsPage (eq .Kind "admin-ads")}}<script src="{{promotionPortalScript}}" defer></script>{{end}}
+  {{if and .Site.Ads.Enabled (eq .Kind "list" "thread")}}<script src="{{adPlacementScript}}" defer></script>{{end}}
+  {{if .IsVerificationPage}}<link rel="stylesheet" href="{{verificationStylesheet}}">{{end}}
+  {{if .IsPayPortal}}<link rel="stylesheet" href="{{payStylesheet}}"><script src="{{payPortalScript}}" defer></script>{{end}}
+  {{if .IsOAuthPortal}}<link rel="stylesheet" href="{{oauthStylesheet}}"><script src="{{oauthPortalScript}}" defer></script>{{end}}
+  {{if eq .Kind "admin-verification" "admin-verification-review"}}<link rel="stylesheet" href="{{verificationAdminStylesheet}}">{{end}}
+  {{if eq .Kind "admin-ai-agents"}}<link rel="stylesheet" href="{{aiAgentsAdminStylesheet}}">{{end}}
+  {{if eq .Kind "admin-invite"}}<link rel="stylesheet" href="{{inviteAdminStylesheet}}">{{end}}
+  {{if and .Site.Open .Site.CheckIn.Enabled (ne .Kind "maintenance")}}
+  <link rel="stylesheet" href="{{checkInStylesheet}}">
+  {{if ne .Kind "checkin"}}<script src="{{checkInDialogScript}}" defer></script>{{end}}
+  {{end}}
+  {{if or .ShowMarkdownStyles .CommunityBody}}<link rel="stylesheet" href="{{markdownStylesheet}}">{{end}}
+  {{if .ShowMarkdownEditor}}{{with .Site.Markdown.ColorStylesheet}}<link rel="stylesheet" href="{{.}}">{{end}}{{end}}
+  {{if .ShowOnlineUsers}}<link rel="stylesheet" href="{{onlineUsersStylesheet}}">{{end}}
+  {{with .Site.OnlineUsers.DotStylesheet}}<link rel="stylesheet" href="{{.}}">{{end}}
+  {{if and (eq .Kind "thread") (eq .Enhancement.Config.Kind "poll" "bounty" "lottery" "redpacket")}}<link rel="stylesheet" href="{{activityPanelsStyle}}">{{end}}
+  {{if and .Site.Open .Site.UserCardEnabled (not .AdminPage) (ne .Kind "maintenance")}}
+  <link rel="stylesheet" href="{{userCardStylesheet}}">
+  <script src="{{userCardScript}}" data-endpoint="{{userCardPath}}" data-hover-delay="{{.Site.UserCard.HoverMS}}" data-leave-delay="{{.Site.UserCard.LeaveMS}}" defer></script>
+  {{end}}
+  {{if or (eq .Kind "admin-shop") (and .Site.Shop.Enabled .Site.Points.Enabled)}}<link rel="stylesheet" href="/assets/plugins/shop/shop.css">{{end}}
+  {{end}}
+  {{with .AppearanceCSS}}<link rel="stylesheet" href="{{.}}">{{end}}
+  {{if and (eq .Kind "thread") .Topic.Highlighted}}{{with topicHighlightAsset .Topic.HighlightColor}}<link rel="stylesheet" href="{{.}}">{{end}}{{end}}
+  {{if and (eq .Kind "thread") (not .Topic.Highlighted)}}{{with topicHighlightAsset (index .ShopHighlights .Topic.ID)}}<link rel="stylesheet" href="{{.}}">{{end}}{{end}}
+  {{if and (eq .Kind "thread-management") (eq .ThreadManagement.Action "highlight")}}{{with topicHighlightAsset .ThreadManagement.Highlight.PreviewColor}}<link rel="stylesheet" href="{{.}}">{{end}}{{end}}
+  {{if .MetaKeywords}}<meta name="keywords" content="{{.MetaKeywords}}">{{end}}
+  {{if .MetaDescription}}<meta name="description" content="{{.MetaDescription}}">{{end}}
+  {{if .NoIndex}}<meta name="robots" content="noindex">{{end}}
+  {{with .Site.FaviconURL}}<link rel="icon" href="{{.}}">{{end}}
+  {{with .Canonical}}<link rel="canonical" href="{{.}}">{{end}}
+  <script src="{{navigationProgressScript}}" defer></script>
+  {{if or .Form.CaptchaKey .Registration.CaptchaKey}}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>{{end}}
+  {{if not .IsAuthPage}}
+  <script src="{{accountScript}}" defer></script>
+  {{if .ShowAuthDialog}}<script src="{{authDialogScript}}" defer></script>{{end}}
+  {{if and .Site.Open (ne .Kind "maintenance") (or .User.ID .LiveFeedSnapshot .LiveThreadBaseline)}}<script src="{{realtimeScript}}" defer></script>{{end}}
+  {{if and .User.ID .Site.Open (ne .Kind "maintenance")}}<script src="{{privatePanelScript}}" defer></script>{{end}}
+  {{if or .ActivitySuccess .IsMemberSettings (eq .Kind "thread") .CurrentNodeMembership.ID .CanManageBlackhouse}}<script src="{{activityToastScript}}" defer></script>{{end}}
+  {{if or .CanManageBlackhouse (eq .Kind "blackhouse" "blackhouse-manage" "list" "thread" "profile")}}<link rel="stylesheet" href="{{blackhouseStylesheet}}">{{end}}
+  {{if .CanManageBlackhouse}}<script src="{{blackhouseScript}}" defer></script>{{end}}
+  {{if eq .MemberSettings.Active.Path "/preferences" "/preferences/profile" "/preferences/privacy" "/preferences/general" "/preferences/notifications"}}<script src="{{memberAccountScript}}" defer></script>{{end}}
+  {{if .ShowMarkdownEditor}}<script src="{{markdownScript}}" type="module"></script>{{end}}
+  {{if or .ShowTopicComposer (eq .Kind "new-topic")}}<script src="{{topicComposerScript}}" defer></script>{{end}}
+  {{if .OnlineHeartbeat}}<script src="{{onlineUsersScript}}" data-endpoint="{{onlineUsersPingPath}}" defer></script>{{end}}
+  {{with .AutomaticCheckInDay}}<script src="{{automaticCheckInScript}}" data-day="{{.}}" defer></script>{{end}}
+  {{if eq .Kind "list"}}<script src="{{feedScript}}" defer></script>{{end}}
+  {{if and .CurrentNodeMembership.ID .User.CanReport}}<script src="{{threadReportScript}}" defer></script>{{end}}
+  {{if eq .Kind "admin-link-settings"}}<script src="{{linkSettingsScript}}" defer></script>{{end}}
+  {{if eq .Kind "community-access"}}<script src="{{communityAccessScript}}" defer></script>{{end}}
+  {{if .TimelineEnd.Position}}
+  <script src="{{timelineScript}}" defer></script>
+  {{end}}
+  {{if or (eq .Kind "tip") (and (eq .Kind "thread") .ShowTipTotals)}}<link rel="stylesheet" href="{{tipStylesheet}}">{{end}}
+  {{if eq .Kind "thread"}}
+  {{if .CanOpenTipDialog}}<script src="{{tipScript}}" defer></script>{{end}}
+  {{if .User.CanReplyTo .Topic}}<script src="{{threadReplyScript}}" defer></script>{{end}}
+  <script src="{{replyActionsScript}}" defer></script>
+  {{if and .ThreadManagement.Staff (not .Topic.Deleted)}}<script src="{{threadMoveScript}}" defer></script>{{end}}
+  {{if and .User.CanReport (not .Topic.Hidden) (not .Topic.Deleted)}}<script src="{{threadReportScript}}" defer></script>{{end}}
+  {{if and .Posts (not .Topic.Hidden) (not .Topic.Deleted)}}<script src="{{threadShareScript}}" type="module"></script>{{end}}
+  {{end}}
+  {{if or (and (eq .Kind "thread") .CanHighlightThread) (and (eq .Kind "thread-management") (eq .ThreadManagement.Action "highlight"))}}<script src="{{threadHighlightScript}}" defer></script>{{end}}
+  {{if and (eq .Kind "thread") (eq .Enhancement.Config.Kind "lottery")}}<script src="{{lotteryDetailScript}}" defer></script>{{end}}
+  {{if and (eq .Kind "thread") .User.ID (not .Topic.Hidden) (not .Topic.Deleted) (not .PreviewThemeName)}}<script src="{{trustReadingScript}}" defer></script>{{end}}
+  {{if .Posts}}<script src="{{threadScrollScript}}" defer></script>{{end}}
+  {{if .RelatedTopics}}<script src="{{threadRelatedScript}}" defer></script>{{end}}
+  {{end}}
+</head>
+<body class="forum-site{{if .IsAuthPage}} auth-site{{else if .IsHomeFeed}} home-feed{{end}}">
+  <div class="navigation-progress" aria-hidden="true" hidden></div>
+  <a class="skip-link" href="#main">跳到正文</a>
+  {{if .IsAuthPage}}
+  {{template "auth-page" .}}
+  {{else}}
+  {{if ne .Kind "maintenance"}}{{template "site-header" .}}{{end}}
+  {{with .PreviewThemeName}}
+  <aside class="theme-preview-banner" aria-label="主题预览">
+    <span>正在预览「{{.}}」。仅当前管理员会话可见。{{with $.PreviewThemeError}} {{.}}{{end}}</span>
+    <form method="post" action="/admin/extensions/themes">
+      <button class="btn-outline-sm" type="submit" name="action" value="stop-preview">退出预览</button>
+    </form>
+  </aside>
+  {{end}}
+
+  {{if .ShowSidebars}}
+  <div class="drawer-backdrop" data-drawer-backdrop hidden></div>
+  <div class="shell{{if .AdminPage}} admin-shell{{end}}{{if .CurrentNodeMembership.ID}} node-shell{{end}}"{{if .Thread.Reading}} data-thread-reading{{end}}{{if .HideRightSidebar}} data-theme-no-sidebar{{end}}{{if .User.ID}} data-member-sidebar{{if eq .User.Preferences.Sidebar "collapsed"}} data-sidebar-collapsed{{end}}{{end}}>
+    <div class="sidebar-rail">
+      <button class="sidebar-toggle" type="button" aria-label="收起侧边栏" aria-controls="left-sidebar" aria-expanded="true" title="收起侧边栏" data-sidebar-toggle hidden>{{template "icon-menu"}}</button>
+      {{if .AdminPage}}{{template "admin-nav" .}}{{else}}{{template "site-nav" .}}{{end}}
+    </div>
+    {{if .CurrentNodeMembership.ID}}{{template "node-hero" .}}{{end}}
+    <main id="main" class="main-col{{if eq .Kind "thread"}} thread-main{{else if eq .Kind "profile"}} profile-main{{else if .IsCommunityPage}} community-main{{end}}" tabindex="-1">
+      {{if .AdminPage}}
+      {{template "admin-content" .}}
+      {{else if eq .Kind "list"}}
+      {{template "feed" .}}
+      {{else if eq .Kind "nodes"}}
+      {{template "node-directory" .}}
+      {{else if eq .Kind "node-apply"}}
+      {{template "node-apply" .}}
+      {{else if eq .Kind "my-nodes"}}
+      {{template "my-nodes" .}}
+      {{else if eq .Kind "node-manage"}}
+      <header class="feed-heading node-section-heading"><h1>{{.Title}}</h1><a class="btn-outline-sm" href="/nodes/mine/overview?tab=managed">我的节点</a></header>
+      {{template "node-manage" .}}
+      {{else if eq .Kind "profile"}}
+      {{template "member-profile" .}}
+      {{else if eq .Kind "community-access"}}
+      {{template "community-access" .}}
+      {{else if .IsCommunityPage}}
+      {{template "community-page" .}}
+      {{else if eq .Kind "badges"}}
+      {{template "badge-catalog" .}}
+      {{else if eq .Kind "badge-detail"}}
+      {{template "badge-detail" .}}
+      {{else if eq .Kind "wealth"}}
+      {{template "wealth-leaderboard" .}}
+      {{else if eq .Kind "bookmarks"}}
+      {{template "bookmarks" .}}
+      {{else if eq .Kind "point-history"}}
+      {{template "point-history" .}}
+      {{else if eq .Kind "blackhouse"}}
+      {{template "blackhouse" .}}
+      {{else if eq .Kind "verification"}}
+      {{template "verification" .}}
+      {{else if eq .Kind "verification-apply"}}
+      {{template "verification-apply" .}}
+      {{else if eq .Kind "verification-records"}}
+      {{template "verification-member-records" .}}
+      {{else if eq .Kind "verification-directory"}}
+      {{template "verification-directory" .}}
+      {{else if .IsAdsPage}}
+      {{template "ads-public" .}}
+      {{else if .IsPayPortal}}
+      {{template "pay-portal" .}}
+      {{else if .IsOAuthPortal}}
+      {{template "oauth-portal" .}}
+      {{else if .IsMemberSettings}}
+      {{template "member-settings" .}}
+      {{else}}
+      <div class="thread-content"{{if and (eq .Kind "thread") .User.ID (not .Topic.Hidden) (not .Topic.Deleted) (not .PreviewThemeName)}} data-trust-reading="{{.Topic.ID}}"{{end}}>{{template "thread" .}}</div>
+      {{if gt .TimelineEnd.Position 0}}{{template "thread-timeline" .}}{{end}}
+      {{end}}
+    </main>
+    {{if eq .Kind "profile"}}
+      {{template "profile-sidebar" .}}
+    {{else if and (not .AdminPage) (not .HideRightSidebar)}}
+      {{if eq .Kind "thread"}}{{template "thread-sidebar" .}}
+      {{else if eq .Kind "bookmarks"}}{{template "bookmarks-sidebar" .}}
+      {{else if eq .Kind "point-history"}}{{template "point-history-sidebar" .}}
+      {{else if .CurrentNodeMembership.ID}}{{template "node-sidebar" .}}
+      {{else}}{{template "site-sidebar" .}}{{end}}
+    {{end}}
+  </div>
+  {{else}}
+  <main id="main" class="single-main" tabindex="-1">
+    {{if eq .Kind "maintenance"}}
+      <section class="panel single-panel maintenance-panel">
+        <div class="brand">{{template "brand-image" .}}<span class="brand-name">{{.SiteName}}</span></div>
+        <h1>{{.Title}}</h1>
+        <p class="panel-description">{{.Description}}</p>
+        <a class="button button-primary" href="{{authURL "/login" "/admin/settings/site"}}">管理员登录</a>
+      </section>
+    {{else if eq .Kind "admin-entry"}}
+      {{template "admin-entry" .AdminAuth}}
+    {{else if eq .Kind "content-queued"}}
+      <section class="panel single-panel">
+        <h1>{{.Title}}</h1>
+        <p class="panel-description" role="status">{{.Description}}</p>
+        <a class="button button-primary" href="/">返回首页</a>
+      </section>
+    {{else if eq .Kind "new-topic"}}
+      {{template "new-topic" .}}
+    {{else if eq .Kind "edit-post"}}
+      {{template "edit-post" .}}
+    {{else if eq .Kind "thread-management"}}
+      {{template "thread-management-form" .}}
+    {{else if eq .Kind "notifications"}}
+      {{template "notifications" .}}
+    {{else if eq .Kind "private-inbox"}}
+      {{template "private-inbox" .}}
+    {{else if eq .Kind "private-compose" "private-conversation"}}
+      {{template "private-conversation" .}}
+    {{else if eq .Kind "private-report"}}
+      {{template "private-report" .}}
+    {{else if eq .Kind "reply-likes"}}
+      <section class="panel single-panel thread-likers-page">
+        <h1>点赞的人</h1>
+        <p><a class="btn-outline-sm" href="{{.ReplyLikes.Thread}}">返回{{if eq .ReplyLikes.Position 1}}首帖{{else}}回复{{end}}</a></p>
+        {{template "reply-likes-list" .ReplyLikes}}
+      </section>
+    {{else if eq .Kind "checkin"}}
+      {{template "checkin" .}}
+    {{else if eq .Kind "invites"}}
+      {{template "invites" .}}
+    {{else if eq .Kind "tip"}}
+      {{template "tip" .}}
+    {{else if eq .Kind "user-card-gift"}}
+      {{template "user-card-gift" .}}
+    {{else if eq .Kind "tip-receipt"}}
+      {{template "tip-receipt" .}}
+    {{else if eq .Kind "shop" "shop-inventory" "shop-history"}}
+      {{template "shop-public" .}}
+    {{else if eq .Kind "oauth"}}
+      {{template "oauth-consent" .}}
+    {{else if eq .Kind "pay"}}
+      {{template "pay-public" .}}
+    {{else if eq .Kind "enhancement-wins"}}
+      {{template "enhancement-wins" .}}
+    {{else if eq .Kind "enhancement-error"}}
+      {{template "enhancement-error" .}}
+    {{else if eq .Kind "blackhouse-manage"}}
+      {{template "blackhouse-management-page" .}}
+    {{else if eq .Kind "report-post"}}
+      {{template "report-post" .Report}}
+    {{else}}
+      <section class="panel single-panel">
+        <p class="error-status">{{.Status}}</p>
+        <h1>{{.Title}}</h1>
+        <p class="panel-description">{{.Description}}</p>
+        <a class="button button-primary" href="/"><span aria-hidden="true">←</span> 返回首页</a>
+      </section>
+    {{end}}
+  </main>
+  {{end}}
+  {{if .ShowTopicComposer}}{{template "topic-composer" .}}{{end}}
+  {{if .ShowAuthDialog}}{{template "auth-dialog"}}{{end}}
+  {{if and .User.ID .Site.Open (ne .Kind "maintenance")}}{{template "private-panel" .}}{{end}}
+  {{if and .Site.Open .Site.CheckIn.Enabled (not (eq .Kind "checkin" "maintenance"))}}{{template "checkin-dialog" .}}{{end}}
+  {{if and .CanManageBlackhouse (ne .Kind "blackhouse-manage")}}{{template "blackhouse-management-dialog" .}}{{end}}
+  {{if or .ActivitySuccess .IsMemberSettings (eq .Kind "thread") .CurrentNodeMembership.ID .CanManageBlackhouse}}{{template "toast" .ActivitySuccess}}{{end}}
+  {{end}}
+  {{if not .AdminPage}}{{template "site-footer" .}}{{end}}
+  {{with .CustomCodeURL}}<iframe title="站点统计" src="{{.}}" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>{{end}}
+</body>
+</html>
+
+{{define "activity-toast"}}
+  {{with .}}{{template "toast" .}}{{end}}
+{{end}}
+
+{{define "toast"}}
+  <div class="toast activity-toast visible" role="status" data-activity-toast{{if not .}} hidden{{end}}>
+    <span class="icon ti-checkbox" aria-hidden="true"></span>
+    <span data-toast-message>{{.}}</span>
+  </div>
+{{end}}

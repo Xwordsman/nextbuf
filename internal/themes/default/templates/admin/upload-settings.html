@@ -1,0 +1,82 @@
+{{define "upload-settings"}}
+<form class="admin-settings" action="/admin/settings/uploads" method="post">
+  {{if .Saved}}<p class="settings-notice" role="status">上传设置已保存。</p>{{end}}
+  {{template "form-error" (index .Errors "form")}}
+  <fieldset class="settings-group">
+    <legend>文件类型与配额</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="upload-post-limit">单次发帖上传上限（个）</label>
+        <input id="upload-post-limit" name="post_limit" type="number" min="0" max="{{.MaxPostFiles}}" value="{{.Values.PostFileLimit}}" required aria-describedby="upload-post-limit-help{{if index .Errors "post_limit"}} upload-post-limit-error{{end}}"{{if index .Errors "post_limit"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="upload-post-limit-help">适用于发主题、回复和编辑。填 0 关闭帖子图片与附件上传，头像仍可单独上传。</p>
+        {{with index .Errors "post_limit"}}<p class="field-error" id="upload-post-limit-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="upload-extensions">允许上传的文件类型</label>
+        <input id="upload-extensions" name="extensions" value="{{.Values.Extensions}}" required aria-describedby="upload-extensions-help{{if index .Errors "extensions"}} upload-extensions-error{{end}}"{{if index .Errors "extensions"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="upload-extensions-help">填写文件扩展名，以逗号分隔。例如 jpg,png,pdf。</p>
+        {{with index .Errors "extensions"}}<p class="field-error" id="upload-extensions-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="upload-image-mb">单张图片大小上限（MB）</label>
+        <input id="upload-image-mb" name="image_mb" type="number" min="1" max="50" value="{{.Values.ImageMB}}" required{{if index .Errors "image_mb"}} aria-invalid="true" aria-describedby="upload-image-error"{{end}}>
+        {{with index .Errors "image_mb"}}<p class="field-error" id="upload-image-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="upload-attachment-mb">单个附件大小上限（MB）</label>
+        <input id="upload-attachment-mb" name="attachment_mb" type="number" min="1" max="50" value="{{.Values.AttachmentMB}}" required{{if index .Errors "attachment_mb"}} aria-invalid="true" aria-describedby="upload-attachment-error"{{end}}>
+        {{with index .Errors "attachment_mb"}}<p class="field-error" id="upload-attachment-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="upload-avatar-mb">用户头像大小上限（MB）</label>
+        <input id="upload-avatar-mb" name="avatar_mb" type="number" min="1" max="50" value="{{.Values.AvatarMB}}" required{{if index .Errors "avatar_mb"}} aria-invalid="true" aria-describedby="upload-avatar-error"{{end}}>
+        {{with index .Errors "avatar_mb"}}<p class="field-error" id="upload-avatar-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="upload-daily-limit">每日单用户上传配额（个）</label>
+        <input id="upload-daily-limit" name="daily_limit" type="number" min="0" max="10000" value="{{.Values.DailyLimit}}" required aria-describedby="upload-daily-help{{if index .Errors "daily_limit"}} upload-daily-error{{end}}"{{if index .Errors "daily_limit"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="upload-daily-help">按站点时区的自然日统计，图片、附件和头像共享配额。填 0 表示不限量。</p>
+        {{with index .Errors "daily_limit"}}<p class="field-error" id="upload-daily-error" role="alert">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>存储与图片处理</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="upload-storage">文件存储引擎</label>
+        <select id="upload-storage" name="storage"{{if index .Errors "storage"}} aria-invalid="true" aria-describedby="upload-storage-error"{{end}}><option value="local">本地服务器磁盘存储</option></select>
+        {{with index .Errors "storage"}}<p class="field-error" id="upload-storage-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="upload-directory">本地存储相对目录</label>
+        <input id="upload-directory" name="directory" value="{{.Values.Directory}}" required aria-describedby="upload-directory-help{{if index .Errors "directory"}} upload-directory-error{{end}}"{{if index .Errors "directory"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="upload-directory-help">相对于服务工作目录。更改目录后，新文件写入新位置，已有文件继续从原目录读取。</p>
+        {{with index .Errors "directory"}}<p class="field-error" id="upload-directory-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="upload-naming">文件命名策略</label>
+        <select id="upload-naming" name="naming" aria-describedby="upload-naming-help{{if index .Errors "naming"}} upload-naming-error{{end}}"{{if index .Errors "naming"}} aria-invalid="true"{{end}}>
+          <option value="uuid"{{if eq .Values.Naming "uuid"}} selected{{end}}>标准 UUID v4（默认）</option>
+          <option value="datetime-random"{{if eq .Values.Naming "datetime-random"}} selected{{end}}>日期时间 + 随机串（如 20261007_123045_8f3a9c.png）</option>
+          <option value="md5"{{if eq .Values.Naming "md5"}} selected{{end}}>内容 MD5 哈希（如 e10adc3949ba59abbe56e057f20f883e.zip）</option>
+          <option value="millis-random"{{if eq .Values.Naming "millis-random"}} selected{{end}}>毫秒时间戳 + 随机数（如 1793894956821_4910.jpg）</option>
+          <option value="original-random"{{if eq .Values.Naming "original-random"}} selected{{end}}>安全原文件名 + 随机串（如 release_doc_d3f1a2.pdf）</option>
+        </select>
+        <p class="field-hint" id="upload-naming-help">命名策略应用于新上传的文件。同名时自动追加随机后缀。</p>
+        {{with index .Errors "naming"}}<p class="field-error" id="upload-naming-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="upload-webp">静态图片转 WebP</label>
+        <select id="upload-webp" name="webp" aria-describedby="upload-webp-help{{if index .Errors "webp"}} upload-webp-error{{end}}"{{if index .Errors "webp"}} aria-invalid="true"{{end}}>
+          <option value="on"{{if .Values.WebP}} selected{{end}}>开启</option>
+          <option value="off"{{if not .Values.WebP}} selected{{end}}>关闭</option>
+        </select>
+        <p class="field-hint" id="upload-webp-help">转换新上传的 JPEG、静态 PNG 和 BMP，保留 GIF、动态 PNG 与原有 WebP 格式。</p>
+        {{with index .Errors "webp"}}<p class="field-error" id="upload-webp-error" role="alert">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存上传设置</button></div>
+</form>
+{{end}}

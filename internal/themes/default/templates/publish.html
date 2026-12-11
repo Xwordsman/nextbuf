@@ -1,0 +1,231 @@
+{{define "new-topic"}}
+<section class="panel single-panel topic-editor" aria-labelledby="publish-title">
+  <h1 id="publish-title">发布主题</h1>
+  {{template "new-topic-form" .}}
+</section>
+{{end}}
+
+{{define "topic-composer"}}
+<dialog id="topic-composer" class="topic-composer" aria-labelledby="topic-composer-title" data-topic-composer{{if .Site.Markdown.Enabled}} data-markdown-script="{{markdownScript}}" data-markdown-style="{{markdownStylesheet}}"{{end}}>
+  <div class="topic-composer-resize" role="separator" tabindex="0" aria-label="调整发帖窗口高度" aria-orientation="horizontal" aria-controls="topic-composer-content" data-composer-resize></div>
+  <header class="topic-composer-header">
+    <h2 id="topic-composer-title" tabindex="-1">{{template "icon-edit"}} 发布主题</h2>
+    <div class="topic-composer-controls">
+      <button type="button" aria-label="收起编辑器" title="收起编辑器" data-composer-minimize>{{template "icon-chevron"}}</button>
+      <button type="button" aria-label="关闭编辑器" title="关闭编辑器" data-composer-close>{{template "icon-close"}}</button>
+    </div>
+  </header>
+  <p class="topic-composer-status" role="status" tabindex="-1" hidden></p>
+  <div id="topic-composer-content" class="topic-composer-content" data-composer-content></div>
+</dialog>
+<button class="topic-composer-resume" type="button" aria-controls="topic-composer" data-composer-resume hidden>{{template "icon-edit"}} <span>继续编辑</span></button>
+{{end}}
+
+{{define "new-topic-form"}}
+  {{$form := .TopicForm}}
+  {{if not .Nodes}}
+    <p class="panel-description">当前暂无可发帖的公开节点。</p>
+  {{end}}
+  {{if or .Nodes $form.Draft.Revision $form.Title $form.Body}}
+  <form class="account-form new-topic-form" method="post" action="/topics/new" enctype="multipart/form-data">
+    <input type="hidden" name="submission" value="{{$form.Submission}}">
+    <input type="hidden" name="draft_revision" value="{{$form.Draft.Revision}}">
+    <button type="submit" name="intent" value="publish" hidden{{if not .Nodes}} disabled{{end}}></button>
+    <div class="new-topic-main">
+      <p class="form-error" data-topic-error="form" role="alert" tabindex="-1"{{if not (index $form.Errors "form")}} hidden{{end}}>{{index $form.Errors "form"}}</p>
+      <div class="new-topic-meta">
+        <div class="form-field">
+          <label class="sr-only" for="topic-node">选择节点</label>
+          <select id="topic-node" name="node" required aria-describedby="topic-node-error"{{if index $form.Errors "node"}} aria-invalid="true"{{end}}>
+            <option value="">选择节点</option>
+            {{range .Nodes}}<option value="{{.Slug}}"{{if eq .Slug $form.Node}} selected{{end}}>{{.Name}}</option>{{end}}
+          </select>
+          {{if .Nodes}}
+          <button class="topic-node-trigger" type="button" popovertarget="topic-node-picker" aria-controls="topic-node-picker" aria-expanded="false" aria-describedby="topic-node-error" hidden>
+            {{template "node-dot" ""}}<span data-node-label>选择节点</span>{{template "icon-chevron"}}
+          </button>
+          <div class="topic-node-picker" id="topic-node-picker" popover="auto" hidden>
+            <div class="topic-node-search">
+              {{template "icon-search"}}
+              <input type="text" role="combobox" aria-label="搜索节点" aria-autocomplete="list" aria-expanded="false" aria-controls="topic-node-options" autocomplete="off" placeholder="搜索节点名称或简介">
+            </div>
+            <div class="topic-node-options" id="topic-node-options" role="listbox" aria-label="可发帖的节点" tabindex="-1">
+              {{range .Nodes}}
+              <div class="topic-node-option" id="topic-node-option-{{.Slug}}" role="option" aria-selected="{{eq .Slug $form.Node}}" data-node="{{.Slug}}">
+                <span class="node-dot topic-node-emblem" data-node="{{.Slug}}" data-color="{{colorIndex .Slug}}" aria-hidden="true">{{template "icon-nodes"}}</span>
+                <span class="topic-node-copy"><strong>{{.Name}}</strong>{{with .Description}}<small>{{.}}</small>{{end}}</span>
+                <span class="topic-node-selected" aria-hidden="true">已选</span>
+              </div>
+              {{end}}
+            </div>
+            <p class="topic-node-empty" role="status" hidden>没有找到匹配的节点</p>
+          </div>
+          {{end}}
+          <p class="field-error" id="topic-node-error" data-topic-error="node"{{if not (index $form.Errors "node")}} hidden{{end}}>{{index $form.Errors "node"}}</p>
+        </div>
+        <div class="form-field">
+          <label class="sr-only" for="topic-tags">添加标签</label>
+          <div class="topic-tag-input" data-tag-input>
+            <span class="topic-tag-chips" data-tag-chips hidden></span>
+            <input id="topic-tags" name="tags" type="text" list="topic-tag-suggestions" value="{{$form.TagText}}" autocomplete="off" placeholder="添加标签" aria-describedby="topic-tags-help topic-tags-error"{{if index $form.Errors "tags"}} aria-invalid="true"{{end}}>
+            <span id="topic-tags-help" class="sr-only">最多添加 5 个标签，多个标签用逗号分隔。</span>
+          </div>
+          <datalist id="topic-tag-suggestions">{{range $form.TagSuggestions}}<option value="{{.}}"></option>{{end}}</datalist>
+          <p class="field-error" id="topic-tags-error" data-topic-error="tags"{{if not (index $form.Errors "tags")}} hidden{{end}}>{{index $form.Errors "tags"}}</p>
+        </div>
+      </div>
+      {{template "post-enhance-modes" .}}
+      <div class="form-field">
+        <label class="sr-only" for="topic-title">标题</label>
+        <input id="topic-title" name="title" value="{{$form.Title}}" required placeholder="标题（至少 {{.Site.Posting.TitleMinLength}} 个字）" aria-describedby="topic-title-error"{{if index $form.Errors "title"}} aria-invalid="true"{{end}}>
+        <p class="field-error" id="topic-title-error" data-topic-error="title"{{if not (index $form.Errors "title")}} hidden{{end}}>{{index $form.Errors "title"}}</p>
+      </div>
+      {{template "post-body-field" .}}
+      {{template "post-enhance-fields" .}}
+    </div>
+    <div class="new-topic-footer">
+      <div class="topic-draft-status" aria-live="polite" data-topic-draft-status>
+        {{with $form.Draft.Failure}}<p class="field-error">定时发布失败 · {{.}}</p>
+        {{else}}{{with $form.Draft.ScheduledAt}}<p class="field-note">定时于 <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time> 发布，保存草稿可取消定时。</p>
+        {{else}}{{if $form.Draft.Revision}}<p class="field-note">草稿已保存</p>{{end}}{{end}}{{end}}
+      </div>
+      <div class="topic-footer-actions">
+        <button class="btn-outline-sm" type="submit" name="intent" value="draft" formnovalidate>保存草稿</button>
+        <details class="topic-schedule"{{if index $form.Errors "schedule_at"}} open{{end}}>
+          <summary class="btn-outline-sm">定时发布</summary>
+          <div class="topic-schedule-popover">
+            <label for="topic-schedule-at">发布时间（{{.Site.Time.Zone}}）</label>
+            <input id="topic-schedule-at" type="datetime-local" name="schedule_at" value="{{$form.Draft.ScheduleValue}}" aria-describedby="topic-schedule-error"{{if index $form.Errors "schedule_at"}} aria-invalid="true"{{end}}>
+            <p id="topic-schedule-error" class="field-error" data-topic-error="schedule_at"{{if not (index $form.Errors "schedule_at")}} hidden{{end}}>{{index $form.Errors "schedule_at"}}</p>
+            <button class="btn-primary-sm" type="submit" name="intent" value="schedule"{{if not .Nodes}} disabled{{end}}>确定时间</button>
+          </div>
+        </details>
+        <button class="button button-primary" type="submit" name="intent" value="publish"{{if not .Nodes}} disabled{{end}}>发布</button>
+      </div>
+    </div>
+  </form>
+  {{end}}
+{{end}}
+
+{{define "topic-upload-tools"}}
+{{$uploads := .Site.Uploads}}
+{{if or $uploads.PostFileLimit .TopicForm.Draft.Files}}
+<div class="topic-upload-tools" role="group" aria-label="图片和附件">
+  {{if $uploads.PostFileLimit}}
+  {{with $uploads.Accept true}}<label class="topic-upload-button" title="上传图片">{{template "icon-photo"}}<span class="sr-only">上传图片</span><input class="sr-only" type="file" name="attachments" accept="{{.}}" multiple></label>{{end}}
+  <label class="topic-upload-button" title="上传附件">{{template "icon-paperclip"}}<span class="sr-only">上传附件</span><input class="sr-only" type="file" name="attachments" accept="{{$uploads.Accept false}}" multiple></label>
+  <output class="topic-file-count" aria-live="polite" data-file-count></output>
+  {{end}}
+  {{with .TopicForm.Draft.Files}}
+  <details class="topic-saved-files">
+    <summary>已保存 {{len .}} 个文件</summary>
+    <div class="topic-saved-files-menu">
+      {{range .}}<label><input type="checkbox" name="remove_draft_file" value="{{.Key}}"> 移除 {{.Name}}</label>{{end}}
+    </div>
+  </details>
+  {{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "edit-post"}}
+<section class="panel single-panel topic-editor" aria-labelledby="edit-title">
+  <h1 id="edit-title">{{.Title}}</h1>
+  {{template "edit-post-form" .}}
+</section>
+{{end}}
+
+{{define "edit-post-form"}}
+  {{$form := .EditForm}}
+  <form class="account-form" method="post" action="{{$form.Action}}"{{if not $form.MetadataOnly}} enctype="multipart/form-data"{{end}}>
+    <input type="hidden" name="revision" value="{{$form.Revision}}">
+    <input type="hidden" name="submission" value="{{$form.Submission}}">
+    {{template "form-error" (index $form.Errors "form")}}
+    {{if eq $form.Position 1}}{{template "post-title-field" $form}}{{end}}
+    {{if $form.CanMove}}
+    <div class="form-field">
+      <label for="edit-node">节点</label>
+      <select id="edit-node" name="node" required{{if index $form.Errors "node"}} aria-invalid="true" aria-describedby="edit-node-error"{{end}}>
+        {{with $form.ClosedNode}}{{if .Slug}}<option value="{{.Slug}}"{{if eq .Slug $form.Node}} selected{{end}}>{{.Name}}（当前关闭）</option>{{end}}{{end}}
+        {{range .Nodes}}<option value="{{.Slug}}"{{if eq .Slug $form.Node}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+      {{with index $form.Errors "node"}}<p class="field-error" id="edit-node-error" role="alert">{{.}}</p>{{end}}
+    </div>
+    {{end}}
+    {{if not $form.MetadataOnly}}{{template "post-body-field" .}}{{if not $form.Stale}}{{template "attachments-field" .Site.Uploads}}{{end}}{{end}}
+    <div class="content-actions">
+      {{if $form.Stale}}<a class="button button-primary" href="{{$form.Action}}" target="_blank" rel="noopener">在新标签页打开最新版本</a>
+      {{else}}<button class="button button-primary" type="submit">保存修改</button>{{end}}
+      <a class="btn-outline-sm" href="{{$form.Back}}">返回主题</a>
+    </div>
+  </form>
+{{end}}
+
+{{define "attachments-field"}}
+{{if .PostFileLimit}}
+{{template "attachment-field" (attachmentField . "post-attachments" "图片和附件（可选）")}}
+{{end}}
+{{end}}
+
+{{define "attachment-field"}}
+<div class="form-field">
+  <label for="{{.ID}}">{{.Label}}</label>
+  <input id="{{.ID}}" name="attachments" type="file" accept="{{.Accept false}}" multiple aria-describedby="{{.ID}}-help">
+  <p class="field-note" id="{{.ID}}-help">每次最多 {{.PostFileLimit}} 个文件，单张图片 {{.ImageMB}} MB，单个附件 {{.AttachmentMB}} MB。</p>
+</div>
+{{end}}
+
+{{define "post-title-field"}}
+<div class="form-field">
+  <label for="topic-title">标题</label>
+  <input id="topic-title" name="title" value="{{.Title}}" required aria-describedby="topic-title-error"{{if index .Errors "title"}} aria-invalid="true"{{end}}>
+  <p class="field-error" id="topic-title-error" data-topic-error="title"{{if not (index .Errors "title")}} hidden{{end}}>{{index .Errors "title"}}</p>
+</div>
+{{end}}
+
+{{define "post-body-field"}}
+{{$form := .TopicForm}}
+{{$editing := eq .Kind "edit-post"}}
+{{$creating := eq .Kind "new-topic"}}
+{{$minimum := .Site.Posting.TopicMinLength}}
+{{if $editing}}
+  {{$form = .EditForm}}
+  {{$minimum = .Site.Posting.MinLength .EditForm.Position}}
+{{end}}
+<div class="form-field topic-body-field">
+  <label{{if $creating}} class="sr-only"{{end}} for="topic-body">正文</label>
+  {{if .Site.Markdown.Enabled}}
+  <div class="markdown-editor" data-markdown-editor>
+    {{template "markdown-mentions" .}}
+    <div class="markdown-editor-bar">
+      {{template "markdown-format" $form.Markdown}}
+      {{template "markdown-toolbar" .}}
+      {{if $creating}}{{template "topic-upload-tools" .}}{{end}}
+      {{template "markdown-view-actions" .}}
+    </div>
+    <div class="markdown-columns">
+  {{else if $creating}}
+  <div class="topic-plain-editor">
+    {{template "topic-upload-tools" .}}
+    <div class="topic-writing-columns">
+  {{end}}
+  <textarea id="topic-body" name="body" rows="10" required placeholder="想说点什么？{{if .Site.Markdown.Enabled}} 支持 Markdown{{end}}" aria-describedby="topic-body-note topic-body-error"{{if index $form.Errors "body"}} aria-invalid="true"{{end}}>
+{{$form.Body}}</textarea>
+  {{if $creating}}
+    <section class="topic-plain-preview" aria-label="正文预览" data-topic-preview hidden>
+      <h3>正文预览</h3>
+      <p class="field-note" data-preview-empty>输入正文后显示预览。</p>
+      <div data-preview-text></div>
+    </section>
+  {{end}}
+  {{if .Site.Markdown.Enabled}}
+    {{template "markdown-rich"}}
+    {{template "markdown-preview" .}}
+    </div>
+  </div>
+  {{else if $creating}}</div></div>
+  {{end}}
+  <p class="field-note" id="topic-body-note">{{if not .Site.Markdown.Enabled}}{{if $form.Markdown}}Markdown。{{else}}纯文本。{{end}}{{end}}{{if $editing}}修改正文时{{end}}至少需要 {{$minimum}} 个非空白字符，最多 20,000 个字符。</p>
+  <p class="field-error" id="topic-body-error" data-topic-error="body"{{if not (index $form.Errors "body")}} hidden{{end}}>{{index $form.Errors "body"}}</p>
+</div>
+{{end}}

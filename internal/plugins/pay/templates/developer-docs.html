@@ -1,0 +1,47 @@
+{{define "pay-developer-docs"}}
+{{$gateway := printf "%s%s" .Site.Origin payPath}}
+<div class="pay-panel pay-doc">
+<section aria-labelledby="pay-doc-new-api">
+  <h2 id="pay-doc-new-api">New API 接入指南</h2>
+  <h3>创建支付应用</h3>
+  <p>新建支付应用。以 New API 部署在 <code>https://api.example.com</code> 为例，按下表填写，提交后保存商户 ID 和签名密钥。<a class="pay-text-link" href="{{payPath}}">前往应用概览</a></p>
+  <dl class="pay-endpoints">
+    <div><dt>网站地址</dt><dd><code>https://api.example.com</code></dd></div>
+    <div><dt>回调地址</dt><dd><code>https://api.example.com/api/user/epay/notify</code></dd></div>
+  </dl>
+  <h3>配置 New API</h3>
+  <p>应用启用后，在 New API 管理后台的支付设置中找到「Epay 网关」。New API 的站点地址和自定义回调地址（如已设置）都应使用商户网站的 HTTPS 域名。</p>
+  <dl class="pay-endpoints">
+    <div><dt>Epay 端点（PayAddress）</dt><dd><code>{{$gateway}}</code></dd></div>
+    <div><dt>商户 ID（EpayId）</dt><dd>开放支付的商户 ID</dd></div>
+    <div><dt>商户密钥（EpayKey）</dt><dd>创建支付应用时保存的签名密钥</dd></div>
+    <div><dt>签名方式</dt><dd><code>MD5</code></dd></div>
+  </dl>
+  <p>在「付款方式」中添加一项，名称可填「开放支付」，支付处理标识可填 <code>nextbuf</code>，然后保存设置。如果 New API 提示支付功能已锁定，需要由其超级管理员在支付设置中完成合规确认。</p>
+  <h3>验证充值</h3>
+  <p>在 New API 钱包发起一笔小额充值，由商户以外的社区账号在收银台用{{.Site.Points.Name}}支付。确认开放支付的订单显示「已支付」且异步通知成功，再检查 New API 钱包余额是否到账。</p>
+</section>
+<section aria-labelledby="pay-doc-sub2api">
+  <h2 id="pay-doc-sub2api">Sub2API 接入指南</h2>
+  <h3>创建支付应用</h3>
+  <p>以 Sub2API 部署在 <code>https://sub.example.com</code> 为例。创建应用时填写网站和回调地址，设置汇率并保存商户 ID 和签名密钥。商户 RSA 公钥可留空。</p>
+  <dl class="pay-endpoints">
+    <div><dt>网站地址</dt><dd><code>https://sub.example.com</code></dd></div>
+    <div><dt>回调地址</dt><dd><code>https://sub.example.com/api/v1/payment/webhook/easypay</code></dd></div>
+  </dl>
+  <h3>配置 Sub2API</h3>
+  <p>在 Sub2API 管理后台启用支付，在支付服务商中添加「易支付」实例。</p>
+  <dl class="pay-endpoints">
+    <div><dt>API 地址</dt><dd><code>{{$gateway}}</code></dd></div>
+    <div><dt>PID</dt><dd>开放支付的商户 ID</dd></div>
+    <div><dt>PKey</dt><dd>创建应用时保存的签名密钥</dd></div>
+    <div><dt>回调域名</dt><dd><code>https://sub.example.com</code>，使用与应用网站地址相同的 HTTPS 域名</dd></div>
+    <div><dt>支付模式</dt><dd>选择弹窗模式，付款时直接打开社区收银台。已配置扫码模式的实例可通过二维码打开同一收银台。</dd></div>
+  </dl>
+  <p>启用该服务商并将要开放的支付方式指向它。用户在 Sub2API 选择这个支付方式后，会在社区收银台用{{.Site.Points.Name}}付款。</p>
+  <h3>验证充值</h3>
+  <p>由商户以外的社区账号完成一笔小额充值，确认开放支付的订单显示「已支付」且异步通知成功，再检查 Sub2API 余额是否到账。</p>
+  <p>适用于 Sub2API v0.2.28 的易支付充值流程。<a class="pay-text-link" href="https://github.com/Wei-Shaw/sub2api/blob/v0.2.28/docs/PAYMENT_CN.md">Sub2API 支付文档</a></p>
+</section>
+</div>
+{{end}}

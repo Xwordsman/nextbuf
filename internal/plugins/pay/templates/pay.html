@@ -1,0 +1,158 @@
+{{define "pay-public"}}
+{{$payment := .Pay}}
+<section class="panel single-panel">
+  <h1>{{.Title}}</h1>
+  {{template "pay-result" .}}
+  {{if $payment.Cashier}}
+  {{$order := $payment.Order}}
+  <dl class="settings-fields">
+    <div><dt>商品</dt><dd>{{$order.Name}}</dd></div>
+    <div><dt>商户</dt><dd>{{$order.MerchantName}}</dd></div>
+    <div><dt>商户订单号</dt><dd><code>{{$order.Reference}}</code></dd></div>
+    <div><dt>订单金额</dt><dd>{{$order.Currency}} {{$order.Money}}</dd></div>
+    <div><dt>支付金额</dt><dd><strong>{{$order.Coins}} {{.Site.Points.Name}}</strong></dd></div>
+    {{if not (or $order.Paid $order.Closed)}}<div><dt>可用余额</dt><dd>{{$payment.Balance}} {{.Site.Points.Name}}</dd></div>{{end}}
+  </dl>
+  {{if $order.Paid}}<p class="settings-notice" role="status">支付成功。</p><a class="btn-outline-sm" href="{{payOrdersPath}}">查看订单</a>
+  {{else if $order.Closed}}<p class="settings-notice" role="status">该订单已关闭。</p>
+  {{else}}<form method="post" action="{{payCashierPath}}{{$order.Trade}}">
+    <button class="button button-primary" type="submit" name="action" value="pay"{{if .User.Silenced}} disabled{{end}}>确认支付</button>
+  </form>{{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{define "pay-tabs"}}
+<nav class="settings-actions" aria-label="开放支付">
+  <a class="btn-outline-sm" href="{{.Pay.Base}}"{{if not .Pay.OrdersTab}} aria-current="page"{{end}}>设置与审核</a>
+  <a class="btn-outline-sm" href="{{.Pay.Base}}/orders"{{if .Pay.OrdersTab}} aria-current="page"{{end}}>订单记录</a>
+</nav>
+{{end}}
+
+{{define "pay-result"}}
+{{if not .Pay.ApplyOpen}}{{with .Pay.Issue}}<p class="settings-error" role="alert">{{.}}</p>{{end}}{{end}}
+{{with .Pay.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{if .Pay.Key}}
+<div class="settings-notice" role="status">
+  <p>请保存商户 ID 和签名密钥。密钥仅在本次操作后显示。</p>
+  <p>商户 ID <code>{{.Pay.MerchantID}}</code></p>
+  <p>签名密钥 <code>{{.Pay.Key}}</code></p>
+</div>
+{{end}}
+{{if .Pay.RSAPrivateKey}}
+<div class="settings-notice" role="status">
+  <p>商户 {{.Pay.MerchantID}} 的 RSA 公钥已绑定。请保存仅在本次显示的私钥。</p>
+  <label class="form-field">RSA 私钥 <textarea rows="8" readonly spellcheck="false">{{.Pay.RSAPrivateKey}}</textarea></label>
+</div>
+{{end}}
+{{end}}
+
+{{define "pay-merchant-form"}}
+{{$merchant := .Merchant}}
+<form method="post" action="{{payPath}}" class="pay-form">
+  {{if $merchant.ID}}<input type="hidden" name="id" value="{{$merchant.ID}}"><input type="hidden" name="previous_rsa" value="{{.PreviousRSA}}"><input type="hidden" name="previous_rate" value="{{.PreviousRate}}">{{end}}
+  <div class="pay-form-fields">
+    {{with .Issue}}<p class="settings-error" role="alert" tabindex="-1">{{.}}</p>{{end}}
+    <label class="form-field">应用名称 <input name="name" value="{{$merchant.Name}}" maxlength="80" placeholder="我的在线商店" required></label>
+    <label class="form-field">网站地址 <input name="website" type="url" value="{{$merchant.Website}}" maxlength="512" placeholder="https://example.com" required></label>
+    <label class="form-field">回调地址 <input name="notify_url" type="url" value="{{$merchant.NotifyURL}}" maxlength="512" placeholder="https://example.com/payment/callback" required><span class="field-hint">接收支付结果，需和网站地址同源并使用 HTTPS。</span></label>
+    <label class="form-field">描述 <textarea name="description" rows="3" maxlength="500" placeholder="应用的可选描述">{{$merchant.Description}}</textarea></label>
+    <label class="form-field">商户 RSA 公钥 <textarea class="pay-public-key" name="rsa_key" rows="3" maxlength="4096" spellcheck="false" placeholder="-----BEGIN PUBLIC KEY-----&#10;...">{{$merchant.PublicKey}}</textarea><span class="field-hint">使用 RSA 签名时可填入公钥，也可以创建应用后在应用卡片上生成。</span></label>
+    <fieldset class="form-field pay-rate">
+      <legend>汇率（1 单位货币兑换多少{{.PointsName}}）</legend>
+      <div class="pay-rate-fields">
+        <span aria-hidden="true">1</span>
+        <input name="currency" aria-label="币种" value="{{or $merchant.Currency "CNY"}}" maxlength="16" required>
+        <span aria-hidden="true">=</span>
+        <input name="rate" aria-label="每单位货币所需{{.PointsName}}" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal" value="{{.RateInput}}" placeholder="{{.DefaultRate}}">
+        <span aria-hidden="true">{{.PointsName}}</span>
+      </div>
+      <p class="field-hint">订单金额按此汇率换算为{{.PointsName}}。留空使用站点默认汇率 {{.DefaultRate}}。</p>
+    </fieldset>
+    {{if $merchant.ID}}
+    <details class="pay-advanced"><summary>高级设置</summary>
+      <label class="form-field">支付后返回地址 <input name="return_url" type="url" value="{{$merchant.ReturnURL}}" maxlength="512"><span class="field-hint">下单请求未提供返回地址时使用，可留空。</span></label>
+    </details>
+    {{else if not .AutoApprove}}<p class="field-hint">创建后由社区管理员审核。</p>{{end}}
+  </div>
+  <div class="pay-actions"><button class="button button-primary" type="submit" name="action" value="save">{{if $merchant.ID}}保存修改{{else}}{{template "icon-plus"}}创建应用{{end}}</button>{{if not $merchant.ID}}<a class="btn-outline-sm" href="{{payPath}}" data-pay-close>取消</a>{{end}}</div>
+</form>
+{{end}}
+
+{{define "pay-status"}}{{if eq . "pending"}}待审核{{else if eq . "active"}}已启用{{else if eq . "disabled"}}已禁用{{else}}已驳回{{end}}{{end}}
+
+{{define "pay-orders"}}
+<div class="admin-node-table-wrap" role="region" aria-label="开放支付订单" tabindex="0">
+  <table class="admin-user-table">
+    <thead><tr><th scope="col">订单</th><th scope="col">商户</th><th scope="col">金额</th><th scope="col">支付状态</th><th scope="col">异步通知</th></tr></thead>
+    <tbody>{{range .Pay.Orders}}
+      <tr>
+        <th scope="row">{{.Name}}<div class="admin-topic-meta">{{.Reference}} · {{.Trade}}</div><time class="admin-topic-meta" datetime="{{dateTime .Created}}">{{$.Site.Time.Absolute .Created}}</time></th>
+        <td>{{.MerchantName}}</td>
+        <td>{{.Currency}} {{.Money}}<div class="admin-topic-meta">{{.Coins}} {{$.Site.Points.Name}}</div>{{if and .Paid (or $.AdminPage (ne .BuyerID $.User.ID))}}<div class="admin-topic-meta">实收 {{.Net}} · 手续费 {{.Fee}}</div>{{end}}</td>
+        <td>{{if .Paid}}已支付{{else if .Closed}}已关闭{{else}}待支付{{end}}</td>
+        <td>{{.Notice}}{{if .Attempts}} · {{.Attempts}} 次{{end}}{{with .NoticeError}}<div class="admin-topic-meta">{{.}}</div>{{end}}
+          {{with .LegacyResponse}}<details><summary>旧站通知响应</summary><div>{{.}}</div></details>{{end}}
+          {{if .CanRetry}}<form method="post" action="{{$.Pay.Base}}/orders"><input type="hidden" name="id" value="{{.ID}}"><button class="btn-outline-sm" type="submit" name="action" value="retry">重发通知</button></form>{{end}}
+        </td>
+      </tr>
+    {{else}}<tr><td colspan="5">暂无订单。</td></tr>{{end}}</tbody>
+  </table>
+</div>
+{{end}}
+
+{{define "admin-pay"}}
+<section class="settings-page">
+  {{template "pay-tabs" .}}
+  {{template "pay-result" .}}
+  {{if .Pay.OrdersTab}}{{template "pay-orders" .}}{{else}}
+  <form class="admin-settings" method="post" action="{{.Pay.Base}}">
+    <fieldset class="settings-group">
+      <legend>支付设置</legend>
+      <div class="settings-fields">
+        <label class="node-checkbox"><input type="checkbox" name="enabled"{{if .Pay.Settings.Enabled}} checked{{end}}> 启用开放支付</label>
+        <label class="form-field">每元兑换 {{.Site.Points.Name}} <input name="rate" type="number" min="0.01" max="100000" step="0.01" value="{{.Pay.Settings.RateText}}" required></label>
+        <label class="form-field">默认手续费率（%） <input name="fee" type="number" min="0" max="100" step="0.01" value="{{.Pay.Settings.FeeText}}" required></label>
+        <label class="form-field">申请商户最低信任等级 <input name="min_apply_trust_level" type="number" min="0" max="4" value="{{.Pay.Settings.MinTrust}}" required></label>
+        <label class="node-checkbox"><input type="checkbox" name="auto_approve"{{if .Pay.Settings.AutoApprove}} checked{{end}}> 自动批准商户申请</label>
+        <label class="form-field">手续费金库 UID <input name="treasury_uid" type="number" min="0" value="{{.Pay.Settings.TreasuryUID}}"><span class="field-hint">支付时按当前设置入账。填 0 时销毁手续费。</span></label>
+        <p class="field-hint">支付使用社区积分结算。启用前需打开积分系统并配置站点域名。汇率和费率修改后对新订单生效。</p>
+      </div>
+    </fieldset>
+    <div class="settings-actions"><button class="button button-primary" type="submit" name="action" value="settings">保存设置</button></div>
+  </form>
+  <h2>商户审核</h2>
+  <div class="admin-node-table-wrap" role="region" aria-label="商户审核" tabindex="0">
+    <table class="admin-user-table">
+      <thead><tr><th scope="col">商户</th><th scope="col">回调地址</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+      <tbody>{{range .Pay.Merchants}}
+        <tr>
+          <th scope="row">{{.Name}}<div class="admin-topic-meta">{{.Owner}} · ID {{.ID}} · {{.Currency}}</div>{{with .Description}}<div class="admin-topic-meta">{{.}}</div>{{end}}</th>
+          <td><div>{{.Website}}</div><div class="admin-topic-meta">通知地址 {{.NotifyURL}}</div>{{with .ReturnURL}}<div class="admin-topic-meta">返回地址 {{.}}</div>{{end}}</td>
+          <td>{{template "pay-status" .Status}}{{with .RejectReason}}<div class="admin-topic-meta">{{.}}</div>{{end}}</td>
+          <td>
+            {{if ne .Status "rejected"}}
+            <form method="post" action="{{$.Pay.Base}}" class="admin-topic-row-actions">
+              <input type="hidden" name="id" value="{{.ID}}">
+              {{if eq .Status "active"}}<button class="btn-outline-sm" name="action" value="disable">禁用</button>
+              {{else}}<button class="btn-outline-sm" name="action" value="approve">启用</button>{{end}}
+              {{if eq .Status "pending"}}<label class="form-field">驳回原因 <input name="reject_reason" maxlength="200"></label><button class="btn-outline-sm" name="action" value="reject">驳回</button>{{end}}
+            </form>
+            {{end}}
+            <details><summary>商户费率</summary>
+              <form method="post" action="{{$.Pay.Base}}" class="settings-fields">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <label class="form-field">每元 {{$.Site.Points.Name}} <input name="rate" type="number" min="0.01" max="100000" step="0.01" value="{{.RateText}}" placeholder="站点默认值"></label>
+                <label class="form-field">手续费率（%） <input name="fee" type="number" min="0" max="100" step="0.01" value="{{.FeeText}}" placeholder="站点默认值"></label>
+                <div><button class="btn-outline-sm" name="action" value="terms">保存费率</button></div>
+              </form>
+            </details>
+          </td>
+        </tr>
+      {{else}}<tr><td colspan="4">暂无商户。</td></tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{end}}
+  {{template "plugin-pages" .FeedPages}}
+</section>
+{{end}}

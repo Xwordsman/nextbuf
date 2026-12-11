@@ -1,0 +1,76 @@
+.paper-card,
+.paper-thread {
+  --paper-accent: #805128;
+  --paper-tint: #faf5ed;
+}
+
+html[data-theme="dark"] :is(.paper-card, .paper-thread) {
+  --paper-accent: #e7bb8d;
+  --paper-tint: #262019;
+}
+
+[data-layout="cards"] .topic-row:has(.paper-card) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.paper-card-copy {
+  padding: clamp(18px, 3vw, 32px);
+  background: var(--paper-tint);
+}
+
+.paper-node {
+  color: var(--paper-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.paper-card h2,
+.paper-thread h1 {
+  margin: 10px 0 0;
+  font-family: Georgia, "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+  font-size: clamp(20px, 2.6vw, 31px);
+  line-height: 1.35;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.paper-card a:hover,
+.paper-thread a:hover {
+  text-decoration: underline;
+}
+
+.paper-excerpt {
+  max-inline-size: 70ch;
+  margin: 12px 0 0;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.paper-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.paper-card .paper-byline {
+  padding: 12px clamp(18px, 3vw, 32px);
+}
+
+.paper-byline img {
+  border-radius: var(--avatar-radius, 50%);
+}
+
+.paper-replies {
+  margin-inline-start: auto;
+  color: var(--paper-accent);
+}
+
+.paper-thread .paper-byline {
+  margin-block-start: 12px;
+}

@@ -1,0 +1,17 @@
+{{define "member-restriction-badge"}}
+{{if .Kind}}
+<span class="member-restriction">
+  <span class="member-restriction-badge" data-restriction="{{.Kind}}"{{if .Tooltip}} tabindex="0" aria-describedby="{{.ID}}"{{end}}>{{.Kind.Label}}</span>
+  {{if .Tooltip}}<span class="member-restriction-tooltip" id="{{.ID}}" role="tooltip">{{.Tooltip}}</span>{{end}}
+</span>
+{{end}}
+{{end}}
+
+{{define "member-restriction-notice"}}
+{{if .Kind}}
+<p class="member-restriction-notice" data-restriction="{{.Kind}}">
+  {{template "icon-block"}}
+  <span><strong>{{if not .Deadline}}永久{{if eq .Kind "suspend"}}封禁{{else}}禁言{{end}}{{else}}{{.Kind.Label}}，截止 <time datetime="{{dateTime .Ends}}">{{.Deadline}}</time>{{end}}</strong><br>{{if eq .Kind "suspend"}}该账号无法登录，发帖内容暂时隐藏。{{else}}该用户暂时无法发帖或回复，发帖内容暂时隐藏。{{end}}</span>
+</p>
+{{end}}
+{{end}}

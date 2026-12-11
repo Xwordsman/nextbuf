@@ -35,5 +35,12 @@ Corresponding Source of the modified version actually provided over a network.
 
 ==== Third-Party Notices ====
 
-Third-party dependency notices will be generated and reviewed before the first
-stable release. Each third-party component remains subject to its own license.
+Each third-party component remains subject to its own license. Go dependencies
+are listed in go.mod. Container images include their license texts, the Go
+standard-library license, and the bundled asset notices under
+/usr/share/doc/nextbuf/third-party/.
+
+The avatar assets, fonts, and icons carry notices under their source directories
+in internal/forum/avatars, internal/forum/media/fonts, and
+internal/themes/default/static. The rich Markdown editor and QR code JavaScript
+include their third-party licenses in the distributed scripts.

@@ -1,0 +1,33 @@
+<svg viewBox="0 0 800 450" xmlns="http://www.w3.org/2000/svg">
+          <rect width="800" height="450" fill="#111827"/>
+          <text x="48" y="54" fill="#F8FAFC" font-family="sans-serif" font-size="18" font-weight="700">首屏性能对比：冷缓存 vs 热缓存 (LCP ms)</text>
+          <text x="48" y="78" fill="#94A3B8" font-family="monospace" font-size="12">DESIGN EXAMPLE · Illustrative values</text>
+          <g stroke="#1F2937" stroke-width="1">
+            <line x1="48" y1="130" x2="752" y2="130"/>
+            <line x1="48" y1="200" x2="752" y2="200"/>
+            <line x1="48" y1="270" x2="752" y2="270"/>
+            <line x1="48" y1="340" x2="752" y2="340"/>
+          </g>
+          <rect x="96" y="254" width="68" height="86" rx="4" fill="#3B82F6"/>
+          <rect x="174" y="294" width="68" height="46" rx="4" fill="#10B981"/>
+          <text x="96" y="244" fill="#93C5FD" font-family="monospace" font-size="13">180ms</text>
+          <text x="178" y="284" fill="#6EE7B7" font-family="monospace" font-size="13">92ms</text>
+          <text x="118" y="372" fill="#E2E8F0" font-family="sans-serif" font-size="13">Go SSR 首页</text>
+
+          <rect x="328" y="182" width="68" height="158" rx="4" fill="#3B82F6"/>
+          <rect x="406" y="236" width="68" height="104" rx="4" fill="#10B981"/>
+          <text x="328" y="172" fill="#93C5FD" font-family="monospace" font-size="13">340ms</text>
+          <text x="406" y="226" fill="#6EE7B7" font-family="monospace" font-size="13">215ms</text>
+          <text x="348" y="372" fill="#E2E8F0" font-family="sans-serif" font-size="13">混合 Hydration</text>
+
+          <rect x="560" y="114" width="68" height="226" rx="4" fill="#3B82F6"/>
+          <rect x="638" y="160" width="68" height="180" rx="4" fill="#10B981"/>
+          <text x="560" y="104" fill="#93C5FD" font-family="monospace" font-size="13">590ms</text>
+          <text x="638" y="150" fill="#6EE7B7" font-family="monospace" font-size="13">460ms</text>
+          <text x="588" y="372" fill="#E2E8F0" font-family="sans-serif" font-size="13">纯 SPA 方案</text>
+
+          <rect x="520" y="42" width="12" height="12" rx="2" fill="#3B82F6"/>
+          <text x="540" y="53" fill="#CBD5E1" font-family="sans-serif" font-size="12">冷缓存</text>
+          <rect x="612" y="42" width="12" height="12" rx="2" fill="#10B981"/>
+          <text x="632" y="53" fill="#CBD5E1" font-family="sans-serif" font-size="12">热缓存</text>
+        </svg>

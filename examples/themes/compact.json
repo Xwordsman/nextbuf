@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "compact",
+  "name": "紧凑阅读",
+  "version": "1.0.0",
+  "description": "缩短帖子间距、收窄侧栏，使用墨蓝色强调操作。",
+  "font": "system",
+  "radius": 8,
+  "topicGap": 7,
+  "leftWidth": 208,
+  "rightWidth": 284,
+  "light": {
+    "accent": "#263B59",
+    "accentHover": "#354E70",
+    "accentSoft": "#EEF2F8",
+    "accentInk": "#263B59",
+    "accentText": "#FFFFFF"
+  },
+  "dark": {
+    "accent": "#B8D0F3",
+    "accentHover": "#A0BCE5",
+    "accentSoft": "#202B3C",
+    "accentInk": "#C7DAF5",
+    "accentText": "#152640"
+  }
+}

@@ -1,0 +1,62 @@
+{{define "sidebar-account"}}
+{{if .User.ID}}
+{{$member := .SidebarMember}}
+{{$profileURL := .Site.Links.UserPath .User.Username}}
+{{$look := index .ShopLooks .User.Username}}
+<section class="widget sidebar-account sidebar-member" aria-labelledby="sidebar-account-title">
+  <div class="widget-body">
+    <div class="sidebar-member-identity">
+      <a class="sidebar-member-avatar" href="{{$profileURL}}" aria-label="查看我的主页" data-user-card="{{.User.Username}}">
+        {{$avatar := memberAvatar .User.Username .User.Name .User.AvatarKey 48 "" $look.Frame (index .OnlineUsernames .User.Username)}}
+        {{with $member}}{{$avatar = verifiedAvatar $avatar .Verification $.Site.Verification.ShowAvatar}}{{end}}
+        {{template "member-avatar" $avatar}}
+      </a>
+      <div class="sidebar-member-details">
+        <h2 id="sidebar-account-title" class="sidebar-account-title">
+          <a href="{{$profileURL}}" data-user-card="{{.User.Username}}" data-shop-tone="{{$look.Color}}">{{or .User.Name .User.Username}}</a>
+          {{with $member}}{{template "verification-mark" .Verification}}{{end}}
+        </h2>
+        <span class="sidebar-member-handle">@{{.User.Username}}</span>
+        <div class="sidebar-member-badges">
+          {{template "member-uid" (memberUID .User.ID $look.Marked)}}
+          {{with $member}}
+          {{template "author-trust-level" .}}
+          {{with .Title}}<span class="profile-title" data-title-style="{{$member.Style}}">{{.}}</span>{{end}}
+          {{end}}
+        </div>
+      </div>
+    </div>
+    {{with $member}}{{with .Signature}}<p class="sidebar-account-description">{{.}}</p>{{end}}{{end}}
+    {{if or $member .Site.Points.Enabled}}
+    <div class="sidebar-member-metrics">
+      {{with $member}}
+      <a class="sidebar-member-metric" href="{{$profileURL}}"><span class="sidebar-member-value">{{.Topics}}</span><span>发布主题</span></a>
+      <a class="sidebar-member-metric" href="{{.RepliesURL}}"><span class="sidebar-member-value">{{.Replies}}</span><span>参与回复</span></a>
+      {{end}}
+      {{if .Site.Points.Enabled}}
+      <a class="sidebar-member-metric" href="/preferences/points"><span class="sidebar-member-value sidebar-member-balance" data-point-balance>{{.User.PointBalance}}</span><span>{{.Site.Points.Name}}余额</span></a>
+      {{else if $member}}
+      <a class="sidebar-member-metric" href="/bookmarks"><span class="sidebar-member-value">{{$member.Bookmarks}}</span><span>收藏夹</span></a>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+</section>
+{{else}}
+<section class="widget sidebar-account sidebar-welcome" aria-labelledby="sidebar-account-title">
+  <div class="widget-body">
+    <div class="sidebar-welcome-heading">
+      {{template "brand-image" .}}
+      <h2 id="sidebar-account-title" class="sidebar-account-title"><a href="{{.Site.AboutPath}}">{{.SiteName}}</a></h2>
+    </div>
+    {{with .Site.CommunitySummary}}<p class="sidebar-account-description">{{.}}</p>{{end}}
+    <div class="sidebar-welcome-actions">
+      {{if and .Site.Open .Site.RegistrationOpen}}
+      <a class="btn-primary-sm" href="{{authURL "/register" .AuthReturnURL}}"{{if .ShowAuthDialog}} data-auth-open="注册" aria-haspopup="dialog"{{end}}>立即注册</a>
+      {{end}}
+      <a class="btn-outline-sm" href="{{authURL "/login" .AuthReturnURL}}"{{if .ShowAuthDialog}} data-auth-open="登录" aria-haspopup="dialog"{{end}}>登录</a>
+    </div>
+  </div>
+</section>
+{{end}}
+{{end}}

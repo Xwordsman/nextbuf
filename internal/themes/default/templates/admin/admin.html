@@ -1,0 +1,255 @@
+{{define "admin-nav"}}
+<aside class="sidebar-left" id="left-sidebar" aria-label="后台侧栏">
+  <nav class="nav-group admin-nav" aria-label="管理后台导航">
+    {{if .User.Backend}}
+    {{$dashboard := eq .Kind "admin-dashboard"}}
+    <a class="nav-link{{if $dashboard}} active{{end}}" href="/admin" title="控制台" aria-label="控制台"{{if $dashboard}} aria-current="page"{{end}}>
+      <span class="nav-link-left">{{template "icon-home"}}<span class="nav-link-label">控制台</span></span>
+    </a>
+    {{if .User.IsAdmin}}
+    {{$siteSettings := eq .Kind "admin-site-settings"}}
+    {{$communityPages := eq .Kind "admin-community-pages"}}
+    {{$seoSettings := eq .Kind "admin-seo-settings"}}
+    {{$linkSettings := eq .Kind "admin-link-settings"}}
+    {{$trustSettings := eq .Kind "admin-trust"}}
+    {{$registrationSettings := eq .Kind "admin-registration-settings"}}
+    {{$pointSettings := eq .Kind "admin-points"}}
+    {{$timeSettings := eq .Kind "admin-time"}}
+    {{$uploadSettings := eq .Kind "admin-uploads"}}
+    {{$watermarkSettings := eq .Kind "admin-watermark"}}
+    {{$searchSettings := eq .Kind "admin-search"}}
+    {{$mailSettings := eq .Kind "admin-mail"}}
+    {{$securitySettings := eq .Kind "admin-security" "admin-totp" "admin-content-review"}}
+    {{$postingSettings := eq .Kind "admin-posting"}}
+    <details class="admin-nav-group"{{if or $siteSettings $communityPages $seoSettings $linkSettings $trustSettings $registrationSettings $pointSettings $timeSettings $uploadSettings $watermarkSettings $searchSettings $mailSettings $securitySettings $postingSettings}} open{{end}}>
+      <summary class="nav-link" title="设置" aria-label="设置">
+        <span class="nav-link-left">{{template "icon-settings"}}<span class="nav-link-label">设置</span></span>{{template "icon-chevron"}}
+      </summary>
+      <div class="admin-subnav">
+        <a class="nav-link{{if $siteSettings}} active{{end}}" href="/admin/settings/site"{{if $siteSettings}} aria-current="page"{{end}}>站点设置</a>
+        <a class="nav-link{{if $communityPages}} active{{end}}" href="/admin/settings/community-pages"{{if $communityPages}} aria-current="page"{{end}}>社区页面</a>
+        <a class="nav-link{{if $seoSettings}} active{{end}}" href="/admin/settings/seo"{{if $seoSettings}} aria-current="page"{{end}}>SEO 设置</a>
+        <a class="nav-link{{if $linkSettings}} active{{end}}" href="/admin/settings/links"{{if $linkSettings}} aria-current="page"{{end}}>链接设置</a>
+        <a class="nav-link{{if $trustSettings}} active{{end}}" href="/admin/settings/trust"{{if $trustSettings}} aria-current="page"{{end}}>信任等级</a>
+        <a class="nav-link{{if $registrationSettings}} active{{end}}" href="/admin/settings/registration"{{if $registrationSettings}} aria-current="page"{{end}}>注册设置</a>
+        <a class="nav-link{{if $pointSettings}} active{{end}}" href="/admin/settings/points"{{if $pointSettings}} aria-current="page"{{end}}>积分设置</a>
+        <a class="nav-link{{if $timeSettings}} active{{end}}" href="/admin/settings/time"{{if $timeSettings}} aria-current="page"{{end}}>时间设置</a>
+        <a class="nav-link{{if $uploadSettings}} active{{end}}" href="/admin/settings/uploads"{{if $uploadSettings}} aria-current="page"{{end}}>上传设置</a>
+        <a class="nav-link{{if $watermarkSettings}} active{{end}}" href="/admin/settings/watermark"{{if $watermarkSettings}} aria-current="page"{{end}}>水印设置</a>
+        <a class="nav-link{{if $searchSettings}} active{{end}}" href="/admin/settings/search"{{if $searchSettings}} aria-current="page"{{end}}>搜索设置</a>
+        <a class="nav-link{{if $mailSettings}} active{{end}}" href="/admin/settings/mail"{{if $mailSettings}} aria-current="page"{{end}}>邮件设置</a>
+        <a class="nav-link{{if $securitySettings}} active{{end}}" href="/admin/settings/security"{{if eq .Kind "admin-security"}} aria-current="page"{{end}}>安全设置</a>
+        <a class="nav-link{{if $postingSettings}} active{{end}}" href="/admin/settings/posting"{{if $postingSettings}} aria-current="page"{{end}}>发帖设置</a>
+      </div>
+    </details>
+    {{end}}
+    <details class="admin-nav-group"{{if .AdminForumPath}} open{{end}}>
+      <summary class="nav-link" title="论坛" aria-label="论坛">
+        <span class="nav-link-left">{{template "icon-message"}}<span class="nav-link-label">论坛</span></span>{{template "icon-chevron"}}
+      </summary>
+      <div class="admin-subnav">
+        {{range adminForumPages}}
+        {{if or $.User.IsAdmin (ne .Path "/admin/forum/nodes")}}
+        {{$active := eq .Path $.AdminForumPath}}
+        <a class="nav-link{{if $active}} active{{end}}" href="{{.Path}}"{{if $active}} aria-current="page"{{end}}>{{.Title}}</a>
+        {{end}}
+        {{end}}
+      </div>
+    </details>
+    {{if .User.IsAdmin}}
+    <details class="admin-nav-group"{{if .AdminUserPath}} open{{end}}>
+      <summary class="nav-link" title="用户" aria-label="用户">
+        <span class="nav-link-left">{{template "icon-user"}}<span class="nav-link-label">用户</span></span>{{template "icon-chevron"}}
+      </summary>
+      <div class="admin-subnav">
+        {{range adminUserPages}}
+        {{$active := eq .Path $.AdminUserPath}}
+        <a class="nav-link{{if $active}} active{{end}}" href="{{.Path}}"{{if $active}} aria-current="page"{{end}}>{{.Title}}</a>
+        {{end}}
+      </div>
+    </details>
+    {{$plugins := eq .Kind "admin-plugins" "admin-checkin" "admin-markdown" "admin-blackhouse" "admin-online-users" "admin-invite" "admin-user-card" "admin-verification" "admin-verification-review" "admin-tip" "admin-post-enhance" "admin-shop" "admin-ads" "admin-oauth" "admin-pay" "admin-ai-agents"}}
+    {{$themes := eq .Kind "admin-themes"}}
+    <details class="admin-nav-group"{{if or $plugins $themes}} open{{end}}>
+      <summary class="nav-link" title="插件主题" aria-label="插件主题">
+        <span class="nav-link-left">{{template "icon-nodes"}}<span class="nav-link-label">插件主题</span></span>{{template "icon-chevron"}}
+      </summary>
+      <div class="admin-subnav">
+        <a class="nav-link{{if $plugins}} active{{end}}" href="/admin/extensions/plugins"{{if $plugins}} aria-current="page"{{end}}>插件管理</a>
+        <a class="nav-link{{if $themes}} active{{end}}" href="/admin/extensions/themes"{{if $themes}} aria-current="page"{{end}}>主题管理</a>
+      </div>
+    </details>
+    {{else}}
+    <a class="nav-link{{if eq .Kind "admin-totp"}} active{{end}}" href="/admin/settings/security/totp" title="管理员验证器" aria-label="管理员验证器"{{if eq .Kind "admin-totp"}} aria-current="page"{{end}}>
+      <span class="nav-link-left">{{template "icon-settings"}}<span class="nav-link-label">管理员验证器</span></span>
+    </a>
+    {{end}}
+    {{end}}
+  </nav>
+</aside>
+{{end}}
+
+{{define "admin-content"}}
+  <header class="feed-heading admin-heading">
+    <h1 id="admin-page-title">{{.Title}}</h1>
+    {{if eq .Kind "admin-community-pages"}}
+    <a class="btn-outline-sm" href="{{.Site.AboutPath}}">查看关于页面</a>
+    {{else if eq .Kind "admin-nodes"}}
+    <div class="filter-bar-actions">
+      <a class="btn-outline-sm" href="/admin/forum/nodes/applications">节点申请</a>
+      <a class="btn-outline-sm" href="/admin/forum/nodes/categories">分类管理</a>
+      <a class="button button-primary" href="/admin/forum/nodes/new">{{template "icon-plus"}} 添加新节点</a>
+    </div>
+    {{else if eq .Kind "admin-node-categories"}}
+    <div class="filter-bar-actions">
+      <a class="btn-outline-sm" href="/admin/forum/nodes">返回节点管理</a>
+      <a class="button button-primary" href="/admin/forum/nodes/categories/new">{{template "icon-plus"}} 添加分类</a>
+    </div>
+    {{else if eq .Kind "admin-node-applications" "node-manage"}}
+    <a class="btn-outline-sm" href="/admin/forum/nodes">返回节点管理</a>
+    {{else if eq .Kind "admin-node-application"}}
+    <a class="btn-outline-sm" href="/admin/forum/nodes/applications">返回申请列表</a>
+    {{else if eq .Kind "admin-user-edit"}}
+    <a class="btn-outline-sm" href="{{.AdminUserEdit.Back}}">{{template "icon-prev"}} 返回会员列表</a>
+    {{else if eq .Kind "admin-groups"}}
+    <a class="button button-primary" href="/admin/users/groups/new">{{template "icon-plus"}} 添加管理组</a>
+    {{else if eq .Kind "admin-group-form"}}
+    <a class="btn-outline-sm" href="/admin/users/groups">{{template "icon-prev"}} 返回管理组</a>
+    {{else if eq .Kind "admin-badges"}}
+    <a class="button button-primary" href="/admin/users/badges/new">{{template "icon-plus"}} 新建徽章</a>
+    {{else if eq .Kind "admin-badge-form" "admin-badge-awards"}}
+    <a class="btn-outline-sm" href="/admin/users/badges">{{template "icon-prev"}} 返回徽章管理</a>
+    {{else if eq .Kind "admin-private-message-detail"}}
+    <a class="btn-outline-sm" href="{{.AdminMessages.Back}}">{{template "icon-prev"}} 返回举报列表</a>
+    {{else if eq .Kind "admin-plugins"}}
+    <a class="button button-primary" href="#plugin-import">{{template "icon-plus"}} 导入插件包</a>
+    {{else if eq .Kind "admin-verification-review"}}
+    <a class="btn-outline-sm" href="{{.Verification.RecordsPath}}">{{template "icon-prev"}} 返回认证记录</a>
+    {{else if eq .Kind "admin-checkin" "admin-markdown" "admin-blackhouse" "admin-online-users" "admin-invite" "admin-user-card" "admin-verification" "admin-tip" "admin-post-enhance" "admin-shop" "admin-ads" "admin-oauth" "admin-pay" "admin-ai-agents"}}
+    <a class="btn-outline-sm" href="/admin/extensions/plugins">{{template "icon-prev"}} 返回插件管理</a>
+    {{end}}
+  </header>
+  {{if eq .Kind "admin-dashboard"}}
+  {{template "admin-dashboard" .Stats}}
+  {{else if eq .Kind "admin-site-settings"}}
+  {{template "site-settings" .SettingsForm}}
+  {{else if eq .Kind "admin-community-pages"}}
+  {{template "admin-community-pages" .CommunityPagesForm}}
+  {{else if eq .Kind "admin-seo-settings"}}
+  {{template "seo-settings" .SEOForm}}
+  {{else if eq .Kind "admin-link-settings"}}
+  {{template "link-settings" .LinkForm}}
+  {{else if eq .Kind "admin-trust"}}
+  {{template "trust-settings" .TrustForm}}
+  {{else if eq .Kind "admin-registration-settings"}}
+  {{template "registration-settings" .RegistrationForm}}
+  {{else if eq .Kind "admin-points"}}
+  {{template "point-settings" .PointsForm}}
+  {{else if eq .Kind "admin-time"}}
+  {{template "time-settings" .TimeForm}}
+  {{else if eq .Kind "admin-uploads"}}
+  {{template "upload-settings" .UploadForm}}
+  {{else if eq .Kind "admin-watermark"}}
+  {{template "watermark-settings" .WatermarkForm}}
+  {{else if eq .Kind "admin-search"}}
+  {{template "search-settings" .SearchForm}}
+  {{else if eq .Kind "admin-mail"}}
+  {{template "mail-settings" .MailForm}}
+  {{else if eq .Kind "admin-security"}}
+  {{template "security-settings" .SecurityForm}}
+  {{else if eq .Kind "admin-posting"}}
+  {{template "posting-settings" .PostingForm}}
+  {{else if eq .Kind "admin-totp"}}
+  {{template "admin-totp" .}}
+  {{else if eq .Kind "admin-content-review"}}
+  {{template "content-review" .}}
+  {{else if eq .Kind "admin-nodes"}}
+  {{template "admin-node-list" .}}
+  {{else if eq .Kind "admin-node-applications"}}
+  {{template "admin-node-applications" .}}
+  {{else if eq .Kind "admin-node-application"}}
+  {{template "admin-node-application" .}}
+  {{else if eq .Kind "node-manage"}}
+  {{template "node-manage" .}}
+  {{else if eq .Kind "admin-node-form"}}
+  {{template "admin-node-form" .AdminNodeForm}}
+  {{else if eq .Kind "admin-node-categories"}}
+  {{template "admin-node-categories" .}}
+  {{else if eq .Kind "admin-node-category-form"}}
+  {{template "admin-node-category-form" .}}
+  {{else if eq .Kind "admin-node-category-delete"}}
+  {{template "admin-node-category-delete" .AdminNodeCategoryForm}}
+  {{else if eq .Kind "admin-node-delete"}}
+  {{template "admin-node-delete" .AdminNodeForm}}
+  {{else if eq .Kind "admin-topics"}}
+  {{template "admin-topic-list" .}}
+  {{else if eq .Kind "admin-topic-preview"}}
+  {{template "admin-topic-preview" .}}
+  {{else if eq .Kind "admin-topic-destroy"}}
+  {{template "admin-topic-destroy" .AdminTopics}}
+  {{else if eq .Kind "admin-replies"}}
+  {{template "admin-reply-list" .}}
+  {{else if eq .Kind "admin-reply-destroy"}}
+  {{template "admin-reply-destroy" .AdminReplies}}
+  {{else if eq .Kind "admin-attachments"}}
+  {{template "admin-attachment-list" .}}
+  {{else if eq .Kind "admin-attachment-delete"}}
+  {{template "admin-attachment-delete" .AdminAttachments}}
+  {{else if eq .Kind "admin-reports"}}
+  {{template "admin-report-list" .}}
+  {{else if eq .Kind "admin-users"}}
+  {{template "admin-user-list" .}}
+  {{else if eq .Kind "admin-user-edit"}}
+  {{template "admin-user-edit" .}}
+  {{else if eq .Kind "admin-groups"}}
+  {{template "admin-group-list" .}}
+  {{else if eq .Kind "admin-group-form"}}
+  {{template "admin-group-form" .AdminGroupForm}}
+  {{else if eq .Kind "admin-badges"}}
+  {{template "admin-badge-list" .}}
+  {{else if eq .Kind "admin-badge-form"}}
+  {{template "admin-badge-form" .AdminBadge}}
+  {{else if eq .Kind "admin-badge-awards"}}
+  {{template "admin-badge-awards" .}}
+  {{else if eq .Kind "admin-private-messages"}}
+  {{template "admin-private-message-list" .}}
+  {{else if eq .Kind "admin-private-message-detail"}}
+  {{template "admin-private-message-detail" .}}
+  {{else if eq .Kind "admin-plugins"}}
+  {{template "admin-plugin-list" .}}
+  {{else if eq .Kind "admin-checkin"}}
+  {{template "admin-checkin" .}}
+  {{else if eq .Kind "admin-markdown"}}
+  {{template "admin-markdown" .}}
+  {{else if eq .Kind "admin-blackhouse"}}
+  {{template "admin-blackhouse" .}}
+  {{else if eq .Kind "admin-online-users"}}
+  {{template "admin-online-users" .}}
+  {{else if eq .Kind "admin-invite"}}
+  {{template "admin-invite" .}}
+  {{else if eq .Kind "admin-ai-agents"}}
+  {{template "admin-ai-agents" .}}
+  {{else if eq .Kind "admin-user-card"}}
+  {{template "admin-user-card" .}}
+  {{else if eq .Kind "admin-verification"}}
+  {{template "admin-verification" .}}
+  {{else if eq .Kind "admin-verification-review"}}
+  {{template "admin-verification-review" .}}
+  {{else if eq .Kind "admin-tip"}}
+  {{template "admin-tip" .}}
+  {{else if eq .Kind "admin-post-enhance"}}
+  {{template "admin-post-enhance" .}}
+  {{else if eq .Kind "admin-ads"}}
+  {{template "admin-ads" .}}
+  {{else if eq .Kind "admin-shop"}}
+  {{template "admin-shop" .}}
+  {{else if eq .Kind "admin-oauth"}}
+  {{template "admin-oauth" .}}
+  {{else if eq .Kind "admin-pay"}}
+  {{template "admin-pay" .}}
+  {{else if eq .Kind "admin-themes"}}
+  {{template "admin-theme-list" .AdminThemes}}
+  {{else if eq .Kind "edit-post"}}
+  <div class="admin-topic-edit">{{template "edit-post-form" .}}</div>
+  {{end}}
+{{end}}

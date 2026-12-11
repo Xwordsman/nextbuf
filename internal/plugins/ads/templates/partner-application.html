@@ -1,0 +1,65 @@
+{{define "ads-partner-application"}}
+{{$product := .Ads.Product}}
+{{$creative := .Ads.Creative}}
+{{template "ads-application-heading" .}}
+
+<form class="ads-application" method="post" enctype="multipart/form-data" action="/ads/apply?kind=partner" data-ad-application>
+  <input type="hidden" name="request_key" value="{{.Ads.RequestKey}}">
+  <section class="ads-panel ads-form ads-apply-materials" aria-labelledby="ads-materials-title">
+    <h2 id="ads-materials-title">品牌资料</h2>
+    <div class="form-field">
+      <div class="ads-field-heading"><label for="ads-brand-title">品牌名称</label><span data-ad-field-count="title" hidden aria-hidden="true"></span></div>
+      <input id="ads-brand-title" name="title" value="{{$creative.Title}}" maxlength="80" placeholder="例如：像素工作室" required>
+    </div>
+    {{template "ads-partner-category-field" $creative}}
+    <div class="form-field">
+      <div class="ads-field-heading"><label for="ads-brand-description">品牌简介 <small>选填</small></label><span data-ad-field-count="description" hidden aria-hidden="true"></span></div>
+      <textarea id="ads-brand-description" name="description" rows="2" maxlength="240" placeholder="用一两句话介绍你的品牌或产品">{{$creative.Description}}</textarea>
+    </div>
+    <label class="form-field"><span>官网链接</span><input type="url" name="destination" value="{{$creative.Destination}}" placeholder="https://" maxlength="2048" required></label>
+    {{template "ads-application-upload" .}}
+  </section>
+
+  <section class="ads-panel ads-apply-preview" aria-labelledby="ads-preview-title" data-ad-preview="partner">
+    <div class="ads-preview-heading"><h2 id="ads-preview-title">效果预览</h2></div>
+    <div class="ads-preview-body">
+      <div class="ads-preview-section">
+        <h3>合作伙伴目录</h3>
+        <div class="ads-partner-preview-grid">
+          <div class="ads-partner-logo ads-partner-preview-logo">
+            <span data-ad-image-placeholder aria-hidden="true">{{$creative.BrandInitial}}</span>
+            <img data-ad-preview-image hidden alt="Logo 预览">
+          </div>
+          <div class="ads-partner-detail ads-partner-preview-details">
+            <div class="ads-partner-preview-title"><strong data-ad-preview-title>{{or $creative.Title "你的品牌"}}</strong><span class="icon ti-certificate" aria-hidden="true"></span></div>
+            <span class="ads-partner-preview-account">@{{.User.Username}}</span>
+            <p data-ad-preview-description data-ad-preview-empty="用一句话介绍你的品牌">{{or $creative.Description "用一句话介绍你的品牌"}}</p>
+            <div class="ads-partner-actions"><span>官网</span><span>主页</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="ads-preview-section">
+        <h3>帖子署名</h3>
+        <div class="ads-demo-author ads-partner-preview-author"><span class="icon ti-user" aria-hidden="true"></span><strong>@{{.User.Username}}</strong><span class="ads-partner-mark">合作商家</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ads-panel ads-form ads-apply-order" aria-labelledby="ads-order-title">
+    <h2 id="ads-order-title">有效期</h2>
+    {{$term := .Ads.SelectedTerm}}
+    <input type="hidden" name="term" value="{{$term.FormValue}}">
+    <div class="ads-partner-term"><span>合作伙伴资格有效期一年</span><strong>{{$product.PriceText .Site.Points.Name}}{{if $product.Price}} / 年{{end}}</strong></div>
+    <footer class="ads-apply-submit">{{template "ads-application-submit" .}}</footer>
+  </section>
+</form>
+{{end}}
+
+{{define "ads-partner-category-field"}}
+{{$selected := or .PartnerCategory "other"}}
+<label class="form-field"><span>商家分类</span>
+  <select name="partner_category" required>
+    {{range .PartnerCategories}}<option value="{{.Key}}"{{if eq $selected .Key}} selected{{end}}>{{.Name}}</option>{{end}}
+  </select>
+</label>
+{{end}}

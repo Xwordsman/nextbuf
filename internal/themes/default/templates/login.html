@@ -1,0 +1,29 @@
+{{define "login-form"}}
+  {{if .Registered}}<p class="panel-description" role="status">账号已创建，请登录。</p>{{end}}
+  {{if .AccountClosed}}<p class="panel-description" role="status">账号已注销。</p>{{end}}
+  <form class="account-form" method="post" action="/login">
+    {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}
+    {{template "form-error" (index .Errors "form")}}
+    <div class="form-field">
+      <label for="username">用户名</label>
+      <input id="username" name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    </div>
+    <div class="form-field">
+      <label for="password">密码</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <details class="login-otp"{{if .AdminOTP}} open{{end}}>
+    <summary>使用两步验证码</summary>
+    <div class="form-field">
+      <label for="login-otp">动态码或恢复码</label>
+      <input id="login-otp" name="otp" autocomplete="one-time-code" spellcheck="false" maxlength="32">
+    </div>
+    </details>
+    {{with .CaptchaKey}}<div class="cf-turnstile" data-sitekey="{{.}}" data-action="login" data-size="flexible"></div><noscript><p>登录需要完成人机验证，请启用 JavaScript。</p></noscript>{{end}}
+    <button class="button button-primary" type="submit">登录</button>
+  </form>
+{{end}}
+
+{{define "form-error"}}
+  {{if .}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+{{end}}

@@ -1,0 +1,50 @@
+{{define "posting-settings"}}
+<form class="admin-settings" action="/admin/settings/posting" method="post">
+  {{if .Saved}}<p class="settings-notice" role="status">发帖设置已保存。</p>{{end}}
+  {{template "form-error" (index .Errors "form")}}
+
+  <fieldset class="settings-group">
+    <legend>内容长度</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="posting-title-min">主题标题最少字符数</label>
+        <input id="posting-title-min" name="title_min_length" type="number" min="1" max="{{.MaxTitle}}" value="{{.Values.TitleMinLength}}" required aria-describedby="posting-title-hint{{if index .Errors "title_min_length"}} posting-title-error{{end}}"{{if index .Errors "title_min_length"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="posting-title-hint">适用于发布主题和修改标题。按非空白字符计数。</p>
+        {{with index .Errors "title_min_length"}}<p class="field-error" id="posting-title-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="posting-topic-min">主题正文最少字符数</label>
+        <input id="posting-topic-min" name="topic_min_length" type="number" min="1" max="{{.MaxBody}}" value="{{.Values.TopicMinLength}}" required aria-describedby="posting-topic-hint{{if index .Errors "topic_min_length"}} posting-topic-error{{end}}"{{if index .Errors "topic_min_length"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="posting-topic-hint">适用于发布主题和修改首帖正文。按非空白字符计数。</p>
+        {{with index .Errors "topic_min_length"}}<p class="field-error" id="posting-topic-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="posting-reply-min">回复正文最少字符数</label>
+        <input id="posting-reply-min" name="reply_min_length" type="number" min="1" max="{{.MaxBody}}" value="{{.Values.ReplyMinLength}}" required aria-describedby="posting-reply-hint{{if index .Errors "reply_min_length"}} posting-reply-error{{end}}"{{if index .Errors "reply_min_length"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="posting-reply-hint">适用于发布和修改回复。启用 HTML 标签剥离时，两项均以剥离后的正文计数。</p>
+        {{with index .Errors "reply_min_length"}}<p class="field-error" id="posting-reply-error" role="alert">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="settings-group">
+    <legend>发言与编辑</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="site-post-interval">全局默认发言间隔（秒）</label>
+        <input id="site-post-interval" name="post_interval" type="number" min="0" max="{{.MaxPostInterval}}" value="{{.PostInterval}}" required aria-describedby="site-post-interval-help{{if index .Errors "post_interval"}} site-post-interval-error{{end}}"{{if index .Errors "post_interval"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "post_interval"}}<p class="form-error" id="site-post-interval-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="site-post-interval-help">发布主题和回复分别计算间隔。<a class="settings-help-link" href="/admin/settings/trust">信任等级</a>中对应间隔留空时使用此值，填 0 关闭全局冷却。</p>
+      </div>
+      <div class="form-field">
+        <label for="site-edit-window">帖子编辑时限（分钟）</label>
+        <input id="site-edit-window" name="edit_minutes" type="number" min="0" max="{{.MaxEditWindow}}" value="{{.EditMinutes}}" required aria-describedby="site-edit-window-help{{if index .Errors "edit_minutes"}} site-edit-window-error{{end}}"{{if index .Errors "edit_minutes"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "edit_minutes"}}<p class="form-error" id="site-edit-window-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="site-edit-window-help">从原帖发布时起算，1440 分钟等于 24 小时，0 表示不限时。信任等级可单独设定。</p>
+      </div>
+    </div>
+  </fieldset>
+
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存发帖设置</button></div>
+</form>
+{{end}}

@@ -1,0 +1,54 @@
+{{define "seo-settings"}}
+<form class="seo-settings admin-settings" method="post" action="/admin/settings/seo">
+  {{if .Saved}}<p class="settings-notice" role="status">SEO 设置已保存。</p>{{end}}
+  {{with index .Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+  <nav class="settings-previews" aria-label="SEO 文件预览">
+    <a class="btn-outline-sm" href="/sitemap.xml" target="_blank" rel="noopener">预览 Sitemap.xml</a>
+    <a class="btn-outline-sm" href="/robots.txt" target="_blank" rel="noopener">预览 Robots.txt</a>
+  </nav>
+  <fieldset class="settings-group" aria-label="搜索展示与抓取">
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="seo-title">首页 SEO 标题</label>
+        <input id="seo-title" name="seo_title" value="{{.Values.Title}}" maxlength="120" aria-describedby="seo-title-help{{if index .Errors "seo_title"}} seo-title-error{{end}}"{{if index .Errors "seo_title"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "seo_title"}}<p class="form-error" id="seo-title-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="seo-title-help">留空时使用社区名称。</p>
+      </div>
+      <div class="form-field">
+        <label for="seo-keywords">首页 Meta 关键词</label>
+        <input id="seo-keywords" name="seo_keywords" value="{{.Values.Keywords}}" maxlength="300" aria-describedby="seo-keywords-help{{if index .Errors "seo_keywords"}} seo-keywords-error{{end}}"{{if index .Errors "seo_keywords"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "seo_keywords"}}<p class="form-error" id="seo-keywords-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="seo-keywords-help">多个关键词用逗号分隔。</p>
+      </div>
+      <div class="form-field">
+        <label for="seo-description">首页 Meta 描述</label>
+        <textarea id="seo-description" name="seo_description" rows="3" maxlength="320" aria-describedby="seo-description-help{{if index .Errors "seo_description"}} seo-description-error{{end}}"{{if index .Errors "seo_description"}} aria-invalid="true"{{end}}>{{.Values.Description}}</textarea>
+        {{with index .Errors "seo_description"}}<p class="form-error" id="seo-description-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="seo-description-help">用一两句话介绍社区。搜索引擎可能选用这段文字作为首页摘要。</p>
+      </div>
+      <div class="form-field">
+        <label for="seo-separator">标题连接符</label>
+        <input id="seo-separator" name="seo_separator" value="{{.Values.Separator}}" maxlength="12" required aria-describedby="seo-separator-help{{if index .Errors "seo_separator"}} seo-separator-error{{end}}"{{if index .Errors "seo_separator"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "seo_separator"}}<p class="form-error" id="seo-separator-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="seo-separator-help">用于内页标题和社区名称之间，例如「帖子标题 · NextBuf」。</p>
+      </div>
+      <div class="form-field">
+        <label for="sitemap-enabled">Sitemap 开关</label>
+        <select id="sitemap-enabled" name="sitemap_enabled" aria-describedby="sitemap-enabled-help{{if index .Errors "sitemap_enabled"}} sitemap-enabled-error{{end}}"{{if index .Errors "sitemap_enabled"}} aria-invalid="true"{{end}}>
+          <option value="on"{{if .Values.SitemapEnabled}} selected{{end}}>开启 XML 网站地图</option>
+          <option value="off"{{if not .Values.SitemapEnabled}} selected{{end}}>关闭 XML 网站地图</option>
+        </select>
+        {{with index .Errors "sitemap_enabled"}}<p class="form-error" id="sitemap-enabled-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="sitemap-enabled-help">开启后，网站地图包含首页、公开节点和公开主题。</p>
+      </div>
+      <div class="form-field">
+        <label for="robots-rules">Robots 协议规则</label>
+        <textarea class="mono" id="robots-rules" name="robots_rules" rows="6" maxlength="10000" autocapitalize="none" spellcheck="false" placeholder="{{.DefaultRobots}}" aria-describedby="robots-rules-help{{if index .Errors "robots_rules"}} robots-rules-error{{end}}"{{if index .Errors "robots_rules"}} aria-invalid="true"{{end}}>{{.Values.RobotsRules}}</textarea>
+        {{with index .Errors "robots_rules"}}<p class="form-error" id="robots-rules-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="robots-rules-help">留空时使用默认规则。开启网站地图后会自动补充本站的 Sitemap 地址。关闭时，请检查并删除自定义规则中指向本站地图的行。</p>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存 SEO 设置</button></div>
+</form>
+{{end}}

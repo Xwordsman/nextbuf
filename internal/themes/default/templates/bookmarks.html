@@ -1,0 +1,65 @@
+{{define "bookmarks"}}
+<section aria-labelledby="bookmarks-title">
+  <header class="feed-heading"><h1 id="bookmarks-title">我的收藏</h1></header>
+  <div class="widget member-list-panel">
+    <nav class="feed-tabs" aria-label="收藏类型">
+      <a class="feed-tab{{if not .NodeBookmarksActive}} active{{end}}" href="/bookmarks"{{if not .NodeBookmarksActive}} aria-current="page"{{end}}>{{template "icon-bookmark"}} 主题和回帖</a>
+      <a class="feed-tab{{if .NodeBookmarksActive}} active{{end}}" href="/bookmarks?tab=nodes"{{if .NodeBookmarksActive}} aria-current="page"{{end}}>{{template "icon-nodes"}} 节点</a>
+    </nav>
+    {{if .NodeBookmarksActive}}
+      {{if .NodeBookmarks}}
+      <ul class="member-records" role="list">
+        {{range .NodeBookmarks}}
+        <li class="member-record">
+          <div class="member-record-body">
+            <a class="member-record-title bookmark-node-title" href="{{$.Site.Links.NodePath .Slug}}">{{template "node-dot" .Slug}} {{.Name}}</a>
+            {{with .Description}}<p class="member-record-meta">{{.}}</p>{{end}}
+          </div>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <div class="member-list-empty">
+        {{template "icon-nodes"}}
+        <p>这一页暂无收藏的节点。</p>
+        <a class="btn-outline-sm" href="{{.Site.Links.NodeIndexPath}}">浏览节点</a>
+      </div>
+      {{end}}
+    {{else if .Bookmarks}}
+    <ul class="member-records" role="list">
+      {{range .Bookmarks}}
+      <li class="member-record">
+        <span class="member-record-icon">{{if gt .Position 1}}{{template "icon-message"}}{{else}}{{template "icon-bookmark"}}{{end}}</span>
+        <div class="member-record-body">
+          <a class="member-record-title" href="{{if eq .Position 1}}{{$.Site.Links.TopicPath .TopicID}}{{else}}{{$.Site.Links.ReplyLocation .TopicID .Position}}{{end}}"{{if $.User.Preferences.NewTab}} target="_blank" rel="noopener"{{end}}>{{.Title}}</a>
+          <p class="member-record-meta bookmark-meta">
+            <span>{{if gt .Position 1}}回复 #{{.Position}}{{else}}主题{{end}}</span>
+            {{if .Username}}<a href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>{{.Author}}</a>{{else}}{{with .Author}}<span>{{.}}</span>{{end}}{{end}}
+          </p>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <div class="member-list-empty">
+      {{template "icon-bookmark"}}
+      <p>这一页暂无收藏的主题或回帖。</p>
+      <a class="btn-outline-sm" href="/new">浏览最新主题</a>
+    </div>
+    {{end}}
+    {{template "pagination" .Links}}
+  </div>
+</section>
+{{end}}
+
+{{define "bookmarks-sidebar"}}
+<aside class="sidebar-right" aria-label="浏览社区">
+  <section class="widget" aria-labelledby="bookmarks-browse-title">
+    <div class="widget-head"><h2 class="widget-title" id="bookmarks-browse-title">{{template "icon-home"}} 浏览社区</h2></div>
+    <div class="widget-body member-sidebar-links">
+      <a class="about-link" href="/new">{{template "icon-list"}} 最新主题 {{template "icon-next"}}</a>
+      <a class="about-link" href="{{.Site.Links.NodeIndexPath}}">{{template "icon-nodes"}} 节点广场 {{template "icon-next"}}</a>
+    </div>
+  </section>
+</aside>
+{{end}}

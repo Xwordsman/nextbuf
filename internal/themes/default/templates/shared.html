@@ -1,0 +1,323 @@
+{{define "head"}}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.}}</title>
+  <link rel="stylesheet" href="{{stylesheet}}">
+{{end}}
+
+{{define "site-header"}}
+<header class="topbar{{if not .Site.Search.Enabled}} topbar-without-search{{end}}">
+  <div class="topbar-left">
+    {{if and .ShowSidebars (not .Thread.Reading)}}<button class="mobile-menu-btn" type="button" aria-label="打开导航菜单" aria-controls="left-sidebar" aria-expanded="false" data-drawer-toggle hidden>{{template "icon-menu"}}</button>{{end}}
+    <a class="brand" href="/" aria-label="{{.SiteName}} 首页">
+      {{template "brand-image" .}}
+      <span class="brand-name" title="{{.SiteName}}">{{.SiteName}}</span>
+    </a>
+  </div>
+  {{if .Site.Search.Enabled}}
+  <div class="topbar-center">
+    <form class="search-box" role="search" aria-label="全站搜索" method="get" action="/">
+      <button class="search-icon" type="submit" aria-label="搜索">{{template "icon-search"}}</button>
+      <input class="search-input" id="forum-search" type="search" name="q" value="{{.Search}}" placeholder="搜索主题…" aria-label="搜索主题" minlength="{{.Site.Search.MinLength}}" maxlength="240" enterkeyhint="search"{{if .Site.Search.Recommendations}} list="forum-search-recommendations"{{end}}>
+      {{if .Search}}<a class="search-clear visible" href="/" aria-label="清除搜索">{{template "icon-close"}}</a>{{end}}
+      <kbd class="search-kbd" aria-hidden="true" hidden>/</kbd>
+      {{with .Site.Search.Recommendations}}<datalist id="forum-search-recommendations">{{range .}}<option value="{{.}}"></option>{{end}}</datalist>{{end}}
+    </form>
+  </div>
+  {{end}}
+  <div class="topbar-right">
+    {{if not .User.Silenced}}<a class="btn-primary-sm" href="{{template "new-topic-url" .}}" aria-label="发主题"{{if .ShowTopicComposer}} data-compose-topic{{end}}>{{template "icon-plus"}}<span class="btn-label">发主题</span></a>{{end}}
+    {{if and .Site.Open .Site.CheckIn.Enabled}}
+    <a class="icon-btn" href="/checkin" title="每日签到" aria-label="每日签到"{{if eq .Kind "checkin"}} aria-current="page"{{else}} data-checkin-open{{end}}>{{template "icon-calendar"}}</a>
+    {{end}}
+    <form method="post" action="/preferences/theme" data-theme-form>
+      <input type="hidden" name="return" value="{{.ReturnURL}}">
+      <button class="icon-btn" type="submit" name="theme" value="dark" aria-label="切换到深色模式" title="切换到深色模式">{{template "icon-moon"}}</button>
+      <button class="icon-btn" type="submit" name="theme" value="light" aria-label="切换到浅色模式" title="切换到浅色模式">{{template "icon-sun"}}</button>
+    </form>
+    {{if and .User.ID .Site.Open}}
+    {{$unread := .User.UnreadConversations}}
+    <a class="icon-btn" href="{{privateInboxPath}}" title="私信" aria-label="私信{{if $unread}}，{{if ge $unread 100}}超过 99{{else}}{{$unread}}{{end}} 个未读会话{{end}}" data-private-open="inbox" data-private-topbar{{if eq .Kind "private-inbox"}} aria-current="page"{{end}}>
+      {{template "icon-message"}}
+      {{if $unread}}<span class="topbar-count" aria-hidden="true">{{if ge $unread 100}}99+{{else}}{{$unread}}{{end}}</span>{{end}}
+    </a>
+    {{end}}
+    {{$unread := .User.UnreadNotifications}}
+    <div class="topbar-notifications"{{if .User.ID}} data-notification-menu{{end}}>
+      <a class="icon-btn" href="/notifications" title="通知" aria-label="通知{{if $unread}}，{{if ge $unread 100}}超过 99{{else}}{{$unread}}{{end}} 条未读{{end}}" data-notification-link{{if eq .Kind "notifications"}} aria-current="page"{{end}}>
+        {{template "icon-bell"}}
+        {{if $unread}}<span class="topbar-count" aria-hidden="true">{{if ge $unread 100}}99+{{else}}{{$unread}}{{end}}</span>{{end}}
+      </a>
+      {{if .User.ID}}
+      <section class="topbar-notification-panel" id="topbar-notification-panel" aria-labelledby="topbar-notification-title" hidden>
+        <header class="topbar-notification-heading">
+          <h2 id="topbar-notification-title">通知</h2>
+          <form method="post" action="/notifications/read-all" hidden>
+            <button class="btn-outline-sm" type="submit">全部标为已读</button>
+          </form>
+        </header>
+        <div class="topbar-notification-stream">
+          <p class="topbar-notification-status" role="status"></p>
+          <div data-notification-content></div>
+        </div>
+        <a class="topbar-notification-all" href="/notifications">查看全部通知 {{template "icon-next"}}</a>
+      </section>
+      {{end}}
+    </div>
+    {{if .User.ID}}
+    <details id="account-menu" class="popover-anchor" data-dismissible-menu>
+      <summary class="avatar-trigger" aria-label="账号菜单">
+        {{template "member-avatar" (.User.Avatar 28 (index .OnlineUsernames .User.Username))}}
+      </summary>
+      <div class="popover">
+        <div class="user-menu-header">
+          {{template "member-avatar" (.User.Avatar 38 (index .OnlineUsernames .User.Username))}}
+          <div>
+            <div class="user-menu-name">{{.User.Username}}</div>
+            {{if .Site.Points.Enabled}}<div class="user-menu-balance">余额 <span data-point-balance>{{.User.PointBalance}}</span> {{.Site.Points.Name}}</div>{{end}}
+          </div>
+        </div>
+        <div class="menu-list">
+          <a class="menu-item" href="{{.Site.Links.UserPath .User.Username}}"{{if and (eq .Kind "profile") (eq .Profile.Username .User.Username)}} aria-current="page"{{end}}>{{template "icon-user"}} 我的主页</a>
+          <a class="menu-item" href="/bookmarks"{{if eq .Kind "bookmarks"}} aria-current="page"{{end}}>{{template "icon-bookmark"}} 我的收藏</a>
+          {{if .Site.Open}}
+          <a class="menu-item" href="/preferences/points"{{if eq .Kind "point-history"}} aria-current="page"{{end}}>{{template "icon-bars"}} {{.Site.Points.Name}}明细</a>
+          <a class="menu-item" href="/preferences"{{if .IsMemberSettings}} aria-current="true"{{end}}>{{template "icon-settings"}} 我的设置</a>
+          {{end}}
+          {{if .User.Backend}}
+          <a class="menu-item" href="/admin">{{template "icon-nodes"}} 管理后台</a>
+          {{end}}
+          <form method="post" action="/logout"><button class="menu-item danger" type="submit">{{template "icon-logout"}} 退出登录</button></form>
+        </div>
+      </div>
+    </details>
+    {{else}}
+    {{if and .Site.Open .Site.RegistrationOpen}}<a class="btn-outline-sm topbar-auth-button" href="{{authURL "/register" .AuthReturnURL}}"{{if .ShowAuthDialog}} data-auth-open="注册" aria-haspopup="dialog"{{end}}>注册</a>{{end}}
+    <a class="btn-primary-sm topbar-auth-button" href="{{authURL "/login" .AuthReturnURL}}"{{if .ShowAuthDialog}} data-auth-open="登录" aria-haspopup="dialog"{{end}}>登录</a>
+    {{end}}
+  </div>
+</header>
+{{end}}
+
+{{define "member-avatar" -}}
+<span class="member-avatar{{with .Class}} {{.}}{{end}}" data-avatar-size="{{.Size}}"{{with .Frame}} data-shop-frame="{{.}}"{{end}}{{if not (or .Online .Verification.Kind)}} aria-hidden="true"{{end}}>
+  {{- if .URL}}<img src="{{.URL}}" width="{{.Size}}" height="{{.Size}}" loading="lazy" decoding="async" alt="">
+  {{- else}}{{template "icon-user"}}{{end -}}
+  {{- if .Online}}<span class="member-avatar-online" role="img" aria-label="在线" title="在线"></span>{{end -}}
+  {{- template "verification-avatar-mark" .Verification -}}
+</span>
+{{- end}}
+
+{{define "member-uid" -}}
+<span class="profile-pill uid-badge{{if .Gold}} shop-uid-gold{{end}}">UID {{.ID}}</span>
+{{- end}}
+
+{{define "author-trust-level" -}}
+{{if .ShowLevel}}<span class="profile-pill profile-level" data-level="{{.Level}}" title="信任等级">TL{{.Level}} {{.TrustName}}</span>{{end}}
+{{- end}}
+
+{{define "topic-participant-avatar" -}}
+{{if .URL}}<a class="member-card-avatar participant-entry" href="{{.URL}}" data-user-card="{{.Username}}" aria-label="{{.Label}}" title="{{.Label}}">
+{{else}}<span class="participant-entry" role="img" aria-label="{{.Label}}" title="{{.Label}}">{{end -}}
+{{template "member-avatar" .Avatar -}}
+{{if .URL}}</a>{{else}}</span>{{end}}
+{{- end}}
+
+{{define "site-nav"}}
+<aside class="sidebar-left" id="left-sidebar" aria-label="社区主导航">
+  <nav class="nav-group" aria-label="功能菜单">
+    {{$home := and (eq .Kind "list") (not .ActiveNode) (not .Search) (not .Tag) (or (not .Order) (eq .Order .User.Preferences.Home))}}
+    <a class="nav-link{{if $home}} active{{end}}" href="/" title="首页"{{if $home}} aria-current="page"{{end}}><span class="nav-link-left">{{template "icon-home"}}<span class="nav-link-label">首页</span></span></a>
+    <a class="nav-link{{if eq .Kind "nodes"}} active{{end}}" href="{{.Site.Links.NodeIndexPath}}" title="节点广场"{{if eq .Kind "nodes"}} aria-current="page"{{end}}><span class="nav-link-left">{{template "icon-nodes"}}<span class="nav-link-label">节点广场</span></span><span class="nav-badge mono">{{len .Nodes}}</span></a>
+    {{if .User.ID}}<a class="nav-link{{if eq .Kind "my-nodes"}} active{{end}}" href="/nodes/mine/overview" title="我的节点"{{if eq .Kind "my-nodes"}} aria-current="page"{{end}}><span class="nav-link-left">{{template "icon-bookmark"}}<span class="nav-link-label">我的节点</span></span></a>{{end}}
+    <a class="nav-link{{if eq .Kind "wealth"}} active{{end}}" href="/wealth" title="财富榜"{{if eq .Kind "wealth"}} aria-current="page"{{end}}><span class="nav-link-left">{{template "icon-bars"}}<span class="nav-link-label">财富榜</span></span></a>
+    <details class="nav-more popover-anchor" data-dismissible-menu>
+      <summary class="nav-link{{if or .IsCommunityPage .IsBadgePage (eq .Kind "blackhouse")}} active{{end}}" title="更多"><span class="nav-link-left">{{template "icon-more"}}<span class="nav-link-label">更多</span></span>{{template "icon-chevron"}}</summary>
+      <div class="popover menu-list">
+        {{range .Site.CommunityLinks}}<a class="menu-item" href="{{.Path}}"{{if eq .Path $.CommunityPage.Path}} aria-current="page"{{end}}><span class="icon {{.Icon}}" aria-hidden="true"></span> {{.Title}}</a>{{end}}
+        {{with communityAccessPage}}<a class="menu-item" href="{{.Path}}"{{if eq .Path $.CommunityPage.Path}} aria-current="page"{{end}}><span class="icon {{.Icon}}" aria-hidden="true"></span> {{.Title}}</a>{{end}}
+        {{if and .User.ID .Site.Invite.Active}}<a class="menu-item" href="/invites"><span class="icon ti-user-plus" aria-hidden="true"></span> 邀请</a>{{end}}
+        <a class="menu-item" href="{{.Site.Links.BadgeCatalogPath}}"{{if .IsBadgePage}} aria-current="{{if eq .Kind "badges"}}page{{else}}true{{end}}"{{end}}><span class="icon ti-award" aria-hidden="true"></span> 徽章</a>
+        {{if and (not .Site.Blackhouse.HideNav) (.Site.Blackhouse.Visible (ne .User.ID 0))}}<a class="menu-item" href="{{blackhousePath}}"{{if eq .Kind "blackhouse"}} aria-current="page"{{end}}>{{template "icon-block"}} 小黑屋</a>{{end}}
+      </div>
+    </details>
+  </nav>
+  {{if .Nodes}}
+  <div class="nav-sep"></div>
+  <details class="nav-section node-nav" id="node-nav"{{if .Site.NodesExpanded}} open{{end}}>
+    <summary class="nav-group-header" id="node-heading"><span>热门节点</span><span class="node-nav-count"><span class="mono">{{len .Nodes}}</span>{{template "icon-chevron"}}</span></summary>
+    <nav class="nav-group" aria-labelledby="node-heading">
+    {{range .Nodes}}
+    <a class="nav-link{{if eq .Slug $.ActiveNode}} active{{end}}" href="{{$.Site.Links.NodePath .Slug}}" title="{{.Name}} &amp;{{.Slug}}"{{if eq .Slug $.ActiveNode}} aria-current="{{if eq $.Kind "thread"}}true{{else}}page{{end}}"{{end}}>
+      <span class="nav-link-left">{{template "node-logo" .}}<span class="nav-link-label">{{.Name}}</span></span>
+      <span class="nav-badge nav-node-slug">&amp;{{.Slug}}</span>
+    </a>
+    {{end}}
+    </nav>
+  </details>
+  {{end}}
+  {{if .SidebarTags}}
+  <div class="sidebar-tags">
+    <div class="nav-sep"></div>
+    <details class="nav-section" open>
+      <summary class="nav-group-header" id="tag-heading"><span>标签</span>{{template "icon-chevron"}}</summary>
+      <nav class="tag-cloud" aria-labelledby="tag-heading">
+        {{$path := or .FeedPath "/"}}
+        {{range .SidebarTags}}
+        <a class="tag-chip{{if eq . $.Tag}} active{{end}}" href="{{$.Site.Links.FeedURL $path $.Search . $.Order}}"{{if eq . $.Tag}} aria-current="page"{{end}}>#{{.}}</a>
+        {{end}}
+      </nav>
+    </details>
+  </div>
+  {{end}}
+  {{$showShop := and .Site.Shop.Enabled .Site.Points.Enabled}}
+  {{$showOAuth := oauthReady .Site}}
+  {{$showPay := payReady .Site}}
+  {{if and .Site.Open (or .Site.Verification.Enabled $showShop $showOAuth $showPay .Site.Ads.Enabled)}}
+  <div class="nav-sep"></div>
+  <details class="nav-section" open>
+    <summary class="nav-group-header" id="resources-heading"><span>资源</span>{{template "icon-chevron"}}</summary>
+    <nav class="nav-group" aria-labelledby="resources-heading">
+      {{if .Site.Ads.Enabled}}
+      <a class="nav-link{{if and .IsAdsPage (ne .Kind "ads-partners")}} active{{end}}" href="/ads"><span class="nav-link-left"><span class="icon ti-chart-bar" aria-hidden="true"></span><span class="nav-link-label">投放推广</span></span></a>
+      <a class="nav-link{{if eq .Kind "ads-partners"}} active{{end}}" href="/partners"><span class="nav-link-left"><span class="icon ti-certificate" aria-hidden="true"></span><span class="nav-link-label">合作伙伴</span></span></a>
+      {{end}}
+      {{if .Site.Verification.Enabled}}<a class="nav-link{{if .IsVerificationPage}} active{{end}}" href="{{verificationPath}}"{{if .IsVerificationPage}} aria-current="{{if eq .Kind "verification"}}page{{else}}true{{end}}"{{end}}><span class="nav-link-left"><span class="icon ti-certificate" aria-hidden="true"></span><span class="nav-link-label">身份认证</span></span></a>{{end}}
+      {{if $showShop}}<a class="nav-link" href="/shop"><span class="nav-link-left">{{template "icon-coin"}}<span class="nav-link-label">积分商城</span></span></a>{{end}}
+      {{if $showOAuth}}
+      <a class="nav-link{{if .IsOAuthPortal}} active{{end}}" href="/oauth"{{if .IsOAuthPortal}} aria-current="{{if or .OAuth.GrantsTab .OAuth.DocsTab}}true{{else}}page{{end}}"{{end}}>
+        <span class="nav-link-left">{{template "icon-code"}}<span class="nav-link-label">开放登录</span></span>
+      </a>
+      {{end}}
+      {{if $showPay}}
+      {{$active := .IsPayPortal}}
+      <a class="nav-link{{if $active}} active{{end}}" href="{{payPath}}"{{if $active}} aria-current="{{if or .Pay.OrdersTab .Pay.DocsTab}}true{{else}}page{{end}}"{{end}}>
+        <span class="nav-link-left"><span class="icon ti-qrcode" aria-hidden="true"></span><span class="nav-link-label">开放支付</span></span>
+      </a>
+      {{end}}
+    </nav>
+  </details>
+  {{end}}
+</aside>
+{{end}}
+
+{{define "site-sidebar"}}
+<aside class="sidebar-right" aria-label="社区信息与统计">
+  {{template "sidebar-account" .}}
+  {{template "ads-sidebar" .}}
+  <section class="widget" id="popular">
+    <div class="widget-head"><h2 class="widget-title">{{template "icon-trend"}}<span>热门主题</span></h2><a class="widget-meta" href="/hot" aria-label="查看全部热门主题">查看全部 {{template "icon-next"}}</a></div>
+    <div class="trending-list">
+      {{range $i, $topic := .Popular}}
+      <a class="trending-item" href="{{$.Site.Links.TopicPath .ID}}"{{if $.User.Preferences.NewTab}} target="_blank" rel="noopener"{{end}}>
+        <span class="trend-rank mono{{if lt $i 3}} top{{end}}">{{number $i}}</span>
+        <div class="trend-content"><div class="trend-title">{{.Title}}</div><div class="trend-meta"><span>{{.NodeName}}</span><span><span class="mono">{{.ReplyCount}}</span> 回复</span></div></div>
+      </a>
+      {{else}}<p class="widget-body widget-meta">暂无热门主题</p>{{end}}
+    </div>
+  </section>
+  {{if eq .Kind "list"}}
+  <section class="widget" id="community-stats">
+    <div class="widget-head"><h2 class="widget-title">{{template "icon-nodes"}}<span>社区统计</span></h2></div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-box-label">主题总数</div><div class="stat-box-value mono">{{.Stats.Topics}}</div><div class="stat-box-delta mono">+{{.Stats.NewTopics}} 今日</div></div>
+      <div class="stat-box"><div class="stat-box-label">累计回复</div><div class="stat-box-value mono">{{.Stats.Replies}}</div><div class="stat-box-delta mono">+{{.Stats.NewReplies}} 今日</div></div>
+      <div class="stat-box"><div class="stat-box-label">注册成员</div><div class="stat-box-value mono">{{.Stats.Members}}</div></div>
+      <div class="stat-box"><div class="stat-box-label">公开节点</div><div class="stat-box-value mono">{{.Stats.Nodes}}</div></div>
+    </div>
+    {{with activityBars .Stats}}
+    <div class="activity-chart-wrap">
+      <div class="activity-chart-head">近 7 日发帖</div>
+      <div class="activity-bars" role="list" aria-label="近七日发帖趋势">
+        {{range .}}<div class="bar-col{{if .Today}} today{{end}}" role="listitem" aria-label="{{.Date}}，{{.Count}} 篇" title="{{.Date}} · {{.Count}} 篇"><progress class="bar-fill" max="36" value="{{.Height}}" aria-hidden="true"></progress><span class="bar-lbl" aria-hidden="true">{{.Label}}</span></div>{{end}}
+      </div>
+    </div>
+    {{end}}
+    {{with .LatestMembers}}
+    <div class="stats-members latest-users">
+      <h3 class="stats-members-heading" id="latest-users-heading">{{template "icon-user"}} 最新用户</h3>
+      <ul class="stats-members-grid" role="list" aria-labelledby="latest-users-heading">
+        {{range .}}
+        {{$name := or .Name .Username}}
+        <li><a class="stats-member-link" href="{{$.Site.Links.UserPath .Username}}" title="{{$name}} @{{.Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+          {{template "member-avatar" (memberAvatar .Username $name .AvatarKey 36 "" "")}}
+          <span class="stats-member-name">{{$name}}</span>
+        </a></li>
+        {{end}}
+      </ul>
+    </div>
+    {{end}}
+    {{if .ShowOnlineUsers}}{{template "online-users" .}}{{end}}
+  </section>
+  {{end}}
+</aside>
+{{end}}
+
+{{define "topic-featured-card" -}}
+{{if .}}<span class="topic-enhancement-card topic-featured-card"><span class="topic-enhancement-name">精华</span></span> {{end -}}
+{{end}}
+
+{{define "pagination"}}
+{{if or .First .Previous .Next}}
+<nav class="pagination" aria-label="分页">
+  {{if .First}}<a class="btn-outline-sm" href="{{.First}}">返回第一页</a>{{end}}
+  {{if .Previous}}<a class="btn-outline-sm" href="{{.Previous}}" rel="prev">上一页</a>{{end}}
+  {{if .Next}}<a class="btn-outline-sm" href="{{.Next}}" rel="next">下一页</a>{{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{define "numbered-pagination"}}
+{{if .FeedPages}}
+<nav class="pagination" aria-label="分页">
+  {{with .Links.Previous}}<a class="btn-outline-sm" href="{{.}}" rel="prev">上一页</a>{{end}}
+  {{range .FeedPages}}
+    {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+    {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+    {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}
+  {{with .Links.Next}}<a class="btn-outline-sm" href="{{.}}" rel="next">下一页</a>{{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{define "node-dot"}}<span class="node-dot" data-node="{{.}}" data-color="{{colorIndex .}}" aria-hidden="true"></span>{{end}}
+{{define "node-logo"}}
+  {{if .LogoID}}
+    <span class="node-logo" aria-hidden="true"><img src="{{nodeLogoURL .LogoID}}" alt="" decoding="async"></span>
+  {{else}}
+    <span class="node-logo node-logo-default" data-color="{{colorIndex .Slug}}" aria-hidden="true">{{template "icon-nodes"}}</span>
+  {{end}}
+{{end}}
+
+{{define "node-logo-field"}}
+<div class="form-field node-logo-field">
+  <label for="node-logo-file">节点 Logo</label>
+  {{with .Preview}}<img class="node-logo-preview" src="{{.}}" alt="当前节点 Logo">{{end}}
+  <input id="node-logo-file" name="logo_file" type="file" accept="image/png" aria-describedby="node-logo-help{{if .Error}} node-logo-error{{end}}"{{if .Error}} aria-invalid="true"{{end}}>
+  <p class="field-hint" id="node-logo-help">上传 PNG 图片，上限 2 MB，宽高最多 2048 像素。建议使用正方形图片。</p>
+  {{if .HasLogo}}<label class="node-checkbox"><input type="checkbox" name="remove_logo" value="on"{{if .Remove}} checked{{end}}>移除当前 Logo</label>{{end}}
+  {{with .Error}}<p class="field-error" id="node-logo-error" role="alert">{{.}}</p>{{end}}
+</div>
+{{end}}
+{{define "node-official-badge"}}<span class="node-official-badge">官方</span>{{end}}
+{{define "new-topic-url"}}/topics/new{{with .ActiveNode}}?node={{.}}{{end}}{{end}}
+{{define "brand-mark"}}<span class="site-mark" aria-hidden="true">{{template "icon-brand"}}</span>{{end}}
+{{define "brand-image"}}{{with .Site.LogoURL}}<img class="brand-logo" src="{{.}}" alt="" referrerpolicy="no-referrer">{{else}}<span class="brand-mark">{{template "icon-brand"}}</span>{{end}}{{end}}
+
+{{define "site-footer"}}
+<footer class="site-footer">
+  {{template "nextbuf-attribution"}}
+  {{with .Site.Copyright}}<span>{{.}}</span>{{end}}
+  {{with .Site.ICPNumber}}<a href="https://beian.miit.gov.cn/" rel="noreferrer">{{.}}</a>{{end}}
+  {{with .Site.PoliceNumber}}<a href="{{$.PoliceRecord}}" rel="noreferrer">{{.}}</a>{{end}}
+</footer>
+{{end}}
+
+{{define "nextbuf-attribution"}}<span>Powered by <a href="https://github.com/Xwordsman/nextbuf">NextBuf</a></span>{{end}}
+
+{{define "plugin-pages"}}
+{{if gt (len .) 1}}<nav class="pagination shop-pages" aria-label="分页">
+{{range .}}{{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page">{{.Number}}</span>{{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>{{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}{{end}}
+</nav>{{end}}
+{{end}}

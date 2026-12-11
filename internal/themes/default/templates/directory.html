@@ -1,0 +1,243 @@
+{{define "node-directory"}}
+{{$directory := .NodeDirectory}}
+<header class="feed-heading node-directory-heading node-section-heading">
+  <div><h1>{{.Title}}</h1>{{with .Description}}<p>{{.}}</p>{{end}}</div>
+  <div class="node-page-actions">
+    {{if .User.ID}}<a class="btn-outline-sm" href="/nodes/mine/overview">我的节点</a>{{end}}
+    {{if not .User.Silenced}}<a class="button button-primary" href="/nodes/applications/new{{if $directory.Category.AllowsApplications}}?category={{$directory.Category.Slug}}{{end}}">{{template "icon-plus"}} 申请创建节点</a>{{end}}
+  </div>
+</header>
+<nav class="feed-tabs node-category-tabs" aria-label="节点分类">
+  <a class="feed-tab{{if not $directory.Category.ID}} active{{end}}" href="{{$directory.CategoryURL ""}}"{{if not $directory.Category.ID}} aria-current="page"{{end}}>全部分类</a>
+  {{range $directory.Categories}}
+    {{$current := eq .ID $directory.Category.ID}}
+    <a class="feed-tab{{if $current}} active{{end}}" href="{{$directory.CategoryURL .Slug}}"{{if $current}} aria-current="page"{{end}}>{{.Name}}</a>
+  {{end}}
+</nav>
+<form class="filter-bar node-directory-search" method="get" action="{{.Site.Links.NodeCategoryPath $directory.Category.Slug}}" role="search" aria-label="查找节点">
+  <div class="form-field filter-bar-search">
+    <label class="sr-only" for="node-directory-query">搜索节点</label>
+    <input id="node-directory-query" type="search" name="q" placeholder="搜索节点名称、地址或简介" maxlength="120" value="{{$directory.Query}}">
+  </div>
+  {{if $directory.Newest}}<input type="hidden" name="order" value="new">{{end}}
+  {{if $directory.Official}}<input type="hidden" name="official" value="1">{{end}}
+  <div class="filter-bar-actions">
+    <button class="btn-outline-sm" type="submit">{{template "icon-search"}} 搜索</button>
+    {{if $directory.Query}}<a class="btn-outline-sm" href="{{$directory.ClearSearchURL}}">清除</a>{{end}}
+  </div>
+</form>
+<div class="feed-toolbar node-directory-toolbar">
+  <nav class="feed-tabs" aria-label="节点排序">
+    <a class="feed-tab{{if not $directory.Newest}} active{{end}}" href="{{$directory.OrderURL false}}"{{if not $directory.Newest}} aria-current="true"{{end}}>近期活跃</a>
+    <a class="feed-tab{{if $directory.Newest}} active{{end}}" href="{{$directory.OrderURL true}}"{{if $directory.Newest}} aria-current="true"{{end}}>最新创建</a>
+  </nav>
+  <a class="feed-tab{{if $directory.Official}} active{{end}}" href="{{$directory.OfficialURL}}"{{if $directory.Official}} aria-label="显示全部节点"{{end}}>仅官方</a>
+</div>
+{{if $directory.Items}}
+<ul class="node-directory" aria-label="节点列表" role="list">
+  {{range $directory.Items}}
+  <li class="node-directory-card">
+    <div class="node-directory-card-head">
+      <h2><a href="{{$.Site.Links.NodePath .Slug}}">{{template "node-logo" .}} {{.Name}}</a></h2>
+      {{if .Official}}{{template "node-official-badge"}}{{end}}
+    </div>
+    {{with .Description}}<p>{{.}}</p>{{end}}
+    <div class="node-directory-card-meta">
+      <a href="{{$directory.CategoryURL .CategorySlug}}">{{.Category}}</a>
+      <span>{{.TopicCount}} 个主题</span>
+      <span>{{.MemberCount}} 位成员</span>
+      {{if not $directory.Newest}}<span title="最近 7 天内发表可见主题或回复的去重人数">7 天内 {{.ActiveMembers}} 人发言</span>{{end}}
+    </div>
+  </li>
+  {{end}}
+</ul>
+<div class="feed-footer">
+  <span>共 {{$directory.Total}} 个节点</span>
+  {{template "numbered-pagination" .}}
+</div>
+{{else}}
+{{if or $directory.Query $directory.Official}}{{template "empty" "没有符合条件的节点"}}{{else}}{{template "empty" "暂无公开节点"}}{{end}}
+{{end}}
+{{end}}
+
+{{define "member-profile"}}
+{{$profile := .Profile}}
+{{$look := index .ShopLooks $profile.Username}}
+<section class="member-profile" aria-labelledby="member-profile-name">
+  {{if $profile.CoverURL}}{{template "profile-cover" $profile.CoverURL}}{{end}}
+  <div class="profile-avatar-wrap">
+    {{template "member-avatar" (verifiedAvatar (memberAvatar $profile.Username $profile.Name $profile.Avatar 72 "profile-avatar" $look.Frame (index .OnlineUsernames $profile.Username)) $profile.Verification .Site.Verification.ShowAvatar)}}
+  </div>
+  <div class="profile-identity">
+    <div class="profile-name-line">
+      <div class="profile-display-name">
+        <h1 id="member-profile-name" data-shop-tone="{{$look.Color}}">{{$profile.Name}}</h1>
+        {{if $profile.AIAgent}}{{template "ai-agent-badge"}}{{end}}
+        {{template "verification-mark" $profile.Verification}}
+      </div>
+      {{template "member-restriction-badge" (restrictionBadge $profile.Restriction $profile.RestrictionEnds .Site.Time "restriction-profile")}}
+      <span class="profile-handle">@{{$profile.Username}}</span>
+      {{template "member-uid" (memberUID $profile.ID $look.Marked)}}
+      {{template "author-trust-level" $profile}}
+      {{if $profile.Admin}}<span class="profile-pill profile-role">管理员</span>{{end}}
+      {{with $profile.Title}}<span class="profile-title" data-title-style="{{$profile.Style}}">{{.}}</span>{{end}}
+      {{with $look.Number}}<span class="profile-pill">靓号 #{{.}}</span>{{end}}
+    </div>
+    {{template "member-restriction-notice" ($profile.RestrictionNotice .Site.Time)}}
+    {{template "verification-detail" $profile.Verification}}
+    {{with $profile.Bio}}<p class="profile-bio">{{.}}</p>{{end}}
+    {{if or $profile.Website $profile.Company $profile.Position $profile.Location}}
+    <ul class="profile-facts profile-details" role="list">
+      {{with $profile.Website}}<li><a href="{{.}}" rel="ugc nofollow noreferrer">{{.}}</a></li>{{end}}
+      {{with $profile.Company}}<li><span class="sr-only">所在公司 </span>{{.}}</li>{{end}}
+      {{with $profile.Position}}<li><span class="sr-only">工作职位 </span>{{.}}</li>{{end}}
+      {{with $profile.Location}}<li><span class="sr-only">所在地 </span>{{.}}</li>{{end}}
+    </ul>
+    {{end}}
+    <div class="profile-summary">
+      <ul class="profile-facts profile-activity" role="list">
+        {{with $profile.RegisteredAt}}
+        <li>{{template "icon-calendar"}} <span><time datetime="{{dateTime .}}">{{$profile.JoinedDate}}</time> 加入</span></li>
+        {{end}}
+        <li>{{template "icon-clock"}} <span>活跃 {{$profile.Activity.VisitDays}} 天</span></li>
+      </ul>
+      <ul class="profile-facts profile-social" role="list">
+        {{range $profile.Tabs}}
+          {{if or (eq .Section "following") (eq .Section "followers")}}
+          <li><a href="{{.URL}}"><strong>{{if eq .Section "following"}}{{$profile.Follows.FollowingCount}}{{else}}{{$profile.Follows.FollowerCount}}{{end}}</strong> {{.Label}}</a></li>
+          {{end}}
+        {{end}}
+      </ul>
+    </div>
+  </div>
+  {{$blackhouse := and .CanManageBlackhouse ($profile.BlackhouseEligible .User.ID)}}
+  {{if or $profile.FollowURL $profile.FollowLogin $profile.MessageURL $blackhouse}}
+  <div class="profile-actions">
+    {{with $profile.FollowURL}}
+    <form method="post" action="{{.}}">
+      <input type="hidden" name="section" value="{{$profile.Section}}">
+      <input type="hidden" name="enabled" value="{{if $profile.Follows.ViewerFollows}}false{{else}}true{{end}}">
+      {{if $profile.Follows.ViewerFollows}}
+      <button class="btn-outline-sm" type="submit">取消关注</button>
+      {{else}}
+      <button class="btn-primary-sm" type="submit">关注</button>
+      {{end}}
+    </form>
+    {{else}}{{with $profile.FollowLogin}}
+    <a class="btn-primary-sm" href="{{.}}">登录后关注</a>
+    {{end}}{{end}}
+    {{with $profile.MessageURL}}<a class="btn-outline-sm" href="{{.}}" data-private-open="peer">{{template "icon-message"}} 发私信</a>{{end}}
+    {{if $blackhouse}}<a class="btn-outline-sm" href="{{blackhouseManagePath $profile.Username}}" data-blackhouse-manage>{{template "icon-block"}} 小黑屋处罚</a>{{end}}
+  </div>
+  {{end}}
+</section>
+
+<div class="feed-toolbar profile-toolbar">
+  <nav class="feed-tabs" aria-label="个人主页栏目">
+    {{range $profile.Tabs}}
+    <a class="feed-tab{{if .Active}} active{{end}}" href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>
+    {{end}}
+  </nav>
+</div>
+{{if eq $profile.Section ""}}
+<section id="feed-results" data-layout="list" aria-label="主题列表">
+  {{if .Topics}}
+    {{template "feed-list-header" .}}
+    <div class="topic-stream">{{template "feed-topics" .}}</div>
+  {{else}}{{template "empty" "暂无公开主题"}}{{end}}
+</section>
+{{else if eq $profile.Section "replies" "likes"}}
+<section aria-label="{{if eq $profile.Section "likes"}}赞过的内容{{else}}回复列表{{end}}">
+  {{if $profile.Replies}}
+  <ul class="profile-replies">
+    {{range $profile.Replies}}
+    <li>
+      <div class="profile-reply-meta">
+        <a class="topic-node-tag" href="{{$.Site.Links.NodePath .NodeSlug}}">{{template "node-dot" .NodeSlug}}<span>{{.NodeName}}</span></a>
+        <time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time>
+      </div>
+      <h2><a class="topic-title" href="{{$.Site.Links.ReplyLocation .TopicID .Position}}"{{if $.User.Preferences.NewTab}} target="_blank" rel="noopener"{{end}}>{{.Title}}</a></h2>
+      {{if .AuthorRestriction}}<p class="post-status">{{.AuthorRestriction.HidesContent}}</p>{{else}}{{with topicSnippet .Preview}}<p>{{.}}</p>{{end}}{{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{else if eq $profile.Section "likes"}}{{template "empty" "暂无赞过的内容"}}
+  {{else}}{{template "empty" "暂无公开回复"}}{{end}}
+</section>
+{{else if $profile.Connections}}
+<ul class="profile-connections" aria-label="{{if eq $profile.Section "following"}}关注名单{{else}}粉丝名单{{end}}" role="list">
+  {{range $profile.Connections}}
+  {{$appearance := index $.ShopLooks .Username}}
+  <li>
+    <a href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+      {{template "member-avatar" (memberAvatar .Username .Name .Avatar 40 "" $appearance.Frame (index $.OnlineUsernames .Username))}}
+      <span class="profile-connection-identity"><strong data-shop-tone="{{$appearance.Color}}">{{.Name}}</strong><span class="profile-handle">@{{.Username}}</span></span>
+    </a>
+  </li>
+  {{end}}
+</ul>
+{{else if eq $profile.Section "following"}}
+  {{template "empty" "暂无关注的会员"}}
+{{else}}
+  {{template "empty" "暂无粉丝"}}
+{{end}}
+
+{{template "pagination" .Links}}
+{{end}}
+
+{{define "profile-sidebar"}}
+{{$profile := .Profile}}
+{{$activity := $profile.Activity}}
+<aside class="sidebar-right profile-sidebar" aria-label="会员活跃度与徽章">
+  <section class="widget" aria-labelledby="profile-activity-title">
+    <header class="widget-head">
+      <h2 class="widget-title" id="profile-activity-title">{{template "icon-pulse"}}<span>社区信任与活跃度</span></h2>
+    </header>
+    <dl class="widget-body profile-activity-stats">
+      {{if $profile.ShowLevel}}
+      <div class="profile-trust-stat"><dt>信任等级</dt><dd>{{template "author-trust-level" $profile}}</dd></div>
+      {{end}}
+      <div><dt>已阅读主题</dt><dd>{{$activity.TopicsRead}} 篇</dd></div>
+      <div><dt>已阅读回帖</dt><dd>{{$activity.RepliesRead}} 条</dd></div>
+      <div><dt>阅读总时长</dt><dd>{{if and (gt $activity.ReadingSeconds 0) (lt $activity.ReadingSeconds 60)}}不足 1 分钟{{else}}{{$activity.ReadingMinutes}} 分钟{{end}}</dd></div>
+      {{range $profile.Tabs}}
+        {{if eq .Section ""}}<div><dt>累计发布主题</dt><dd><a href="{{.URL}}">{{$activity.Topics}} 篇</a></dd></div>
+        {{else if eq .Section "replies"}}<div><dt>累计发表回复</dt><dd><a href="{{.URL}}">{{$activity.Replies}} 条</a></dd></div>
+        {{else if eq .Section "following"}}<div><dt>关注人数</dt><dd><a href="{{.URL}}">{{$profile.Follows.FollowingCount}} 人</a></dd></div>
+        {{else if eq .Section "followers"}}<div><dt>粉丝人数</dt><dd><a href="{{.URL}}">{{$profile.Follows.FollowerCount}} 人</a></dd></div>{{end}}
+      {{end}}
+      <div><dt>累计活跃天数</dt><dd>{{$activity.VisitDays}} 天</dd></div>
+      <div><dt>获得点赞{{if $activity.ShowLikesGiven}} / 送出{{end}}</dt><dd>{{$activity.LikesReceived}}{{if $activity.ShowLikesGiven}} / {{$activity.LikesGiven}}{{end}}</dd></div>
+    </dl>
+  </section>
+  <section class="widget profile-badges-panel" id="profile-badges" aria-labelledby="profile-badges-title">
+    <header class="widget-head">
+      <h2 class="widget-title" id="profile-badges-title"><span class="icon ti-award" aria-hidden="true"></span><span>荣誉徽章</span></h2>
+      <span class="widget-meta">{{len $profile.Badges}} 枚</span>
+    </header>
+    <div class="widget-body profile-badges-body">
+      {{if $profile.Badges}}
+      <ul class="profile-badge-grid" role="list">
+        {{range $profile.Badges}}
+        <li><a class="profile-badge-item" href="{{$.Site.Links.BadgePath .ID}}">
+          {{template "badge-emblem" .}}
+          <span class="profile-badge-label">
+            <strong>{{.Name}}{{if gt .Count 1}} <small>×{{.Count}}</small>{{end}}</strong>
+            <span>{{.GradeLabel}}{{if and .Selected (eq .Name $profile.Title)}} · 佩戴中{{end}}</span>
+          </span>
+        </a></li>
+        {{end}}
+      </ul>
+      {{else}}
+      <div class="profile-badges-empty"><span class="icon ti-award" aria-hidden="true"></span><p>暂未获得社区荣誉徽章</p></div>
+      {{end}}
+      <div class="profile-badges-links">
+        <a class="widget-meta" href="{{.Site.Links.BadgeCatalogPath}}">社区徽章 {{template "icon-next"}}</a>
+        {{if eq .User.ID $profile.ID}}<a class="widget-meta" href="/preferences/profile#preferences-profile-badge-title">佩戴设置 {{template "icon-next"}}</a>{{end}}
+      </div>
+    </div>
+  </section>
+</aside>
+{{end}}
+
+{{define "profile-cover"}}<div class="profile-cover"><img src="{{.}}" alt=""></div>{{end}}

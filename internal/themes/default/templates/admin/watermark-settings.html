@@ -1,0 +1,86 @@
+{{define "watermark-settings"}}
+<form class="admin-settings" action="/admin/settings/watermark" method="post" enctype="multipart/form-data">
+  {{if .Saved}}<p class="settings-notice" role="status">水印设置已保存。</p>{{end}}
+  {{template "form-error" (index .Errors "form")}}
+  <fieldset class="settings-group">
+    <legend>图片水印</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="watermark-enabled">图片水印开关</label>
+        <select id="watermark-enabled" name="enabled" aria-describedby="watermark-enabled-help{{if index .Errors "enabled"}} watermark-enabled-error{{end}}"{{if index .Errors "enabled"}} aria-invalid="true"{{end}}>
+          <option value="off"{{if not .Values.Enabled}} selected{{end}}>关闭（默认）</option>
+          <option value="on"{{if .Values.Enabled}} selected{{end}}>开启</option>
+        </select>
+        <p class="field-hint" id="watermark-enabled-help">开启后，发帖、回复和编辑时新上传的 JPEG、静态 PNG、静态 WebP 与 BMP 图片会按以下规则加水印。</p>
+        {{with index .Errors "enabled"}}<p class="field-error" id="watermark-enabled-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="watermark-type">水印类型</label>
+        <select id="watermark-type" name="type"{{if index .Errors "type"}} aria-invalid="true" aria-describedby="watermark-type-error"{{end}}>
+          <option value="text"{{if eq .Values.Type "text"}} selected{{end}}>文字水印</option>
+          <option value="image"{{if eq .Values.Type "image"}} selected{{end}}>PNG 图片水印</option>
+        </select>
+        {{with index .Errors "type"}}<p class="field-error" id="watermark-type-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="watermark-text">水印文字内容</label>
+        <input id="watermark-text" name="text" value="{{.Values.Text}}"{{if index .Errors "text"}} aria-invalid="true" aria-describedby="watermark-text-error"{{end}}>
+        {{with index .Errors "text"}}<p class="field-error" id="watermark-text-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <h2 class="settings-row-title">文字字号与颜色</h2>
+        <div class="watermark-controls">
+          <input id="watermark-font-size" name="font_size" type="number" min="1" max="256" value="{{.Values.FontSize}}" required aria-label="文字字号（像素）"{{if index .Errors "font_size"}} aria-invalid="true" aria-describedby="watermark-font-size-error"{{end}}>
+          <span aria-hidden="true">px</span>
+          <input id="watermark-color" name="color" value="{{.Values.Color}}" placeholder="#ffffff" pattern="#[0-9A-Fa-f]{6}" required aria-label="文字颜色"{{if index .Errors "color"}} aria-invalid="true" aria-describedby="watermark-color-error"{{end}}>
+        </div>
+        {{with index .Errors "font_size"}}<p class="field-error" id="watermark-font-size-error" role="alert">{{.}}</p>{{end}}
+        {{with index .Errors "color"}}<p class="field-error" id="watermark-color-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="watermark-image-path">水印图片</label>
+        <input id="watermark-image-path" name="image_path" value="{{if ne .Values.ImagePath "@uploaded"}}{{.Values.ImagePath}}{{end}}" aria-describedby="watermark-image-path-help{{if index .Errors "image_path"}} watermark-image-path-error{{end}}"{{if index .Errors "image_path"}} aria-invalid="true"{{end}}>
+        <input name="image_file" type="file" accept="image/png" aria-label="上传水印图片" aria-describedby="watermark-image-path-help">
+        {{if .Preview}}<img class="settings-image-preview" src="/admin/settings/watermark/preview.png" alt="已保存的水印图片">{{end}}
+        {{if eq .Values.ImagePath "@uploaded"}}<label class="upload-checkbox"><input name="clear_image" type="checkbox" value="yes"> 移除已上传的图片</label>{{end}}
+        <p class="field-hint" id="watermark-image-path-help">可上传 2 MB 以内的静态 PNG，或填写服务工作目录内的 PNG 相对路径。支持透明通道。</p>
+        {{with index .Errors "image_path"}}<p class="field-error" id="watermark-image-path-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="watermark-opacity">水印不透明度（%）</label>
+        <input id="watermark-opacity" name="opacity" type="number" min="1" max="100" value="{{.Values.Opacity}}" required aria-describedby="watermark-opacity-help{{if index .Errors "opacity"}} watermark-opacity-error{{end}}"{{if index .Errors "opacity"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="watermark-opacity-help">取值 1–100，数值越小越透明。</p>
+        {{with index .Errors "opacity"}}<p class="field-error" id="watermark-opacity-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="watermark-position">水印放置位置</label>
+        <select id="watermark-position" name="position"{{if index .Errors "position"}} aria-invalid="true" aria-describedby="watermark-position-error"{{end}}>
+          <option value="1"{{if eq .Values.Position 1}} selected{{end}}>1 · 左上角</option>
+          <option value="2"{{if eq .Values.Position 2}} selected{{end}}>2 · 上方居中</option>
+          <option value="3"{{if eq .Values.Position 3}} selected{{end}}>3 · 右上角</option>
+          <option value="4"{{if eq .Values.Position 4}} selected{{end}}>4 · 左侧居中</option>
+          <option value="5"{{if eq .Values.Position 5}} selected{{end}}>5 · 正中央</option>
+          <option value="6"{{if eq .Values.Position 6}} selected{{end}}>6 · 右侧居中</option>
+          <option value="7"{{if eq .Values.Position 7}} selected{{end}}>7 · 左下角</option>
+          <option value="8"{{if eq .Values.Position 8}} selected{{end}}>8 · 下方居中</option>
+          <option value="9"{{if eq .Values.Position 9}} selected{{end}}>9 · 右下角（默认）</option>
+        </select>
+        {{with index .Errors "position"}}<p class="field-error" id="watermark-position-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <h2 class="settings-row-title">触发最小宽高</h2>
+        <div class="watermark-controls">
+          <input id="watermark-min-width" name="min_width" type="number" min="1" max="8000000" value="{{.Values.MinWidth}}" required aria-label="触发最小宽度（像素）" aria-describedby="watermark-size-help{{if index .Errors "min_width"}} watermark-min-width-error{{end}}"{{if index .Errors "min_width"}} aria-invalid="true"{{end}}>
+          <span aria-hidden="true">×</span>
+          <input id="watermark-min-height" name="min_height" type="number" min="1" max="8000000" value="{{.Values.MinHeight}}" required aria-label="触发最小高度（像素）" aria-describedby="watermark-size-help{{if index .Errors "min_height"}} watermark-min-height-error{{end}}"{{if index .Errors "min_height"}} aria-invalid="true"{{end}}>
+          <span aria-hidden="true">px</span>
+        </div>
+        <p class="field-hint" id="watermark-size-help">宽度或高度任一低于该尺寸时跳过水印处理。</p>
+        {{with index .Errors "min_width"}}<p class="field-error" id="watermark-min-width-error" role="alert">{{.}}</p>{{end}}
+        {{with index .Errors "min_height"}}<p class="field-error" id="watermark-min-height-error" role="alert">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存水印设置</button></div>
+</form>
+{{end}}

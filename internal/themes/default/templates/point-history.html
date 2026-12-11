@@ -1,0 +1,53 @@
+{{define "point-history"}}
+<section aria-labelledby="point-history-title">
+  <header class="feed-heading"><h1 id="point-history-title">{{.Title}}</h1></header>
+  <div class="widget point-balance-mobile">
+    <div class="widget-body">
+      {{template "point-history-balance" .}}
+      <a class="about-link" href="/wealth">财富榜 {{template "icon-next"}}</a>
+    </div>
+  </div>
+  <div class="widget member-list-panel">
+    {{if .PointEntries}}
+    <ul class="member-records" role="list">
+      {{range .PointEntries}}
+      <li class="member-record">
+        <div class="member-record-body">
+          <div class="member-record-title point-record-title">
+            {{.Label}}
+            {{with .RevokedAt}}<span class="point-record-status" title="{{$.Site.Time.Absolute .}}">已撤销奖励</span>{{end}}
+          </div>
+          {{with .GiftFee}}<p class="member-record-meta">含手续费 {{wealthNumber .}} {{$.Site.Points.Name}}</p>{{end}}
+          {{with .GiftNote}}<p class="member-record-meta point-gift-note">附言 {{.}}</p>{{end}}
+          <p class="member-record-meta"><time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Absolute .CreatedAt}}</time></p>
+        </div>
+        <strong class="point-record-amount{{if gt .Amount 0}} is-credit{{end}}">{{if gt .Amount 0}}+{{end}}{{wealthNumber .Amount}}</strong>
+      </li>
+      {{end}}
+    </ul>
+    {{template "pagination" .Links}}
+    {{else}}
+    <div class="member-list-empty">
+      {{template "icon-bars"}}
+      <p>暂无{{.Site.Points.Name}}变动记录。</p>
+    </div>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
+{{define "point-history-sidebar"}}
+<aside class="sidebar-right" aria-label="账户余额">
+  <section class="widget" aria-labelledby="point-balance-title">
+    <div class="widget-head"><h2 class="widget-title" id="point-balance-title">{{template "icon-coin"}} 我的{{.Site.Points.Name}}</h2></div>
+    <div class="widget-body member-sidebar-links">
+      {{template "point-history-balance" .}}
+      <a class="about-link" href="/wealth">{{template "icon-bars"}} 财富榜 {{template "icon-next"}}</a>
+    </div>
+  </section>
+</aside>
+{{end}}
+
+{{define "point-history-balance"}}
+<p class="point-balance"><span>当前余额</span> <strong>{{wealthNumber .User.PointBalance}}</strong> <span>{{.Site.Points.Name}}</span></p>
+{{end}}

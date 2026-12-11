@@ -1,0 +1,52 @@
+{{define "oauth-developer-docs"}}
+{{$issuer := .Site.Origin}}
+<nav class="oauth-doc-links" aria-label="文档目录">
+  <a href="#oauth-discovery">自动配置</a>
+  <a href="#oauth-authorize">请求授权</a>
+  <a href="#oauth-token">换取令牌</a>
+  <a href="#oauth-userinfo">获取用户资料</a>
+</nav>
+<section class="oauth-panel oauth-doc" id="oauth-discovery" aria-labelledby="oauth-discovery-title">
+  <h2 id="oauth-discovery-title">使用 OpenID Connect 自动配置</h2>
+  <p>支持 OIDC 的客户端可以使用发行者地址或 Discovery 地址读取端点和签名配置。</p>
+  <dl class="oauth-metadata oauth-doc-endpoints">
+    <div><dt>发行者（Issuer）</dt><dd>{{template "oauth-copy-value" $issuer}}</dd></div>
+    <div><dt>Discovery</dt><dd>{{template "oauth-copy-value" (printf "%s/.well-known/openid-configuration" $issuer)}}</dd></div>
+    <div><dt>签名公钥（JWKS）</dt><dd>{{template "oauth-copy-value" (printf "%s/oauth/jwks" $issuer)}}</dd></div>
+  </dl>
+</section>
+<section class="oauth-panel oauth-doc" id="oauth-authorize" aria-labelledby="oauth-authorize-title">
+  <h2 id="oauth-authorize-title">1. 请求用户授权</h2>
+  <p>创建应用并确认应用可用后，将用户浏览器重定向到授权端点。用 URL 查询参数传递下列值。</p>
+  <pre><code>GET {{$issuer}}/oauth/authorize</code></pre>
+  <dl class="oauth-doc-params">
+    <div><dt><code>client_id</code></dt><dd>应用的 Client ID。</dd></div>
+    <div><dt><code>redirect_uri</code></dt><dd>已登记的完整回调地址。协议、端口、路径、末尾斜杠及查询参数须精确匹配。外部地址使用 HTTPS，本地测试可使用 HTTP 回环地址。</dd></div>
+    <div><dt><code>response_type</code></dt><dd>固定为 <code>code</code>。</dd></div>
+    <div><dt><code>scope</code></dt><dd>以空格分隔的授权范围。默认 <code>openid</code>，可按需追加 <code>email</code> 和 <code>profile</code>。</dd></div>
+    <div><dt><code>state</code>、<code>nonce</code></dt><dd>为每次请求分别生成随机值。收到回调后校验 <code>state</code>，使用 OIDC 时也要校验 ID Token 中的 <code>nonce</code>。</dd></div>
+    <div><dt><code>code_challenge</code>、<code>code_challenge_method</code></dt><dd>新应用须使用 PKCE。生成 43 至 128 个允许字符的随机 <code>code_verifier</code>，将其 SHA-256 摘要以无填充的 Base64URL 编码作为挑战值，方法固定为 <code>S256</code>。</dd></div>
+  </dl>
+  <p>同意授权后，回调会携带一次性 <code>code</code>。用户拒绝时，回调携带 <code>error=access_denied</code>。</p>
+</section>
+<section class="oauth-panel oauth-doc" id="oauth-token" aria-labelledby="oauth-token-title">
+  <h2 id="oauth-token-title">2. 换取访问令牌</h2>
+  <p>在应用服务端提交表单请求。使用授权时的同一个回调地址和原始 <code>code_verifier</code>。Client Secret 须保存在应用服务端。</p>
+  <pre><code>POST {{$issuer}}/oauth/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=authorization_code&amp;client_id=CLIENT_ID&amp;client_secret=CLIENT_SECRET&amp;code=CODE&amp;redirect_uri=ENCODED_CALLBACK&amp;code_verifier=CODE_VERIFIER</code></pre>
+  <p>响应包括 <code>access_token</code>、<code>token_type</code>、<code>expires_in</code> 和 <code>scope</code>。请求 <code>openid</code> 时也会返回 RS256 签名的 <code>id_token</code>。通过 JWKS 验签，并检查发行者 <code>iss</code>、受众 <code>aud</code>、到期时间 <code>exp</code> 和请求中使用的 <code>nonce</code>。</p>
+</section>
+<section class="oauth-panel oauth-doc" id="oauth-userinfo" aria-labelledby="oauth-userinfo-title">
+  <h2 id="oauth-userinfo-title">3. 获取用户资料</h2>
+  <p>在请求头中传递访问令牌。使用 <code>sub</code> 作为应用内的社区用户标识，它与 ID Token 中的 <code>sub</code> 一致。</p>
+  <pre><code>GET {{$issuer}}/oauth/userinfo
+Authorization: Bearer ACCESS_TOKEN</code></pre>
+  <dl class="oauth-doc-params">
+    <div><dt><code>openid</code></dt><dd>获取应用内用户 ID（<code>sub</code>）和用户名（<code>username</code>、<code>preferred_username</code>），并在令牌响应中包含 ID Token。已有 PHP 应用的账号如有旧 UID 映射，也返回原有的 <code>id</code> 和 <code>uid</code>。</dd></div>
+    <div><dt><code>email</code></dt><dd>站点开放且用户同意后，返回已填写的邮箱及其验证状态。</dd></div>
+    <div><dt><code>profile</code></dt><dd>获取昵称、头像、个人简介和当前信任等级等资料。</dd></div>
+  </dl>
+</section>
+{{end}}

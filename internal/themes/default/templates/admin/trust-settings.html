@@ -1,0 +1,132 @@
+{{define "trust-settings"}}
+<div class="admin-settings trust-settings">
+  {{$selected := .Level}}
+  <nav class="trust-levels" aria-label="选择信任等级">
+    {{range $level, $rules := .Tabs}}
+    <a class="btn-outline-sm" href="/admin/settings/trust?level={{$level}}"{{if eq $level $selected}} aria-current="page"{{end}}><span class="trust-number">TL{{$level}}</span> {{$rules.Name}}</a>
+    {{end}}
+  </nav>
+  {{if eq .Saved "rules"}}<p class="settings-notice" role="status">TL{{.Level}} 的设置已保存。</p>{{end}}
+  {{if .Errors}}<p class="form-error" role="alert">请检查下方标出的设置项。</p>{{end}}
+  <form method="post" action="/admin/settings/trust?level={{.Level}}">
+    <input type="hidden" name="action" value="save">
+    <fieldset class="settings-group">
+      <legend>等级与发言限制</legend>
+      <div class="settings-fields">
+        <div class="form-field">
+          <label for="trust-name">等级名称</label>
+          <input id="trust-name" name="name" value="{{.Rules.Name}}" maxlength="24" required aria-describedby="trust-name-help{{if index .Errors "name"}} trust-name-error{{end}}"{{if index .Errors "name"}} aria-invalid="true"{{end}}>
+          {{with index .Errors "name"}}<p class="form-error" id="trust-name-error">{{.}}</p>{{end}}
+          <p class="field-hint" id="trust-name-help">显示在会员的个人资料中。</p>
+        </div>
+        {{template "trust-numbers" .Limits}}
+      </div>
+    </fieldset>
+    <fieldset class="settings-group">
+      <legend>等级获得条件</legend>
+      {{if eq .Level 0}}<p class="field-hint">TL0 是新账号的默认等级，可在<a href="/admin/settings/registration">注册设置</a>中调整。</p>
+      {{else if eq .Level 4}}<p class="field-hint">该等级由管理员在下方授予。</p>
+      {{else}}
+        {{if lt .Level 3}}<p class="field-hint">会员打开主题时，根据此前的阅读和参与记录评估晋升。</p>{{end}}
+        {{if eq .Level 3}}<p class="field-hint">当前或近六个月内开始且未经人工解除的禁言、停权会影响晋升及保级。保护期内暂缓降级。</p>{{end}}
+        <div class="settings-fields">{{template "trust-numbers" .Promotion}}</div>
+      {{end}}
+    </fieldset>
+    <fieldset class="settings-group">
+      <legend>功能权限</legend>
+      <div class="settings-fields">
+        <div class="form-field">
+          <label for="trust-report">举报内容</label>
+          <select id="trust-report" name="report" aria-describedby="trust-report-help">
+            <option value="on"{{if .Rules.Report}} selected{{end}}>允许</option>
+            <option value="off"{{if not .Rules.Report}} selected{{end}}>禁止</option>
+          </select>
+          <p class="field-hint" id="trust-report-help">举报由管理人员审核。</p>
+        </div>
+        <div class="form-field">
+          <label for="trust-edit-topic">协助整理主题</label>
+          <select id="trust-edit-topic" name="edit_topic" aria-describedby="trust-edit-topic-help">
+            <option value="on"{{if .Rules.EditTopic}} selected{{end}}>允许</option>
+            <option value="off"{{if not .Rules.EditTopic}} selected{{end}}>禁止</option>
+          </select>
+          <p class="field-hint" id="trust-edit-topic-help">可修改公开主题的标题，以及在公开节点之间移动主题。</p>
+        </div>
+      </div>
+    </fieldset>
+    <div class="settings-actions"><button class="button button-primary" type="submit">保存 TL{{.Level}} 设置</button></div>
+  </form>
+  <form class="trust-member" id="trust-member" method="post" action="/admin/settings/trust?level={{.Level}}#trust-member">
+    <input type="hidden" name="action" value="assign">
+    <fieldset class="settings-group">
+      <legend>调整会员等级</legend>
+      {{if eq .Saved "member"}}<p class="settings-notice" role="status">已更新 @{{.Member}} 的信任等级设置。</p>{{end}}
+      <div class="settings-fields">
+        <div class="form-field">
+          <label for="trust-username">用户名</label>
+          <input id="trust-username" name="username" value="{{.Member}}" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]+" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="form-field">
+          <label for="trust-member-level">授予等级</label>
+          <select id="trust-member-level" name="member_level" required aria-describedby="trust-member-help">
+            <option value=""{{if not .MemberLevel}} selected{{end}} disabled>选择等级或恢复自动评估</option>
+            {{$memberLevel := .MemberLevel}}
+            {{range $level, $rules := .Tabs}}<option value="{{$level}}"{{if eq $memberLevel (printf "%d" $level)}} selected{{end}}>TL{{$level}} · {{$rules.Name}}</option>{{end}}
+            <option value="auto"{{if eq .MemberLevel "auto"}} selected{{end}}>恢复自动评估</option>
+          </select>
+          {{with index .Errors "member"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+          <p class="field-hint" id="trust-member-help">手动授予后会锁定等级，直到选择恢复自动评估。</p>
+        </div>
+      </div>
+    </fieldset>
+    <div class="settings-actions"><button class="button button-primary" type="submit">更新会员等级</button></div>
+  </form>
+  <form class="trust-member" id="trust-penalty" method="post" action="/admin/settings/trust?level={{.Level}}#trust-penalty">
+    <input type="hidden" name="action" value="penalty">
+    <fieldset class="settings-group">
+      <legend>会员禁言与停权</legend>
+      {{if eq .Saved "penalty"}}<p class="settings-notice" role="status">已处理 @{{.PenaltyMember}} 的处罚。{{range .PenaltyStatus}} {{.Label}}截止于 {{.Until}} UTC。{{else}} 当前没有生效的处罚。{{end}}</p>{{end}}
+      {{with index .Errors "penalty"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+      <div class="settings-fields">
+        <div class="form-field">
+          <label for="penalty-member">用户名</label>
+          <input id="penalty-member" name="penalty_member" value="{{.PenaltyMember}}" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]+" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="form-field">
+          <label for="penalty-kind">处罚类型</label>
+          <select id="penalty-kind" name="penalty_kind">
+            <option value="silence">禁言</option>
+            <option value="suspend">停权</option>
+          </select>
+          <p class="field-hint">禁言限制发帖、编辑、点赞和举报。停权期间无法登录。两类处罚均参与 TL3 复核。</p>
+        </div>
+        <div class="form-field">
+          <label for="penalty-days">处罚天数</label>
+          <input id="penalty-days" name="penalty_days" type="number" value="1" min="1" max="3650" step="1">
+          <p class="field-hint">解除时无需填写天数。同类处罚生效期间重复提交会保留原截止时间。</p>
+        </div>
+        <div class="form-field">
+          <label for="penalty-public-note">公示说明（选填）</label>
+          <input id="penalty-public-note" name="penalty_public_note" maxlength="200" value="{{.PenaltyPublicNote}}" aria-describedby="penalty-note-help">
+          <p class="field-hint" id="penalty-note-help">仅在创建处罚时保存，最多 200 字。启用小黑屋后，能查看公示的用户也能看到此说明。</p>
+        </div>
+      </div>
+    </fieldset>
+    <div class="settings-actions">
+      <button class="button button-primary" type="submit" name="penalty_action" value="apply">执行处罚</button>
+      <button class="btn-outline-sm" type="submit" name="penalty_action" value="revoke" formnovalidate>解除处罚</button>
+    </div>
+  </form>
+</div>
+{{end}}
+
+{{define "trust-numbers"}}
+  {{range .Fields}}
+  {{$error := index $.Errors .Key}}
+  <div class="form-field">
+    <label for="trust-{{.Key}}">{{.Label}}</label>
+    <input id="trust-{{.Key}}" name="{{.Key}}" type="number" value="{{if not .Inherits}}{{.Value}}{{end}}" max="{{.Max}}" step="1"{{if .CanInherit}} min="0" placeholder="使用全局设置"{{else}} min="{{.Min}}" required{{end}} aria-describedby="trust-{{.Key}}-help{{if $error}} trust-{{.Key}}-error{{end}}"{{if $error}} aria-invalid="true"{{end}}>
+    {{if $error}}<p class="form-error" id="trust-{{.Key}}-error">{{$error}}</p>{{end}}
+    <p class="field-hint" id="trust-{{.Key}}-help">{{.Hint}}</p>
+  </div>
+  {{end}}
+{{end}}

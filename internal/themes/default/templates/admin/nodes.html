@@ -1,0 +1,146 @@
+{{define "admin-node-list"}}
+{{if eq .AdminNodeNotice "created"}}<p class="settings-notice" role="status">节点已添加。</p>
+{{else if eq .AdminNodeNotice "updated"}}<p class="settings-notice" role="status">节点已保存。</p>
+{{else if eq .AdminNodeNotice "deleted"}}<p class="settings-notice" role="status">节点已删除。</p>
+{{else if eq .AdminNodeNotice "reclassified"}}<p class="settings-notice" role="status">所选节点的分类已更新。</p>{{end}}
+{{template "form-error" .AdminNodeIssue}}
+{{if .AdminNodes}}
+<form method="post" action="/admin/forum/nodes/reclassify">
+  <div class="filter-bar">
+    <div class="form-field">
+      <label for="reclassify-category">批量移动到分类</label>
+      <select name="category_id" id="reclassify-category" required>
+        <option value="">请选择分类</option>
+        {{range .AdminNodeCategories}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+      </select>
+    </div>
+    <div class="filter-bar-actions"><button class="btn-outline-sm" type="submit">移动所选节点</button></div>
+  </div>
+<div class="admin-node-table-wrap" role="region" aria-label="节点列表" tabindex="0">
+  <table class="admin-node-table">
+    <thead>
+      <tr>
+        <th scope="col"><span class="sr-only">选择</span></th>
+        <th scope="col">ID</th>
+        <th scope="col">节点名称</th>
+        <th scope="col">Slug</th>
+        <th scope="col">分类</th>
+        <th scope="col">主题数</th>
+        <th scope="col">排序</th>
+        <th scope="col">首页聚合展示</th>
+        <th scope="col">状态</th>
+        <th scope="col">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .AdminNodes}}
+      <tr>
+        <td><input type="checkbox" name="node_id" value="{{.ID}}" aria-label="选择节点 {{.Name}}"></td>
+        <td class="admin-node-number">{{.ID}}</td>
+        <th scope="row">{{if .Public}}<a href="{{$.Site.Links.NodePath .Slug}}">{{.Name}}</a>{{else}}{{.Name}}{{end}} {{if .Official}}{{template "node-official-badge"}}{{end}}</th>
+        <td class="admin-node-slug"><code>{{.Slug}}</code></td>
+        <td class="admin-node-text">{{.Category}}</td>
+        <td class="admin-node-number">{{.TopicCount}}</td>
+        <td class="admin-node-number">{{.SortOrder}}</td>
+        <td>{{if .ShowOnHome}}展示{{else}}隐藏{{end}}</td>
+        <td><span class="node-state" data-open="{{.Public}}">{{if .Public}}开放{{else}}关闭{{end}}</span></td>
+        <td>
+          <div class="admin-node-row-actions">
+            <a class="btn-outline-sm" href="/admin/forum/nodes/{{.ID}}/edit" aria-label="编辑节点 {{.Name}}">编辑</a>
+            <a class="btn-outline-sm" href="/admin/forum/nodes/{{.ID}}/members" aria-label="管理 {{.Name}} 的成员与负责人">成员</a>
+            <a class="btn-outline-sm node-delete-link" href="/admin/forum/nodes/{{.ID}}/delete" aria-label="删除节点 {{.Name}}">删除</a>
+          </div>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+</form>
+{{else}}
+{{template "empty" "还没有节点"}}
+{{end}}
+{{end}}
+
+{{define "admin-node-form"}}
+<form class="admin-settings" method="post" enctype="multipart/form-data" action="{{.Action}}">
+  <fieldset class="settings-group" aria-labelledby="admin-page-title">
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="node-name">节点名称</label>
+        <input id="node-name" name="name" value="{{.Node.Name}}" maxlength="80" required{{if index .Errors "name"}} aria-describedby="node-name-error" aria-invalid="true"{{end}}>
+        {{with index .Errors "name"}}<p class="field-error" id="node-name-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="node-slug">Slug</label>
+        <input id="node-slug" name="slug" value="{{.Node.Slug}}" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" autocapitalize="off" spellcheck="false" required aria-describedby="node-slug-help{{if index .Errors "slug"}} node-slug-error{{end}}"{{if index .Errors "slug"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="node-slug-help">用于节点地址，例如 <code>open-source</code>。{{if .Node.ID}}修改后，旧链接会跳转到新地址。{{end}}</p>
+        {{with index .Errors "slug"}}<p class="field-error" id="node-slug-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="node-description">节点简介</label>
+        <textarea id="node-description" name="description" rows="4" maxlength="1000" aria-describedby="node-description-help{{if index .Errors "description"}} node-description-error{{end}}"{{if index .Errors "description"}} aria-invalid="true"{{end}}>{{.Node.Description}}</textarea>
+        <p class="field-hint" id="node-description-help">选填，显示在前台节点页面。</p>
+        {{with index .Errors "description"}}<p class="field-error" id="node-description-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      {{template "node-logo-field" .Logo}}
+      <div class="form-field">
+        <label for="node-category">分类</label>
+        <select id="node-category" name="category_id" required{{if index .Errors "category"}} aria-describedby="node-category-error" aria-invalid="true"{{end}}>
+          <option value="">请选择分类</option>
+          {{range .Categories}}<option value="{{.ID}}"{{if eq .ID $.Node.CategoryID}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        {{with index .Errors "category"}}<p class="field-error" id="node-category-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <h2 class="settings-row-title">官方节点</h2>
+        <label class="node-checkbox"><input type="checkbox" name="is_official" value="on" aria-describedby="node-official-help"{{if .Node.Official}} checked{{end}}>标记为官方节点</label>
+        <p class="field-hint" id="node-official-help">在节点广场和节点页面显示官方标识。节点权限沿用现有设置。</p>
+      </div>
+      <div class="form-field">
+        <h2 class="settings-row-title">首页聚合展示</h2>
+        <label class="node-checkbox"><input id="node-show-on-home" name="show_on_home" type="checkbox" aria-describedby="node-show-on-home-help" value="on"{{if .Node.ShowOnHome}} checked{{end}}>在首页显示该节点的主题</label>
+        <p class="field-hint" id="node-show-on-home-help">取消勾选后，访客仍可从节点页和搜索结果阅读这些主题。</p>
+      </div>
+      <div class="form-field">
+        <label for="node-sort-order">排序</label>
+        <input id="node-sort-order" name="sort_order" type="number" min="0" max="2147483647" step="1" value="{{.SortOrder}}" required aria-describedby="node-sort-order-help{{if index .Errors "sort_order"}} node-sort-order-error{{end}}"{{if index .Errors "sort_order"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="node-sort-order-help">数字越小越靠前。排序相同时按节点 ID 升序排列。</p>
+        {{with index .Errors "sort_order"}}<p class="field-error" id="node-sort-order-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      {{if .Node.ID}}
+      <div class="form-field">
+        <label for="node-state">状态</label>
+        <select id="node-state" name="state" aria-describedby="node-state-help{{if index .Errors "state"}} node-state-error{{end}}"{{if index .Errors "state"}} aria-invalid="true"{{end}}>
+          <option value="open"{{if .Node.Public}} selected{{end}}>开放</option>
+          <option value="closed"{{if not .Node.Public}} selected{{end}}>关闭</option>
+        </select>
+        <p class="field-hint" id="node-state-help">关闭后，前台会隐藏节点和已有主题，并暂停发帖与回复。重新开放后恢复访问。</p>
+        {{with index .Errors "state"}}<p class="field-error" id="node-state-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      {{end}}
+    </div>
+  </fieldset>
+  <div class="settings-actions admin-node-form-actions">
+    <a class="btn-outline-sm" href="/admin/forum/nodes">取消</a>
+    <button class="button button-primary" type="submit">{{if .Node.ID}}保存修改{{else}}添加节点{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{define "admin-node-delete"}}
+<form class="admin-settings" method="post" action="{{.Action}}">
+  {{template "form-error" (index .Errors "form")}}
+  <div class="settings-group admin-node-delete-copy">
+    {{if .Node.TopicCount}}
+    <p>「{{.Node.Name}}」仍有 {{.Node.TopicCount}} 个主题。请先处理这些主题，再删除节点。</p>
+    {{else if not .Errors}}
+    <p>确定删除「{{.Node.Name}}」（<code>{{.Node.Slug}}</code>）？删除后，节点及其历史地址将失效。</p>
+    {{end}}
+  </div>
+  <div class="settings-actions admin-node-form-actions">
+    <a class="btn-outline-sm" href="/admin/forum/nodes">返回节点列表</a>
+    {{if and (not .Node.TopicCount) (not .Errors)}}<button class="btn-outline-sm node-delete-link" type="submit">确认删除</button>{{end}}
+  </div>
+</form>
+{{end}}

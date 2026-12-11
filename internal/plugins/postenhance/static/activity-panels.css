@@ -1,0 +1,614 @@
+.activity-panel {
+  --activity-padding: clamp(12px, 2vw, 18px);
+  margin-block: 16px;
+  scroll-margin-block-start: calc(var(--header-h) + 12px);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.activity-panel :is(h2, h3, p, ul) { margin: 0; }
+.activity-panel :is(a, button, input):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+:is(.poll-panel, .bounty-panel) {
+  padding: var(--activity-padding);
+  border: 1px solid var(--enhancement-border);
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+:is(.poll-heading, .bounty-heading) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: 14px;
+}
+:is(.poll-heading, .bounty-heading) > div { flex: 1; min-width: 0; }
+:is(.poll-icon, .bounty-icon).icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--enhancement-bg);
+  color: var(--enhancement-text);
+}
+:is(.poll-heading, .bounty-heading) h2 { font-size: 0.9375rem; font-weight: 700; }
+:is(.poll-heading, .bounty-heading) p { margin-block-start: 3px; color: var(--text-secondary); font-size: 0.75rem; }
+:is(.poll-status, .bounty-status) {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+:is(.poll-status, .bounty-status)[data-open] { background: var(--enhancement-bg); color: var(--enhancement-text); }
+
+.bounty-amount {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--enhancement-border);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--enhancement-bg) 45%, var(--bg-elevated));
+  color: var(--enhancement-text);
+  font-weight: 650;
+}
+.bounty-amount dd {
+  margin: 0 0 0 auto;
+  text-align: end;
+}
+.bounty-amount strong {
+  font-size: clamp(1.375rem, 3vw, 1.75rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.bounty-panel .bounty-note {
+  margin-block-start: 12px;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+.bounty-reply-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  min-height: 32px;
+  margin-block-start: 6px;
+  margin-inline-start: auto;
+  color: var(--enhancement-text);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.poll-options {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.poll-option {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px clamp(9px, 1.2vw, 14px);
+  overflow: hidden;
+  border: 1px solid var(--enhancement-border);
+  border-radius: 11px;
+}
+.poll-option:has(input):hover { background: var(--bg-subtle); }
+.poll-option:is(:has(input:checked), [data-selected]) {
+  border-color: var(--enhancement-text);
+  color: var(--enhancement-text);
+}
+.poll-option:has(input:focus-visible) { outline: 2px solid var(--enhancement-text); outline-offset: 2px; }
+.poll-option:has(input:focus-visible) input { outline: none; }
+.poll-option input {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--enhancement-text);
+  cursor: pointer;
+}
+.poll-option-name { flex: 1; min-width: 0; font-weight: 550; }
+.poll-option[data-selected] .poll-option-name { font-weight: 700; }
+.poll-choice-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--enhancement-text);
+  color: var(--bg-elevated);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+label.poll-option-name::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  cursor: pointer;
+}
+.poll-option-result { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.poll-option-result span { margin-inline-start: 2px; color: var(--text-secondary); font-size: 0.75rem; }
+
+.poll-option-meter {
+  --poll-fill: var(--enhancement-bg);
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.poll-option[data-selected] .poll-option-meter {
+  --poll-fill: color-mix(in srgb, var(--enhancement-text) 11%, var(--enhancement-bg));
+}
+.poll-option-meter::-webkit-progress-bar { background: transparent; }
+.poll-option-meter::-webkit-progress-value { background: var(--poll-fill); }
+.poll-option-meter::-moz-progress-bar { background: var(--poll-fill); }
+
+.poll-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+.poll-footer-notes { min-width: 0; color: var(--text-secondary); font-size: 0.75rem; }
+.poll-footer-notes p + p { margin-block-start: 3px; }
+.poll-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.poll-actions .poll-submit { margin-inline-start: 0; }
+.poll-submit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin-inline-start: auto;
+  padding-inline: 17px;
+  border-radius: 999px;
+  background: var(--enhancement-text);
+  color: var(--bg-elevated);
+  font-weight: 650;
+  white-space: nowrap;
+}
+.poll-submit.poll-secondary {
+  background: var(--enhancement-bg);
+  color: var(--enhancement-text);
+}
+.poll-form:not(:has(input:checked)) .poll-submit {
+  background: var(--enhancement-bg);
+  color: var(--enhancement-text);
+}
+.poll-submit:hover { box-shadow: inset 0 0 0 1px var(--enhancement-text); }
+.poll-panel .poll-submit:focus-visible { outline-color: var(--enhancement-text); }
+
+.lottery-panel {
+  --lottery-action: #b51b25;
+  --lottery-prize-bg: #fae5cb;
+  --lottery-prize-fg: #803b16;
+  display: grid;
+  gap: 10px;
+  padding: var(--activity-padding);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at calc(100% - 44px) 38px, transparent 0 44px, #ffd19936 45px 52px, transparent 53px),
+    radial-gradient(circle, #ffe1b937 0.8px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(132deg, #ac4929 0%, #b5141e 38%, #c21d20 66%, #d05625 100%);
+  box-shadow: 0 9px 24px #ab251d29;
+}
+
+[data-theme="dark"] .lottery-panel {
+  --lottery-action: #a9202c;
+  --lottery-prize-bg: #432b20;
+  --lottery-prize-fg: #ffcd96;
+  background:
+    radial-gradient(circle at calc(100% - 44px) 38px, transparent 0 44px, #ffd19929 45px 52px, transparent 53px),
+    radial-gradient(circle, #ffe1b929 0.8px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(132deg, #782d20 0%, #881721 38%, #a32225 70%, #aa3b20 100%);
+  box-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] .lottery-panel {
+    --lottery-action: #a9202c;
+    --lottery-prize-bg: #432b20;
+    --lottery-prize-fg: #ffcd96;
+    background:
+      radial-gradient(circle at calc(100% - 44px) 38px, transparent 0 44px, #ffd19929 45px 52px, transparent 53px),
+      radial-gradient(circle, #ffe1b929 0.8px, transparent 1px) 0 0 / 16px 16px,
+      linear-gradient(132deg, #782d20 0%, #881721 38%, #a32225 70%, #aa3b20 100%);
+    box-shadow: none;
+  }
+}
+
+.lottery-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding-block: 1px 4px;
+}
+.lottery-heading > div { flex: 1; min-width: 0; }
+.lottery-heading-icon.icon {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #ffe0a770;
+  border-radius: 10px;
+  background: #ffe2a726;
+  color: #ffdf9f;
+}
+.lottery-heading h2 { color: #fff; font-size: 1.125rem; line-height: 1.3; }
+.lottery-heading p { margin-block-start: 2px; color: #ffeadb; font-size: 0.8125rem; }
+.lottery-status {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff4e8;
+  color: #843215;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.lottery-status[data-lottery-status]:not([data-expired]) { background: #eefaf2; color: #155e42; }
+
+.lottery-section {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.lottery-section h3 { font-size: 0.875rem; font-weight: 700; }
+.lottery-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+.lottery-overview > div { flex: 1 0 13rem; }
+.lottery-overview-stats { display: grid; gap: 4px; }
+.lottery-overview-stats strong, .lottery-purchase-note strong { color: var(--text-primary); }
+.lottery-countdown { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 5px; }
+.lottery-countdown > span {
+  display: grid;
+  min-width: 42px;
+  justify-items: center;
+  padding: 4px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+.lottery-countdown strong { color: var(--text-primary); font-size: 1.375rem; font-variant-numeric: tabular-nums; }
+
+.lottery-people { display: flex; align-items: center; gap: 6px 14px; }
+.lottery-people h3 { flex: none; }
+.lottery-people p { color: var(--text-secondary); font-size: 0.875rem; }
+.lottery-avatars { display: flex; flex-wrap: wrap; row-gap: 3px; align-items: center; padding: 0; list-style: none; }
+.lottery-avatars li + li { margin-inline-start: -5px; }
+.lottery-avatars a { display: block; border-radius: var(--avatar-radius); }
+.lottery-avatars .member-avatar { border: 2px solid var(--bg-elevated); }
+.lottery-avatars .lottery-people-extra {
+  display: grid;
+  min-width: 28px;
+  height: 28px;
+  place-items: center;
+  padding-inline: 5px;
+  border: 2px solid var(--bg-elevated);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.lottery-people-open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  margin-inline-start: auto;
+  padding-inline: 8px 4px;
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 650;
+  -webkit-tap-highlight-color: transparent;
+}
+.lottery-people-open:hover { background: var(--bg-hover); }
+
+html:has(.lottery-participant-dialog[open]) { overflow: hidden; }
+.lottery-participant-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 18px 60px #0004;
+}
+.lottery-participant-dialog[open] { display: flex; flex-direction: column; }
+.lottery-participant-dialog::backdrop { background: #0008; }
+.lottery-participant-header {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  border-block-end: 1px solid var(--border);
+}
+.lottery-participant-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lottery-participant-heading h2 { font-size: 1.125rem; line-height: 1.35; }
+.lottery-participant-heading p { color: var(--text-secondary); font-size: 0.8125rem; }
+.lottery-participant-close {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+}
+.lottery-participant-close:hover { background: var(--bg-hover); }
+.lottery-participant-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding-inline: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+  cursor: text;
+}
+.lottery-participant-search:focus-within { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+.lottery-participant-search input {
+  width: 100%;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+}
+.activity-panel .lottery-participant-search input:focus-visible { outline: none; }
+.lottery-participant-sort {
+  display: inline-flex;
+  justify-self: start;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-inset);
+}
+.lottery-participant-sort button {
+  min-height: 30px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.lottery-participant-sort button:hover { color: var(--text-primary); }
+.lottery-participant-sort button[aria-pressed="true"] { background: var(--accent); color: var(--accent-on); }
+.activity-panel .lottery-participant-sort button:focus-visible { outline-color: var(--text-primary); }
+.lottery-participant-status { padding: 18px 16px; color: var(--text-secondary); font-size: 0.875rem; }
+.lottery-participant-retry {
+  align-self: flex-start;
+  margin: 0 16px 14px;
+  min-height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+.lottery-participant-retry:hover { background: var(--bg-hover); }
+.lottery-participant-list {
+  max-height: 34rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  list-style: none;
+  counter-reset: lottery-rank;
+}
+.lottery-participant-list li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding-block: 6px;
+  counter-increment: lottery-rank;
+}
+.lottery-participant-rank {
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.lottery-participant-rank::before { content: counter(lottery-rank); }
+.lottery-participant-profile { display: flex; align-items: center; gap: 10px; min-width: 0; border-radius: 6px; }
+.lottery-participant-profile:hover strong { text-decoration: underline; }
+.lottery-participant-name { display: grid; min-width: 0; }
+.lottery-participant-profile strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
+.lottery-participant-profile small { color: var(--text-secondary); font-size: 0.75rem; }
+.lottery-participant-tickets { padding-inline-end: 8px; font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.lottery-prizes ul { margin-block-start: 5px; padding: 0; list-style: none; }
+.lottery-prizes li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 10px;
+  padding-block: 9px;
+  border-block-start: 1px solid var(--border);
+}
+.lottery-prizes li:last-child { padding-block-end: 0; }
+.lottery-prizes li > strong {
+  min-width: 0;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--lottery-prize-bg);
+  color: var(--lottery-prize-fg);
+  font-size: 0.8125rem;
+}
+.lottery-prizes li > span:not(.lottery-prize-quota) { min-width: 0; }
+.lottery-prize-quota { flex: none; margin-inline-start: auto; color: var(--text-secondary); font-size: 0.875rem; }
+
+.lottery-entry, .lottery-purchase-controls, .lottery-quantity { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lottery-entry, .lottery-purchase-controls { justify-content: space-between; }
+.lottery-entry-link { text-decoration: underline; text-underline-offset: 2px; }
+.lottery-purchase { display: grid; width: 100%; gap: 8px; }
+.lottery-purchase-note { color: var(--text-secondary); font-size: 0.875rem; }
+.lottery-purchase [data-lottery-insufficient] { color: var(--danger); font-size: 0.875rem; }
+.lottery-stepper, .lottery-quick-quantity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lottery-stepper { gap: 0; border: 1px solid var(--border-strong); border-radius: 999px; }
+.lottery-stepper input {
+  width: 56px;
+  height: 38px;
+  border: 0;
+  appearance: textfield;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: center;
+  font-weight: 700;
+}
+.lottery-stepper input::-webkit-inner-spin-button { appearance: none; }
+.lottery-stepper button { width: 34px; height: 38px; border-radius: 999px; font-size: 1.125rem; }
+.lottery-quick-quantity button {
+  min-height: 32px;
+  padding-inline: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.lottery-quick-quantity button[aria-pressed="true"] { background: var(--bg-inset); }
+:is(.lottery-stepper, .lottery-quick-quantity) button:hover:enabled { background: var(--bg-hover); }
+.lottery-button.btn-primary-sm {
+  justify-content: center;
+  min-width: 88px;
+  min-height: 40px;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--lottery-action);
+  color: #fff;
+  text-align: center;
+}
+.lottery-button.btn-primary-sm:hover { background: color-mix(in srgb, var(--lottery-action), #000 14%); }
+.lottery-button.btn-primary-sm:focus-visible { outline-color: var(--text-primary); }
+.lottery-purchase button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.packet-panel {
+  padding: var(--activity-padding);
+  border-radius: 14px;
+  background: linear-gradient(108deg, #a93208, #bc400c 70%, #c2420e);
+}
+[data-theme="dark"] .packet-panel { background: linear-gradient(108deg, #7b250c, #9d330d 70%, #aa370d); }
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] .packet-panel { background: linear-gradient(108deg, #7b250c, #9d330d 70%, #aa370d); }
+}
+.packet-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.packet-content { flex: 1 0 min(100%, 18rem); }
+.packet-content h2 { color: #fff4ea; font-size: 0.875rem; font-weight: 650; }
+.packet-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-weight: 700; }
+.packet-amount strong { font-size: clamp(2rem, 3.5vw, 2.75rem); font-variant-numeric: tabular-nums; line-height: 1.25; }
+.packet-content p:not(.packet-amount) { margin-block-start: 4px; color: #fff4ea; font-size: 0.875rem; }
+.packet-progress {
+  display: block;
+  appearance: none;
+  width: min(100%, 38rem);
+  height: 6px;
+  margin-block: 4px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffffff45;
+}
+.packet-progress::-webkit-progress-bar { border-radius: 999px; background: #ffffff45; }
+.packet-progress::-webkit-progress-value { border-radius: 999px; background: #fff8ef; }
+.packet-progress::-moz-progress-bar { border-radius: 999px; background: #fff8ef; }
+.packet-entry:empty { display: none; }
+.packet-status, .packet-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: #ffffff25;
+  color: #fff;
+  font-weight: 700;
+}
+.packet-button { background: #fff5e9; color: #8e2b0c; }
+.packet-button:hover { background: #ffe3cc; }
+.packet-button:focus-visible { outline-color: #fff; }
+
+.packet-reply-claim {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid #fbdada;
+  border-radius: 999px;
+  background: #fff2f2;
+  color: #a32626;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.packet-reply-claim .icon { --icon-size: 13px; }
+.packet-reply-best {
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: #ffe89b;
+  color: #795007;
+  font-size: 11px;
+  white-space: nowrap;
+}
+[data-theme="dark"] .packet-reply-claim { border-color: #652f35; background: #3c1d22; color: #ffb3af; }
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] .packet-reply-claim { border-color: #652f35; background: #3c1d22; color: #ffb3af; }
+}
+[data-theme="dark"] .packet-reply-best { background: #574015; color: #ffe199; }
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] .packet-reply-best { background: #574015; color: #ffe199; }
+}

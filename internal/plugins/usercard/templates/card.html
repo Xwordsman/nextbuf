@@ -1,0 +1,163 @@
+{{define "admin-user-card"}}
+{{if .PluginSettingsSaved}}<p class="settings-notice" role="status">用户卡片设置已保存。</p>{{end}}
+{{template "form-error" .UserCardSettingError}}
+{{$s := .Site.UserCard}}
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/user-card">
+  <fieldset class="settings-group" aria-labelledby="user-card-display">
+    <div class="settings-row">
+      <h2 class="settings-row-title" id="user-card-display">用户卡片</h2>
+      <div class="settings-fields">
+        <label class="settings-check"><input type="checkbox" name="enabled"{{if .Site.UserCardEnabled}} checked{{end}}> 启用用户卡片</label>
+        <label class="form-field">悬停延时（毫秒）<input type="number" name="hover_delay" min="50" max="2000" value="{{$s.HoverMS}}" required></label>
+        <label class="form-field">离开延时（毫秒）<input type="number" name="leave_delay" min="50" max="2000" value="{{$s.LeaveMS}}" required></label>
+        <label class="settings-check"><input type="checkbox" name="show_bio"{{if not $s.HideSignature}} checked{{end}}> 显示签名</label>
+        <label class="settings-check"><input type="checkbox" name="show_stats"{{if not $s.HideStats}} checked{{end}}> 显示统计</label>
+        <label class="settings-check"><input type="checkbox" name="show_trust_level"{{if not $s.HideLevel}} checked{{end}}> 显示信任等级</label>
+        <label class="settings-check"><input type="checkbox" name="show_follow_btn"{{if not $s.HideFollow}} checked{{end}}> 显示关注按钮</label>
+        <label class="settings-check"><input type="checkbox" name="show_message_btn"{{if not $s.HideMessage}} checked{{end}}> 显示私信按钮</label>
+        <p class="field-hint">在主题列表和详情页悬停作者名或参与者头像时展示会员名片。</p>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+{{end}}
+
+{{define "user-card-content"}}
+<div data-user-card-content>
+  <div class="member-card-identity">
+    <a class="member-card-avatar" href="{{.ProfileURL}}" aria-label="{{.Profile.Name}}的个人主页">
+      {{template "member-avatar" (verifiedAvatar (memberAvatar .Username .Profile.Name .Profile.Avatar 68 "" .Appearance.Frame .Online) .VerificationAvatar true)}}
+    </a>
+    <div class="member-card-details">
+      <div class="member-card-name-row">
+        <a class="member-card-name" href="{{.ProfileURL}}" data-shop-tone="{{.Appearance.Color}}">
+          <span class="member-card-name-text">{{.Profile.Name}}</span>
+          {{template "verification-linked-mark" .Profile.Verification}}
+        </a>
+        {{if .Profile.AIAgent}}{{template "ai-agent-badge"}}{{end}}
+      </div>
+      <a class="member-card-handle" href="{{.ProfileURL}}">@{{.Username}}</a>
+      <div class="member-card-meta">
+        {{template "member-uid" (memberUID .Profile.ID .Appearance.Marked)}}
+        {{if not .Settings.HideLevel}}{{template "author-trust-level" .Profile}}{{end}}
+        {{if .Appearance.Number}}<span class="member-card-chip">靓号 #{{.Appearance.Number}}</span>{{end}}
+        {{if .Profile.Title}}<span class="profile-title" data-title-style="{{.Profile.Style}}">{{.Profile.Title}}</span>{{end}}
+      </div>
+    </div>
+  </div>
+  {{template "member-restriction-notice" (.Profile.RestrictionNotice .Time)}}
+  {{template "verification-detail" .Profile.Verification}}
+  {{with .Details.Signature}}<p class="member-card-signature">{{template "icon-quote"}}<span>{{.}}</span></p>{{end}}
+  {{if or .JoinedDate .LastActiveDate}}
+  <div class="member-card-dates">
+    {{with .Profile.RegisteredAt}}<span class="member-card-date">{{template "icon-calendar"}}<span>加入社区 <time datetime="{{dateTime .}}">{{$.JoinedDate}}</time></span></span>{{end}}
+    {{with .Details.LastActive}}<span class="member-card-date">{{template "icon-pulse"}}<span>最后活跃 <time datetime="{{dateTime .}}" title="{{$.LastActiveTitle}}">{{$.LastActiveDate}}</time></span></span>{{end}}
+  </div>
+  {{end}}
+  {{if not .Settings.HideStats}}<ul class="member-card-stats" aria-label="社区统计">
+    <li><a href="{{.ProfileURL}}"><strong>{{.Details.Topics}}</strong> <span>主题</span></a></li>
+    <li><a href="{{.RepliesURL}}"><strong>{{.Details.Replies}}</strong> <span>回复</span></a></li>
+    <li><a href="{{.FollowingURL}}"><strong>{{.Follows.FollowingCount}}</strong> <span>关注</span></a></li>
+    <li><a href="{{.FollowersURL}}"><strong>{{.Follows.FollowerCount}}</strong> <span>粉丝</span></a></li>
+  </ul>{{end}}
+  {{if or .ShowActions .BlackhouseURL}}
+  <div class="member-card-actions">
+    {{if .ShowActions}}
+    {{if not .Settings.HideFollow}}{{if .FollowLogin}}
+    <a class="member-card-action member-card-follow" href="{{.FollowLogin}}">{{template "icon-plus"}} 关注</a>
+    {{else if .CanFollow}}
+    <form method="post" action="{{.RelationshipURL}}" data-member-card-relationship>
+      <input type="hidden" name="action" value="follow">
+      <input type="hidden" name="enabled" value="{{not .Follows.ViewerFollows}}">
+      <button class="member-card-action member-card-follow{{if .Follows.ViewerFollows}} is-following{{end}}" type="submit" data-card-control="follow"{{if .Follows.ViewerFollows}} title="取消关注"{{end}}>
+        {{if .Follows.ViewerFollows}}{{template "icon-check"}} 已关注{{else}}{{template "icon-plus"}} 关注{{end}}
+      </button>
+    </form>
+    {{else}}<button class="member-card-action member-card-follow" type="button" disabled>{{template "icon-plus"}} 关注</button>{{end}}{{end}}
+    {{if not .Settings.HideMessage}}{{if .MessageURL}}<a class="member-card-action member-card-icon-action" href="{{.MessageURL}}" data-private-open="peer" aria-label="私信" title="私信">{{template "icon-mail"}}</a>
+    {{else}}<button class="member-card-action member-card-icon-action" type="button" aria-label="私信" title="私信" disabled>{{template "icon-mail"}}</button>{{end}}{{end}}
+    {{if .GiftURL}}<a class="member-card-action member-card-icon-action" href="{{.GiftURL}}" aria-label="赠送{{.PointsName}}" title="赠送{{.PointsName}}" aria-haspopup="dialog" data-card-gift>{{template "icon-coin"}}</a>
+    {{else}}<button class="member-card-action member-card-icon-action" type="button" aria-label="赠送{{.PointsName}}" title="赠送{{.PointsName}}" disabled>{{template "icon-coin"}}</button>{{end}}
+    {{end}}
+    <button class="member-card-action member-card-icon-action" type="button" popovertarget="member-card-menu" data-card-control="block" aria-label="更多" title="更多">{{template "icon-more"}}</button>
+    <div class="member-card-menu" id="member-card-menu" popover="auto">
+      {{if .ShowActions}}{{if .BlockLogin}}<a href="{{.BlockLogin}}">{{template "icon-block" .}} 屏蔽该用户</a>
+      {{else}}
+      <form method="post" action="{{.RelationshipURL}}" data-member-card-relationship>
+        <input type="hidden" name="action" value="block">
+        <input type="hidden" name="enabled" value="{{not .Follows.ViewerBlocks}}">
+        <button type="submit">{{template "icon-block" .}} {{if .Follows.ViewerBlocks}}解除屏蔽{{else}}屏蔽该用户{{end}}</button>
+      </form>
+      {{end}}{{end}}
+      {{with .BlackhouseURL}}<a href="{{.}}" data-blackhouse-manage>{{template "icon-block"}} 小黑屋处罚</a>{{end}}
+    </div>
+  </div>
+  <p class="member-card-status" role="status" data-card-status></p>
+  {{if .GiftURL}}
+  <template data-card-gift-dialog>
+    <dialog class="member-account-dialog member-gift-dialog" aria-labelledby="member-gift-title">
+      <header class="thread-report-heading">
+        <h2 id="member-gift-title">赠送{{.PointsName}}给 {{.Profile.Name}}</h2>
+        <button class="reply-action" type="button" aria-label="关闭" data-gift-close>{{template "icon-close"}}</button>
+      </header>
+      <p data-gift-status role="status">正在加载赠送表单…</p>
+      <a class="button button-primary" data-gift-login hidden>登录</a>
+      <div data-gift-panel></div>
+    </dialog>
+  </template>
+  {{end}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "user-card-gift"}}
+{{$gift := .UserCardGift}}
+<section class="panel single-panel" aria-labelledby="user-card-gift-title">
+  <h1 id="user-card-gift-title">赠送{{.Site.Points.Name}}给 <a href="{{$gift.ProfileURL}}">{{$gift.Recipient}}</a></h1>
+  {{template "user-card-gift-content" .}}
+</section>
+{{end}}
+
+{{define "user-card-gift-content"}}
+{{$gift := .UserCardGift}}
+{{$unit := .Site.Points.Name}}
+<div data-gift-content data-balance="{{.User.PointBalance}}">
+  {{if $gift.Sent}}
+  <p class="settings-notice" role="status" tabindex="-1" data-gift-result>已向 {{$gift.Recipient}} 赠送 {{$gift.Sent}} {{$unit}}。{{if $gift.Fee}}另付手续费 {{$gift.Fee}} {{$unit}}。{{end}}</p>
+  <div class="member-account-actions">
+    <a class="button" href="/preferences/points">查看{{$unit}}明细</a>
+    {{if $gift.Dialog}}<button class="button button-primary" type="button" data-gift-close>完成</button>
+    {{else}}<a class="button button-primary" href="{{$gift.ProfileURL}}">返回个人主页</a>{{end}}
+  </div>
+  {{else}}
+  <p class="field-hint" id="user-card-gift-hint">当前余额 {{.User.PointBalance}} {{$unit}}。单笔可赠送 1 至 100 万 {{$unit}}。{{if $gift.FeePercent}}另收 {{$gift.FeePercent}}% 手续费，向下取整。{{else}}免手续费。{{end}}</p>
+  {{if $gift.Error}}<p id="user-card-gift-error" class="form-error member-gift-error" role="alert" tabindex="-1" data-gift-result>{{$gift.Error}}</p>{{end}}
+  <form method="post" action="{{$gift.ActionURL}}" class="member-gift-form" data-gift-form>
+    <input type="hidden" name="request_key" value="{{$gift.Key}}">
+    <input type="hidden" name="fee_percent" value="{{$gift.FeePercent}}">
+    <div class="form-field">
+      <label for="user-card-gift-amount">赠送数量</label>
+      <input id="user-card-gift-amount" type="number" name="amount" min="1" max="{{$gift.Max}}" value="{{$gift.Amount}}" required aria-describedby="user-card-gift-hint{{if $gift.Error}} user-card-gift-error{{end}}">
+    </div>
+    <div class="form-field">
+      <label for="user-card-gift-note">附言 <span class="field-hint">（可选）</span></label>
+      <textarea id="user-card-gift-note" name="note" rows="2" maxlength="{{$gift.MaxNote}}" aria-describedby="user-card-gift-note-hint">
+{{$gift.Note}}</textarea>
+      <p class="field-hint" id="user-card-gift-note-hint">双方可在{{$unit}}明细中查看。</p>
+    </div>
+    {{if $gift.Dialog}}
+    <p class="member-gift-summary" data-gift-summary hidden>
+      <span>手续费 <strong data-gift-fee></strong> {{$unit}}</span>
+      <span>合计扣除 <strong data-gift-total></strong> {{$unit}}</span>
+    </p>
+    {{end}}
+    <div class="member-account-actions">
+      {{if $gift.Dialog}}<button class="button" type="button" data-gift-close>取消</button>
+      {{else}}<a class="button" href="{{$gift.ProfileURL}}">取消</a>{{end}}
+      <button class="button button-primary" type="submit">确认赠送</button>
+    </div>
+  </form>
+  {{end}}
+</div>
+{{end}}

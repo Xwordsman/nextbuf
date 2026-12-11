@@ -1,0 +1,266 @@
+{{define "verification-image" -}}
+<img class="verification-image" src="{{.ImageURL}}" width="20" height="20" alt="" draggable="false">
+{{- end}}
+
+{{define "verification-description" -}}
+{{.Label}}{{with .Title}}，{{.}}{{end}}{{with .Organization}}，{{.}}{{end}}
+{{- end}}
+
+{{define "verification-tooltip" -}}
+<span class="verification-tooltip" aria-hidden="true">
+  <span class="verification-tooltip-label">{{.Label}}</span>
+  {{with .Title}}<span>{{.}}</span>{{end}}
+  {{with .Organization}}<span>{{.}}</span>{{end}}
+</span>
+{{- end}}
+
+{{define "verification-mark" -}}
+{{if .ImageURL}}<span class="verification-mark" data-verification-kind="{{.Kind}}" role="img" aria-label="{{template "verification-description" .}}" tabindex="0">
+  {{template "verification-image" .}}
+  {{template "verification-tooltip" .}}
+</span>{{end}}
+{{- end}}
+
+{{define "verification-linked-mark" -}}
+{{if .ImageURL}}<span class="verification-mark verification-linked-mark" data-verification-kind="{{.Kind}}" role="img" aria-label="{{template "verification-description" .}}">
+  {{template "verification-image" .}}
+  {{template "verification-tooltip" .}}
+</span>{{end}}
+{{- end}}
+
+{{define "verification-avatar-mark" -}}
+{{if .ImageURL}}<span class="verification-mark verification-avatar-mark" data-verification-kind="{{.Kind}}" role="img" aria-label="{{template "verification-description" .}}">
+  {{template "verification-image" .}}
+  {{template "verification-tooltip" .}}
+</span>{{end}}
+{{- end}}
+
+{{define "verification-detail" -}}
+{{if .ImageURL}}<div class="verification-detail" data-verification-kind="{{.Kind}}">
+  {{template "verification-mark" .}}
+  <div class="verification-detail-text">
+    <span class="verification-detail-label">{{.Label}}</span>
+    {{with .Title}}<span class="verification-detail-title">{{.}}</span>{{end}}
+    {{with .Organization}}<span class="verification-detail-organization">{{.}}</span>{{end}}
+  </div>
+</div>{{end}}
+{{- end}}
+
+{{define "verification-nav"}}
+<nav class="verification-nav" aria-label="身份认证导航">
+  <a href="{{verificationPath}}"{{if eq .Kind "verification"}} aria-current="page"{{end}}>认证中心</a>
+  <a href="{{verificationDirectoryPath}}"{{if eq .Kind "verification-directory"}} aria-current="page"{{end}}>认证会员</a>
+  {{if .User.ID}}<a href="{{verificationRecordsPath}}"{{if eq .Kind "verification-records"}} aria-current="page"{{end}}>我的认证记录</a>{{end}}
+</nav>
+{{end}}
+
+{{define "verification"}}
+{{$form := .Verification}}
+<div class="verification-page">
+  {{template "verification-nav" .}}
+  <header class="verification-hero">
+    <div>
+      <h1>身份认证中心</h1>
+      <p>验证个人或机构身份，获得公开认证标识，让社区成员更容易识别你的身份。</p>
+      {{if not $form.ApplyIssue}}<a class="button button-primary" href="{{verificationApplyPath}}">{{if .User.ID}}申请认证{{else}}登录后申请{{end}}</a>
+      {{else if .User.ID}}<a class="button button-primary" href="{{verificationRecordsPath}}">查看认证记录</a>{{end}}
+    </div>
+    <span class="verification-hero-icon icon ti-certificate" aria-hidden="true"></span>
+  </header>
+
+  <div class="verification-layout">
+    <div class="verification-stack">
+      <section class="verification-panel verification-status" aria-labelledby="verification-status-heading">
+        <span class="verification-section-icon icon ti-file-check" aria-hidden="true"></span>
+        <div>
+          <h2 id="verification-status-heading">我的认证状态</h2>
+          {{if not .User.ID}}<p>登录后可查看自己的认证状态及审核结果。</p>
+          {{else if $form.Record.Status}}
+          <p><span class="verification-status-label" data-status="{{$form.Record.Status}}">{{$form.Record.StatusLabel}}</span> {{with $form.Record.Title}}{{.}}{{end}}</p>
+          {{with $form.Record.ReviewNote}}<p class="verification-review-note">{{.}}</p>{{end}}
+          {{else}}<p>你还没有认证记录。</p>{{end}}
+          {{with $form.ApplyIssue}}<p class="verification-review-note">{{.}}</p>{{end}}
+        </div>
+      </section>
+
+      <section class="verification-panel" aria-labelledby="verification-types-heading">
+        <h2 id="verification-types-heading">认证类型</h2>
+        <div class="verification-types">
+          {{range $form.Types}}
+          <article class="verification-type">
+            {{template "verification-image" .}}
+            <h3>{{.Label}}</h3>
+            <p>{{if eq .Kind "personal"}}适合使用个人身份参与社区的会员。{{else if eq .Kind "organization"}}适合代表企业、团队或其他机构的账号。{{else}}适合使用官方身份发布信息的账号。{{end}}</p>
+            {{if not $form.ApplyIssue}}<a href="{{verificationApplyPath}}?kind={{.Kind}}">申请<span class="verification-sr-only">{{.Label}}</span>{{template "icon-next"}}</a>{{end}}
+          </article>
+          {{end}}
+        </div>
+      </section>
+
+      <section class="verification-panel" aria-labelledby="verification-display-heading">
+        <h2 id="verification-display-heading">认证展示</h2>
+        <ul class="verification-display">
+          <li><span class="verification-section-icon icon ti-certificate" aria-hidden="true"></span><div><h3>身份与公开头衔</h3><p>通过认证后，个人主页显示认证类型和公开头衔。社区可配置在主题、回复和用户卡片中显示标识。</p></div></li>
+          <li><span class="verification-section-icon icon ti-award" aria-hidden="true"></span><div><h3>认证会员名录</h3><p>其他会员可以从名录查看公开身份并访问个人主页。</p></div></li>
+        </ul>
+      </section>
+    </div>
+
+    <aside class="verification-stack" aria-label="认证相关信息">
+      {{template "verification-requirements" .}}
+      <section class="verification-panel" aria-labelledby="verification-members-heading">
+        <div class="verification-panel-heading">
+          <h2 id="verification-members-heading">最近认证会员</h2>
+          <a href="{{verificationDirectoryPath}}">查看全部{{template "icon-next"}}</a>
+        </div>
+        {{template "verification-member-list" .}}
+      </section>
+    </aside>
+  </div>
+</div>
+{{end}}
+
+{{define "verification-requirements"}}
+<section class="verification-panel" aria-labelledby="verification-requirements-heading">
+  <h2 id="verification-requirements-heading">申请须知</h2>
+  <dl class="verification-requirements">
+    <div><dt>申请状态</dt><dd>{{if .Site.Verification.ApplicationsOpen}}接受申请{{else}}暂停申请{{end}}</dd></div>
+    <div><dt>信任等级</dt><dd>{{if .Site.Verification.MinTrust}}TL{{.Site.Verification.MinTrust}} 及以上{{else}}不限等级{{end}}</dd></div>
+    <div><dt>申请费用</dt><dd>{{if .Site.Verification.Fee}}{{.Site.Verification.Fee}} {{.Site.Points.Name}}{{else}}免费{{end}}</dd></div>
+  </dl>
+  <p class="verification-review-note">请提交真实有效的材料。证件和联系方式仅供后台核验，审核结果可在认证记录和站内通知中查看。</p>
+  {{if .Site.Verification.Fee}}<p class="verification-review-note">费用在提交时扣除，申请驳回或撤回时费用保留。</p>{{end}}
+</section>
+{{end}}
+
+{{define "verification-apply"}}
+{{$form := .Verification}}
+<div class="verification-page">
+  {{template "verification-nav" .}}
+  <div class="verification-layout">
+  <section class="verification-panel verification-form-panel">
+  <h1>申请身份认证</h1>
+  {{template "form-error" $form.Error}}
+  {{if $form.ApplyIssue}}
+  <p class="verification-review-note" role="status">{{$form.ApplyIssue}}</p>
+  {{if $form.Record.Status}}<a class="btn-outline-sm" href="{{verificationRecordsPath}}">查看认证记录</a>{{end}}
+  {{else}}
+  <nav class="verification-form-types" aria-label="认证类型">
+    {{range $form.Types}}
+    <a class="btn-outline-sm" href="{{verificationApplyPath}}?kind={{.Kind}}"{{if eq .Kind $form.Input.Kind}} aria-current="page"{{end}}>{{.Label}}</a>
+    {{end}}
+  </nav>
+  {{$organization := eq $form.Input.Kind "organization"}}
+  <form method="post" action="{{verificationPath}}" enctype="multipart/form-data" class="admin-settings">
+    <input type="hidden" name="action" value="apply">
+    <input type="hidden" name="fee" value="{{.Site.Verification.Fee}}">
+    <input type="hidden" name="kind" value="{{$form.Input.Kind}}">
+    <div class="form-field"><label for="verification-title">公开头衔</label><input id="verification-title" name="title" maxlength="30" value="{{$form.Input.Title}}" required></div>
+    <fieldset class="settings-group">
+      <legend>核验材料</legend>
+      <div class="settings-fields">
+        <div class="form-field"><label for="verify-legal-name">{{if $organization}}机构主体名称{{else}}真实姓名{{end}}</label><input id="verify-legal-name" name="legal_name" maxlength="120" value="{{$form.Input.Evidence.LegalName}}" required></div>
+        <div class="form-field"><label for="verify-document-number">{{if $organization}}社会信用代码或注册登记号{{else}}身份证号码{{end}}</label><input id="verify-document-number" name="document_number" maxlength="{{if $organization}}64{{else}}18{{end}}" autocomplete="off" required></div>
+        {{if $organization}}
+        <div class="form-field"><label for="verify-license">营业执照或机构资质</label><input id="verify-license" name="license" type="file" accept="image/jpeg,image/png,image/webp" required></div>
+        <div class="form-field"><label for="verify-authorization">授权委托书（选填）</label><input id="verify-authorization" name="authorization" type="file" accept="image/jpeg,image/png,image/webp"></div>
+        {{else}}
+        <div class="form-field"><label for="verify-identity-front">身份证人像面</label><input id="verify-identity-front" name="identity-front" type="file" accept="image/jpeg,image/png,image/webp" required></div>
+        <div class="form-field"><label for="verify-identity-back">身份证国徽面</label><input id="verify-identity-back" name="identity-back" type="file" accept="image/jpeg,image/png,image/webp" required></div>
+        {{end}}
+        <div class="form-field"><label for="verify-contact">联系方式（选填）</label><input id="verify-contact" name="contact" maxlength="120" value="{{$form.Input.Evidence.Contact}}"></div>
+        <p class="field-hint">证件图片支持 JPG、PNG 或 WebP，每张最多 5 MB。证件及联系方式仅供后台核验。{{if $organization}}机构名称会随认证头衔公开。{{end}}</p>
+      </div>
+    </fieldset>
+    <div class="form-field"><label for="verify-materials">申请说明</label><textarea id="verify-materials" name="materials" rows="5" maxlength="3000" required aria-describedby="verify-materials-hint">{{$form.Input.Materials}}</textarea>
+    <p class="field-hint" id="verify-materials-hint">说明申请原因，可附用于核验的网页地址。此项仅管理员可在审核页查看。</p></div>
+    <div class="settings-actions verification-form-actions">
+      <a class="btn-outline-sm" href="{{verificationPath}}">取消</a>
+      <button class="button button-primary" type="submit">提交申请</button>
+    </div>
+  </form>
+  {{end}}
+  </section>
+  <aside class="verification-stack" aria-label="申请相关信息">{{template "verification-requirements" .}}</aside>
+  </div>
+</div>
+{{end}}
+
+{{define "verification-directory"}}
+<div class="verification-page">
+  {{template "verification-nav" .}}
+  <section class="verification-panel verification-directory">
+    <h1>认证会员</h1>
+    {{with .Verification.Members}}<p class="verification-review-note">共 {{(index . 0).Total}} 位会员</p>{{end}}
+    {{template "verification-member-list" .}}
+    {{template "plugin-pages" .FeedPages}}
+  </section>
+</div>
+{{end}}
+
+{{define "verification-member-list"}}
+  {{if .Verification.Members}}
+  <ul class="verification-member-list">
+    {{range .Verification.Members}}
+    <li class="verification-member">
+      <a class="member-card-avatar" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}} aria-label="{{.Name}}的个人主页">
+        {{template "member-avatar" (memberAvatar .Username .Name .AvatarKey 40 "" "")}}
+      </a>
+      <div class="verification-member-details">
+        <a class="verification-member-identity" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+          <span class="verification-member-name">{{.Name}}</span>
+          <span class="profile-handle">@{{.Username}}</span>
+        </a>
+        {{template "verification-detail" .Badge}}
+      </div>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}<p class="verification-review-note">暂无认证会员。</p>{{end}}
+{{end}}
+
+{{define "verification-member-records"}}
+<div class="verification-page">
+  {{template "verification-nav" .}}
+  <div class="verification-panel">
+    <h1>我的认证记录</h1>
+    {{with .Verification.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+    {{template "form-error" .Verification.Error}}
+    {{template "verification-records" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "verification-identity-fields"}}
+{{$input := .Verification.Input}}
+<div class="form-field"><label for="verification-kind">认证类型</label><select id="verification-kind" name="kind">
+  <option value="personal"{{if eq $input.Kind "personal"}} selected{{end}}>个人认证</option>
+  <option value="organization"{{if eq $input.Kind "organization"}} selected{{end}}>机构认证</option>
+  {{if .AdminPage}}<option value="official"{{if eq $input.Kind "official"}} selected{{end}}>官方认证</option>{{end}}
+</select></div>
+<div class="form-field"><label for="verification-title">公开头衔</label><input id="verification-title" name="title" maxlength="60" value="{{$input.Title}}" required></div>
+<div class="form-field"><label for="verification-organization">机构名称</label><input id="verification-organization" name="organization" maxlength="120" value="{{$input.Organization}}" aria-describedby="verification-organization-hint"><p class="field-hint" id="verification-organization-hint">机构认证必填。通过后公开展示。</p></div>
+{{end}}
+
+{{define "verification-records"}}
+<section aria-label="认证记录">
+  {{if .Verification.Records}}
+  <div class="admin-node-table-wrap" role="region" aria-label="认证记录列表" tabindex="0">
+    <table class="admin-user-table admin-plugin-table">
+      <thead><tr><th scope="col">认证</th><th scope="col">状态</th><th scope="col">时间</th><th scope="col">操作</th></tr></thead>
+      <tbody>{{range .Verification.Records}}<tr>
+        <th scope="row">{{.Title}}<div class="admin-topic-meta">{{.Badge.Label}}{{with .Organization}} · {{.}}{{end}}</div></th>
+        <td>{{.StatusLabel}}{{with .ReviewNote}}<div class="field-hint">{{.}}</div>{{end}}</td>
+        <td><time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Absolute .CreatedAt}}</time></td>
+        <td>{{if eq .Status "pending"}}<form method="post" action="{{verificationPath}}"><input type="hidden" name="id" value="{{.ID}}"><button class="btn-outline-sm" name="action" value="withdraw">撤回</button></form>{{else}}—{{end}}</td>
+      </tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{if .FeedPages}}<nav class="pagination" aria-label="认证记录分页">{{range .FeedPages}}
+    {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+    {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+    {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}</nav>{{end}}
+  {{else}}<p class="empty-state">暂无认证记录。</p>{{end}}
+</section>
+{{end}}

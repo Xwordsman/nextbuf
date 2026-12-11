@@ -1,0 +1,141 @@
+{{define "checkin-dialog"}}
+<dialog class="checkin-dialog" id="checkin-dialog" aria-labelledby="checkin-dialog-title" data-checkin-dialog>
+  <header class="checkin-heading">
+    <h2 id="checkin-dialog-title">{{template "icon-calendar"}} 每日签到</h2>
+    <form method="dialog"><button class="checkin-close" aria-label="关闭签到" title="关闭" autofocus>{{template "icon-close"}}</button></form>
+  </header>
+  <p class="checkin-message" role="status" data-checkin-status hidden></p>
+  <div class="checkin-contents" data-checkin-outlet></div>
+</dialog>
+{{end}}
+
+{{define "checkin"}}
+<section class="checkin-page" aria-labelledby="checkin-page-title">
+  <header class="checkin-heading"><h1 id="checkin-page-title">{{template "icon-calendar"}} 每日签到</h1></header>
+  {{template "checkin-content" .}}
+  {{if not .CheckIn.RankOrder}}
+  <section class="checkin-body checkin-monthly-ranks" aria-labelledby="checkin-monthly-title">
+    <h2 id="checkin-monthly-title">{{.CheckIn.Label}}签到榜</h2>
+    {{if .CheckIn.MonthlyRanks}}
+    <ol class="checkin-ranks" role="list">
+      {{range .CheckIn.MonthlyRanks}}
+      <li>
+        <span class="checkin-rank-position"><span class="sr-only">第 </span>{{.Position}}<span class="sr-only"> 名</span></span>
+        <a class="checkin-rank-user" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>{{template "member-avatar" (memberAvatar .Username .Name .Avatar 36 "" "")}}<span>{{.Name}}</span></a>
+        <span class="checkin-rank-value">{{.Days}} 天</span>
+      </li>
+      {{end}}
+    </ol>
+    {{else}}<p class="checkin-empty">本月还没有签到记录。</p>{{end}}
+  </section>
+  {{end}}
+</section>
+{{end}}
+
+{{define "checkin-content"}}
+{{$data := .CheckIn}}
+{{$todayRank := $data.RankURL "time"}}
+{{if .Site.Points.Enabled}}{{$todayRank = $data.RankURL "reward"}}{{end}}
+<div class="checkin-contents" data-checkin-content>
+  <div class="checkin-toolbar">
+    <nav class="checkin-tabs" aria-label="签到视图">
+      <a href="{{$data.MyURL}}" data-checkin-nav="my"{{if not $data.RankOrder}} aria-current="page"{{end}}>我的签到</a>
+      <a href="{{$todayRank}}" data-checkin-nav="rank"{{if $data.RankOrder}} aria-current="page"{{end}}>签到排行</a>
+    </nav>
+    {{if and .User.ID .Site.Points.Enabled}}<a class="checkin-balance" href="/preferences/points" title="查看{{.Site.Points.Name}}明细">我的{{.Site.Points.Name}} <strong data-point-balance>{{.User.PointBalance}}</strong></a>{{end}}
+  </div>
+  {{if $data.RankOrder}}
+  <div class="checkin-body" data-checkin-body>
+    {{template "checkin-rankings" .}}
+  </div>
+  {{else}}
+  <div class="checkin-body" data-checkin-body>
+    <section class="checkin-today" aria-labelledby="checkin-state-title">
+      <h2 id="checkin-state-title"{{if $data.Member.Today}} class="is-checked"{{end}}>{{if not .User.ID}}每日签到{{else if $data.Member.Today}}今日已签到{{else}}今日未签到{{end}}</h2>
+      <p>今日已有 <strong>{{$data.TodayCount}}</strong> 位用户签到</p>
+      {{if not .User.ID}}<a class="button button-primary checkin-claim" href="{{authURL "/login" $data.MyURL}}">登录签到</a>
+      {{else if $data.Member.Today}}<button class="button checkin-claim" disabled>今日已签到（已连签{{$data.Member.Streak}}天）</button>
+      {{else if .User.Silenced}}<button class="button checkin-claim" disabled>禁言期间暂停签到</button>
+      {{else}}
+      <form class="checkin-claim-form" method="post" action="{{$data.MyURL}}" data-checkin-claim>
+        <input type="hidden" name="day" value="{{$data.Day}}">
+        <input type="hidden" name="mode" value="manual">
+        <button class="button button-primary checkin-claim" type="submit">立即签到</button>
+        {{if $data.HasShopCard}}<label><input type="checkbox" name="shop_card" value="yes"> 使用签到双倍卡</label>{{end}}
+      </form>
+      {{end}}
+      {{with $data.Notice}}<p class="checkin-notice" role="status" data-checkin-notice tabindex="-1">{{.}}{{if and (eq . "签到成功。") $data.Member.TodayAward}}获得 {{$data.Member.TodayAward}} {{$.Site.Points.Name}}{{end}}</p>{{end}}
+    </section>
+    <div class="checkin-divider" aria-hidden="true">{{if $data.Next}}签到记录{{else}}本月记录{{end}}</div>
+    <section aria-labelledby="checkin-calendar-title">
+      <div class="checkin-month-bar">
+        <h3 id="checkin-calendar-title" tabindex="-1">{{$data.Label}}</h3>
+        <nav class="checkin-month-nav" aria-label="选择月份">
+          {{with $data.Previous}}<a href="{{.}}" data-checkin-nav="prev-month">上月</a>{{else}}<span aria-disabled="true">上月</span>{{end}}
+          <a href="{{$data.Current}}" data-checkin-nav="current-month">今天</a>
+          {{with $data.Next}}<a href="{{.}}" data-checkin-nav="next-month">下月</a>{{else}}<span aria-disabled="true">下月</span>{{end}}
+        </nav>
+      </div>
+      <div class="checkin-calendar">
+        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+        {{range $data.Cells}}
+        <span class="checkin-day{{if .Checked}} is-checked{{end}}{{if .OtherMonth}} is-other-month{{end}}"{{if .OtherMonth}} aria-hidden="true"{{end}}{{if .Today}} aria-current="date"{{end}}>
+          <span>{{.Day}}</span>{{if .Checked}}{{template "icon-check"}}<span class="sr-only">日，已签到</span>{{end}}
+        </span>
+        {{end}}
+      </div>
+    </section>
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "checkin-rankings"}}
+{{$data := .CheckIn}}
+{{$todayRank := $data.RankURL "time"}}
+{{if .Site.Points.Enabled}}{{$todayRank = $data.RankURL "reward"}}{{end}}
+<div class="checkin-rank-toolbar">
+  <nav class="checkin-rank-tabs" aria-label="排行类型">
+    <a href="{{$todayRank}}" data-checkin-nav="today-rank"{{if not $data.IsStreakRank}} aria-current="page"{{end}}>今日排行</a>
+    <a href="{{$data.RankURL "streak"}}" data-checkin-nav="streak-rank"{{if $data.IsStreakRank}} aria-current="page"{{end}}>连续签到</a>
+  </nav>
+  {{if .Site.Points.Enabled}}
+  <nav class="checkin-rank-sort" aria-label="排行排序">
+    {{if $data.IsStreakRank}}
+    <a href="{{$data.RankURL "streak"}}" data-checkin-nav="streak"{{if eq $data.RankOrder "streak"}} aria-current="page"{{end}}>按连签</a>
+    <a href="{{$data.RankURL "balance"}}" data-checkin-nav="balance"{{if eq $data.RankOrder "balance"}} aria-current="page"{{end}}>按{{.Site.Points.Name}}</a>
+    {{else}}
+    <a href="{{$data.RankURL "reward"}}" data-checkin-nav="reward"{{if eq $data.RankOrder "reward"}} aria-current="page"{{end}}>按奖励</a>
+    <a href="{{$data.RankURL "time"}}" data-checkin-nav="time"{{if eq $data.RankOrder "time"}} aria-current="page"{{end}}>按时间</a>
+    {{end}}
+  </nav>
+  {{end}}
+</div>
+{{if $data.Ranks}}
+<ol class="checkin-ranks" role="list" start="{{(index $data.Ranks 0).Position}}">
+  {{range $data.Ranks}}
+  <li>
+    <span class="checkin-rank-position" data-position="{{.Position}}"><span class="sr-only">第 </span>{{if le .Position 3}}<span class="icon ti-medal" aria-hidden="true"></span><span class="sr-only">{{.Position}}</span>{{else}}{{.Position}}{{end}}<span class="sr-only"> 名</span></span>
+    <div class="checkin-rank-person">
+      <a class="checkin-rank-user" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+        {{template "member-avatar" (memberAvatar .Username .Name .Avatar 36 "" "")}}
+        <span class="checkin-rank-identity"><strong>{{.Name}} <small>@{{.Username}}</small></strong>
+          {{if $data.IsStreakRank}}{{if $.Site.Points.Enabled}}<span>{{template "icon-coin"}} 拥有 {{.Balance}} {{$.Site.Points.Name}}</span>{{end}}
+          {{else}}<span><time datetime="{{dateTime .At}}">{{.Clock}}</time> 签到</span>{{end}}
+        </span>
+      </a>
+    </div>
+    {{if $data.IsStreakRank}}<span class="checkin-rank-value is-streak">连签 {{.Streak}} 天</span>
+    {{else if $.Site.Points.Enabled}}<span class="checkin-rank-value">+{{.Reward}} {{$.Site.Points.Name}}</span>{{end}}
+  </li>
+  {{end}}
+</ol>
+{{else}}<p class="checkin-empty">暂无签到排行。</p>{{end}}
+{{if or $data.RankPrevious $data.RankNext}}
+<nav class="checkin-rank-pagination checkin-month-nav" aria-label="签到排行翻页">
+  {{with $data.RankPrevious}}<a href="{{.}}" rel="prev" data-checkin-nav="prev-ranks">上一页</a>{{else}}<span aria-disabled="true">上一页</span>{{end}}
+  <span>第 {{$data.RankPage}} 页</span>
+  {{with $data.RankNext}}<a href="{{.}}" rel="next" data-checkin-nav="next-ranks">下一页</a>{{else}}<span aria-disabled="true">下一页</span>{{end}}
+</nav>
+{{end}}
+{{end}}

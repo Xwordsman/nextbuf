@@ -1,0 +1,30 @@
+{{define "thread-share-menu"}}
+<details class="popover-anchor reply-popover" data-dismissible-menu data-thread-share data-author="{{.Author}}" data-username="{{.Username}}" data-date="{{.Date}}" data-position="{{.Position}}"{{with .Floor}} data-floor="{{.}}"{{end}}>
+  <summary class="reply-action"{{if gt .Position 1}} aria-label="{{if .Floor}}分享第 {{.Floor}} 楼{{else}}分享回复{{end}}" title="分享"{{end}}>{{template "icon-share"}}{{if eq .Position 1}} 分享{{end}}</summary>
+  <div class="popover reply-menu menu-list thread-share-menu">
+    <a class="menu-item" href="{{.URL}}" data-share-link>{{template "icon-link"}} 打开{{if eq .Position 1}}主题{{else}}回复{{end}}链接</a>
+    <button class="menu-item" type="button" data-copy-share hidden>{{template "icon-copy"}} 复制链接</button>
+    <button class="menu-item" type="button" data-generate-poster aria-haspopup="dialog" hidden>{{template "icon-photo"}} 生成海报</button>
+    <div class="thread-share-manual" hidden>
+      <input aria-label="分享链接" readonly>
+      <p role="status">请手动复制链接</p>
+    </div>
+  </div>
+</details>
+{{end}}
+
+{{define "thread-poster-dialog"}}
+<dialog class="member-account-dialog thread-poster-dialog" aria-labelledby="thread-poster-title" data-thread-poster data-topic="{{.Topic.ID}}" data-title="{{.Topic.Title}}" data-node="{{.Topic.NodeName}}" data-site="{{.SiteName}}" data-qr-script="{{threadQRCodeScript}}">
+  <header class="thread-poster-heading">
+    <h2 id="thread-poster-title">分享海报</h2>
+    <form method="dialog"><button class="reply-action" type="submit" aria-label="关闭" autofocus>{{template "icon-close"}}</button></form>
+  </header>
+  <div class="thread-poster-preview" hidden>
+    <canvas role="img" aria-label="分享海报"></canvas>
+  </div>
+  <p class="thread-poster-status" role="status"></p>
+  <footer class="thread-poster-actions">
+    <a class="button button-primary" data-download-poster download hidden>下载 PNG</a>
+  </footer>
+</dialog>
+{{end}}

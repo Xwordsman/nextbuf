@@ -1,0 +1,246 @@
+{{define "member-account"}}
+{{$account := .MemberSettings.Account}}
+<div class="member-account" data-account-dialog="{{$account.Dialog}}">
+  {{with $account.Notice}}<p class="member-account-notice" role="status">{{.}}</p>{{end}}
+  <section class="member-account-section" aria-labelledby="account-status-title">
+    <h2 id="account-status-title">账号状态</h2>
+    <button class="member-account-row" type="button" data-open-account="status" aria-haspopup="dialog">
+      <span class="member-account-label">当前状态</span>
+      <span class="member-account-value">
+        <span class="member-account-status{{if or $account.SuspendedUntil $account.SilencedUntil $account.LoginLimitedUntil}} restricted{{end}}">
+          {{if $account.SuspendedUntil}}封禁{{else if $account.SilencedUntil}}禁言{{else if $account.LoginLimitedUntil}}登录受限{{else}}正常{{end}}
+        </span>{{template "icon-next"}}
+      </span>
+    </button>
+  </section>
+
+  <section class="member-account-section" aria-labelledby="account-general-title">
+    <h2 id="account-general-title">通用设置</h2>
+    <button class="member-account-row" type="button" data-open-account="avatar" aria-haspopup="dialog">
+      <span class="member-account-label">头像</span>
+      <span class="member-account-value">
+        <span class="member-account-summary"><strong>{{.SiteName}}</strong><small>第 {{.User.ID}} 号会员</small></span>
+        {{template "member-avatar" (.User.Avatar 36)}}{{template "icon-next"}}
+      </span>
+    </button>
+    <button class="member-account-row" type="button" data-open-account="username" aria-haspopup="dialog">
+      <span class="member-account-label">用户名</span>
+      <span class="member-account-value"><span>@{{.User.Username}}</span>{{template "icon-next"}}</span>
+    </button>
+    <button class="member-account-row" type="button" data-open-account="email" aria-haspopup="dialog">
+      <span class="member-account-label">电子邮件</span>
+      <span class="member-account-value">
+        <span class="member-account-summary">{{if $account.Email}}<span>{{$account.Email}}</span>{{if not $account.Verified}}<small>未验证</small>{{end}}{{else}}未绑定{{end}}</span>{{template "icon-next"}}
+      </span>
+    </button>
+    <button class="member-account-row" type="button" data-open-account="password" aria-haspopup="dialog">
+      <span class="member-account-label">登录密码</span>
+      <span class="member-account-value"><span>{{if $account.HasPassword}}已设置{{else}}未设置{{end}}</span>{{template "icon-next"}}</span>
+    </button>
+    <button class="member-account-row" type="button" data-open-account="totp" aria-haspopup="dialog">
+      <span class="member-account-label">两步验证</span>
+      <span class="member-account-value"><span>{{if $account.Bound}}已开启{{else}}未开启{{end}}</span>{{template "icon-next"}}</span>
+    </button>
+  </section>
+
+  <section class="member-account-section" aria-labelledby="account-data-title">
+    <h2 id="account-data-title">账号数据</h2>
+    <button class="member-account-row" type="button" data-open-account="close" aria-haspopup="dialog">
+      <span class="member-account-label">注销账号</span>
+      <span class="member-account-value member-account-danger">注销{{template "icon-next"}}</span>
+    </button>
+  </section>
+
+  <section class="member-account-section" aria-labelledby="account-devices-title">
+    <h2 id="account-devices-title">登录设备</h2>
+    {{if eq $account.Dialog "devices"}}{{template "form-error" $account.Error}}{{end}}
+    {{range $account.Devices}}
+    <button class="member-account-row" type="button" data-open-account="device-{{.ID}}" aria-haspopup="dialog">
+      <span class="member-account-summary member-account-label">
+        <strong>{{.Label}}</strong>
+        <small>{{if .IP}}{{.IP}}{{else}}IP 未知{{end}} · {{if .SignedIn}}{{$.Site.Time.Absolute .SignedIn}}{{else}}登录时间未知{{end}}</small>
+      </span>
+      <span class="member-account-value">{{if .Current}}<small>当前设备</small>{{end}} 下线{{template "icon-next"}}</span>
+    </button>
+    {{else}}
+    <p class="member-settings-empty">暂无登录设备。</p>
+    {{end}}
+  </section>
+
+  {{if or (and .Site.Shop.Enabled .Site.Points.Enabled) .Site.Invite.Active (oauthReady .Site) (payReady .Site)}}
+  <section class="member-account-section" aria-labelledby="account-services-title">
+    <h2 id="account-services-title">社区服务</h2>
+    {{if .Site.Invite.Active}}<a class="member-account-row" href="/invites"><span class="member-account-label">邀请会员</span><span class="member-account-value">{{template "icon-next"}}</span></a>{{end}}
+    {{if and .Site.Shop.Enabled .Site.Points.Enabled}}<a class="member-account-row" href="/shop/inventory"><span class="member-account-label">我的背包</span><span class="member-account-value">{{template "icon-next"}}</span></a>{{end}}
+    {{if oauthReady .Site}}<a class="member-account-row" href="/oauth"><span class="member-account-label">开放登录</span><span class="member-account-value">{{template "icon-next"}}</span></a>{{end}}
+    {{if payReady .Site}}<a class="member-account-row" href="{{payPath}}"><span class="member-account-label">开放支付</span><span class="member-account-value">{{template "icon-next"}}</span></a>{{end}}
+  </section>
+  {{end}}
+
+  {{template "member-account-dialogs" .}}
+  <noscript><p class="member-settings-empty">启用 JavaScript 后可打开账号设置弹窗。</p></noscript>
+</div>
+{{end}}
+
+{{define "member-account-dialogs"}}
+{{$account := .MemberSettings.Account}}
+<dialog id="member-account-status" class="member-account-dialog" aria-labelledby="account-dialog-status-title">
+  <h2 id="account-dialog-status-title">账号状态</h2>
+  <dl class="member-account-details">
+    <dt>封禁</dt><dd>{{with $account.SuspendedUntil}}截至 {{$.Site.Time.Absolute .}}{{else}}无{{end}}</dd>
+    <dt>禁言</dt><dd>{{with $account.SilencedUntil}}截至 {{$.Site.Time.Absolute .}}{{else}}无{{end}}</dd>
+    <dt>登录风控</dt><dd>{{with $account.LoginLimitedUntil}}截至 {{$.Site.Time.Absolute .}}{{else}}无{{end}}</dd>
+  </dl>
+  {{template "member-account-dismiss"}}
+</dialog>
+
+<dialog id="member-account-avatar" class="member-account-dialog" aria-labelledby="account-dialog-avatar-title">
+  <h2 id="account-dialog-avatar-title">更换头像</h2>
+  {{if eq $account.Dialog "avatar"}}{{template "form-error" $account.Error}}{{end}}
+  {{if .User.Silenced}}
+  <p>禁言期间无法更换头像。</p>
+  {{template "member-account-dismiss"}}
+  {{else}}
+  <form class="account-form" action="/preferences?avatar=1" method="post" enctype="multipart/form-data">
+    {{template "member-avatar" (.User.Avatar 48)}}
+    <div class="form-field">
+      <label for="account-avatar-file">选择头像图片</label>
+      <input id="account-avatar-file" name="avatar" type="file" accept="{{.Site.Uploads.Accept true}}" required aria-describedby="account-avatar-help">
+      <p class="field-note" id="account-avatar-help">最大 {{.Site.Uploads.AvatarMB}} MB。</p>
+    </div>
+    <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary">保存头像</button></div>
+  </form>
+  {{end}}
+</dialog>
+
+<dialog id="member-account-username" class="member-account-dialog" aria-labelledby="account-dialog-username-title">
+  <h2 id="account-dialog-username-title">用户名</h2>
+  <dl class="member-account-details"><dt>登录用户名</dt><dd>@{{.User.Username}}</dd></dl>
+  {{template "member-account-dismiss"}}
+</dialog>
+
+<dialog id="member-account-email" class="member-account-dialog" aria-labelledby="account-dialog-email-title">
+  <h2 id="account-dialog-email-title">电子邮件</h2>
+  {{if eq $account.Dialog "email"}}{{template "form-error" $account.Error}}{{end}}
+  <dl class="member-account-details"><dt>当前邮箱</dt><dd>{{if $account.Email}}{{$account.Email}}{{else}}未绑定{{end}}</dd></dl>
+  {{if $account.VerifyToken}}
+  <p>确认绑定 <strong>{{$account.VerifyEmail}}</strong>。</p>
+  <form class="account-form" action="/preferences" method="post">
+    <input type="hidden" name="action" value="email-verify">
+    <input type="hidden" name="token" value="{{$account.VerifyToken}}">
+    <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary">确认绑定</button></div>
+  </form>
+  {{else if $account.HasPassword}}
+  <form class="account-form" action="/preferences" method="post">
+    <input type="hidden" name="action" value="email">
+    <label class="form-field">新邮箱<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+    {{template "member-account-credentials" $account}}
+    <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary">发送验证邮件</button></div>
+  </form>
+  {{else}}
+  {{template "member-account-password-unavailable"}}
+  {{end}}
+</dialog>
+
+<dialog id="member-account-password" class="member-account-dialog" aria-labelledby="account-dialog-credential-title">
+  <h2 id="account-dialog-credential-title">登录密码</h2>
+  {{if eq $account.Dialog "password"}}{{template "form-error" $account.Error}}{{end}}
+  {{if $account.HasPassword}}
+  <p>修改密码后，其他设备会退出登录。</p>
+  <form class="account-form" action="/preferences" method="post">
+    <input type="hidden" name="action" value="password">
+    {{template "member-account-credentials" $account}}
+    <label class="form-field">新密码<input type="password" name="new_credential" autocomplete="new-password" required minlength="12"></label>
+    <label class="form-field">确认新密码<input type="password" name="confirm_credential" autocomplete="new-password" required minlength="12"></label>
+    <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary">保存密码</button></div>
+  </form>
+  {{else}}
+  {{template "member-account-password-unavailable"}}
+  {{end}}
+</dialog>
+
+<dialog id="member-account-totp" class="member-account-dialog" aria-labelledby="account-dialog-totp-title">
+  <h2 id="account-dialog-totp-title">两步验证</h2>
+  {{if eq $account.Dialog "totp"}}{{template "form-error" $account.Error}}{{end}}
+  {{if $account.RecoveryCodes}}
+  <p>请保存这些一次性恢复码。每个恢复码只能使用一次，此处仅显示一次。</p>
+  <ul class="member-account-recovery">{{range $account.RecoveryCodes}}<li><code>{{.}}</code></li>{{end}}</ul>
+  {{template "member-account-dismiss"}}
+  {{else if $account.MandatoryTOTP}}
+  <p>此账号的两步验证由后台安全设置管理。</p>
+  {{template "member-account-dismiss"}}
+  {{else if $account.HasPassword}}
+  <form class="account-form" action="/preferences" method="post">
+    {{if $account.Bound}}
+    <p>关闭两步验证后，其他设备会退出登录。</p>
+    <input type="hidden" name="action" value="totp-disable">
+    {{template "member-account-credentials" $account}}
+    {{else}}
+    <p>在验证器应用中手动添加此密钥，使用基于时间的 6 位验证码。</p>
+    <code class="member-account-key">{{$account.SetupKey}}</code>
+    <input type="hidden" name="action" value="totp-enable">
+    <input type="hidden" name="setup_key" value="{{$account.SetupKey}}">
+    {{template "member-account-credentials" $account}}
+    <label class="form-field">验证器生成的动态码<input name="new_code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" required></label>
+    {{end}}
+    <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary">{{if $account.Bound}}关闭两步验证{{else}}开启两步验证{{end}}</button></div>
+  </form>
+  {{else}}
+  {{template "member-account-password-unavailable"}}
+  {{end}}
+</dialog>
+
+<dialog id="member-account-close" class="member-account-dialog" aria-labelledby="account-dialog-close-title">
+  <h2 id="account-dialog-close-title">注销账号</h2>
+  {{if eq $account.Dialog "close"}}{{template "form-error" $account.Error}}{{end}}
+  {{if $account.Staff}}
+  <p>请先由超级管理员将此账号调整为普通会员。</p>
+  {{template "member-account-dismiss"}}
+  {{else if $account.HasPassword}}
+  <p>注销后所有设备会下线，账号无法再登录。社区为维持讨论和交易记录会保留已发布内容、历史用户名和交易记录。</p>
+  <form class="account-form" action="/preferences" method="post">
+    <input type="hidden" name="action" value="close">
+    {{template "member-account-credentials" $account}}
+    <label class="member-account-confirm"><input type="checkbox" name="confirm_close" value="yes" required> 我确认注销账号</label>
+    <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button member-account-destructive">确认注销</button></div>
+  </form>
+  {{else}}
+  {{template "member-account-password-unavailable"}}
+  {{end}}
+</dialog>
+
+{{range $account.Devices}}
+<dialog id="member-account-device-{{.ID}}" class="member-account-dialog" aria-labelledby="account-dialog-device-title-{{.ID}}">
+  <h2 id="account-dialog-device-title-{{.ID}}">下线设备</h2>
+  <dl class="member-account-details">
+    <dt>设备</dt><dd>{{.Label}}{{if .Current}}（当前设备）{{end}}</dd>
+    <dt>登录 IP</dt><dd>{{if .IP}}{{.IP}}{{else}}未知{{end}}</dd>
+    <dt>登录时间</dt><dd>{{if .SignedIn}}{{$.Site.Time.Absolute .SignedIn}}{{else}}未知{{end}}</dd>
+    <dt>会话到期</dt><dd>{{$.Site.Time.Absolute .Expires}}</dd>
+  </dl>
+  {{if .Current}}<p>下线当前设备后，需要重新登录。</p>{{end}}
+  <form class="account-form" action="/preferences" method="post">
+    <input type="hidden" name="action" value="device"><input type="hidden" name="device" value="{{.ID}}">
+    <div class="member-account-actions">{{template "member-account-cancel"}}<button class="button button-primary">确认下线</button></div>
+  </form>
+</dialog>
+{{end}}
+{{end}}
+
+{{define "member-account-cancel"}}
+<button class="button" type="button" data-close-account autofocus>取消</button>
+{{end}}
+
+{{define "member-account-dismiss"}}
+<form class="member-account-actions" method="dialog"><button class="button button-primary" autofocus>关闭</button></form>
+{{end}}
+
+{{define "member-account-password-unavailable"}}
+<p>此账号尚未设置登录密码，请联系社区管理员。</p>
+{{template "member-account-dismiss"}}
+{{end}}
+
+{{define "member-account-credentials"}}
+<label class="form-field">当前密码<input name="current_credential" type="password" autocomplete="current-password" required></label>
+{{if .Bound}}<label class="form-field">动态码或恢复码<input name="current_code" autocomplete="one-time-code" maxlength="32" spellcheck="false" required></label>{{end}}
+{{end}}

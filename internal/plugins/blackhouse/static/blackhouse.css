@@ -1,0 +1,119 @@
+.blackhouse-page {
+  --blackhouse-padding: clamp(16px, 3vw, 28px);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.blackhouse-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: var(--blackhouse-padding);
+  border-bottom: 1px solid var(--border);
+}
+.blackhouse-header h1 { margin: 0; font-size: clamp(23px, 4vw, 30px); line-height: 1.25; }
+.blackhouse-header p { margin: 5px 0 0; color: var(--text-secondary); }
+.blackhouse-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+  --icon-size: 25px;
+}
+.blackhouse-content { padding: var(--blackhouse-padding); }
+.blackhouse-content .filter-bar { margin: 0 0 14px; }
+.blackhouse-records { margin: 0; padding: 0; list-style: none; }
+.blackhouse-record { display: grid; gap: 8px; padding-block: 14px; border-top: 1px solid var(--border); }
+.blackhouse-record-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.blackhouse-type {
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 12px;
+}
+.blackhouse-dates, .blackhouse-dates div { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.blackhouse-dates { column-gap: 16px; margin: 0; color: var(--text-secondary); font-size: 13px; }
+.blackhouse-dates dd { margin: 0; color: var(--text-primary); }
+.blackhouse-note { margin: 0; color: var(--text-secondary); }
+.blackhouse-dialog { width: min(34rem, calc(100% - 24px)); }
+.blackhouse-management-page { width: min(100%, 38rem); }
+.blackhouse-member { font-weight: 600; }
+.blackhouse-member span { color: var(--text-secondary); font-weight: 400; }
+.blackhouse-action-form, .blackhouse-revoke-form { display: grid; gap: 12px; }
+.blackhouse-action-form .field-hint { margin: -5px 0 0; }
+.blackhouse-active {
+  margin-block-end: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+.blackhouse-active ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.blackhouse-active li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.blackhouse-active-note { flex-basis: 100%; overflow-wrap: anywhere; }
+.blackhouse-duration { min-width: 0; margin: 0; padding: 0; border: 0; }
+.blackhouse-duration legend { margin-block-end: 5px; padding: 0; font-weight: 600; }
+.blackhouse-duration-options { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.blackhouse-duration-options label { display: inline-flex; align-items: center; gap: 5px; }
+.blackhouse-duration > .form-field { margin-top: 9px; }
+.blackhouse-duration:not(:has(input[value="days"]:checked)) .blackhouse-duration-days,
+.blackhouse-duration:not(:has(input[value="deadline"]:checked)) .blackhouse-duration-deadline { display: none; }
+.blackhouse-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.blackhouse-revoke-form { margin-block-start: 16px; padding-block-start: 14px; border-top: 1px solid var(--border); }
+.blackhouse-revoke-form button { justify-self: end; }
+
+.member-restriction {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.member-restriction-badge:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.member-restriction-tooltip {
+  position: absolute;
+  z-index: 12;
+  display: none;
+  inset-block-end: calc(100% + 5px);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 24px);
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  color-scheme: light;
+  background: var(--text-primary);
+  color: var(--bg-page);
+  box-shadow: var(--shadow-popover);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.member-restriction:is(:hover, :focus-within) > .member-restriction-tooltip { display: block; }
+.member-restriction-tooltip::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  block-size: 5px;
+}
+@supports (anchor-scope: --member-restriction) and (justify-self: anchor-center) {
+  .member-restriction { anchor-scope: --member-restriction; }
+  .member-restriction-badge { anchor-name: --member-restriction; }
+  .member-restriction-tooltip {
+    position: fixed;
+    position-anchor: --member-restriction;
+    inset-block-end: calc(anchor(top) + 5px);
+    inset-inline: 12px;
+    justify-self: anchor-center;
+    translate: none;
+  }
+}

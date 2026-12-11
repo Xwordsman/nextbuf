@@ -1,0 +1,644 @@
+{{define "thread"}}
+{{$topicPath := topicActionPath .Topic.ID}}
+{{$topicURL := .Site.Links.TopicPath .Topic.ID}}
+{{$userCard := and .Site.UserCardEnabled (not .Topic.Hidden) (not .Topic.Deleted)}}
+{{$header := themeFragment .ThemeBundle .ThemeAssets "topic-header" .Topic .Site false}}
+<header class="thread-heading">
+  <div class="thread-heading-top">
+    <div class="thread-heading-toolbar">
+      {{with .CurrentNode}}
+      <a class="topic-node-tag thread-heading-node" href="{{$.Site.Links.NodePath .Slug}}">{{template "node-logo" .}}<span class="thread-heading-node-name">{{.Name}}</span></a>
+      {{end}}
+      {{template "thread-heading-actions" .}}
+    </div>
+    <div class="thread-heading-title">
+      {{with $header}}
+      <div class="thread-heading-custom" data-thread-author="{{.Topic.Username}}">
+        {{template "thread-title-cards" $}}
+        <div class="thread-heading-custom-content">{{.}}</div>
+        {{template "thread-tip-total" $}}
+      </div>
+      {{else}}
+      <h1{{if .Topic.Highlighted}}{{template "topic-highlight-attributes" .Topic}}{{else}}{{with index .ShopHighlights .Topic.ID}}{{template "shop-highlight-attributes" .}}{{end}}{{end}}>{{template "thread-title-cards" .}}{{.Title}}</h1>
+      {{end}}
+    </div>
+  </div>
+  {{if not $header}}
+  {{$author := index .PublicAuthors .Topic.Username}}
+  {{$showVerification := and (not .Site.Verification.HideTopic) $author.Verification.Kind}}
+  <p class="thread-facts" data-thread-author="{{.Topic.Username}}">
+    <a class="author-profile-link" href="{{.Site.Links.UserPath .Topic.Username}}"{{if $userCard}} data-user-card="{{.Topic.Username}}"{{end}}>
+      {{template "member-avatar" (verifiedAvatar (memberAvatar .Topic.Username .Topic.Author .Topic.AvatarKey 24 "" (index .ShopLooks .Topic.Username).Frame (index .OnlineUsernames .Topic.Username)) $author.Verification (and (not $showVerification) .Site.Verification.ShowAvatar))}}
+      <strong class="author-profile-name"{{with index .ShopLooks .Topic.Username}} data-shop-tone="{{.Color}}"{{end}}>{{.Topic.Author}}</strong>
+      {{if $showVerification}}{{template "verification-linked-mark" $author.Verification}}{{end}}
+      <span class="topic-author-handle">@{{.Topic.Username}}</span>
+    </a>
+    {{if $author.AIAgent}}{{template "ai-agent-badge"}}{{end}}
+    {{if and (not .Topic.Hidden) (not .Topic.Deleted) (not .Topic.AuthorRestriction) (index .Ads.Partners .Topic.Username)}}{{template "ads-partner-mark"}}{{end}}
+    {{template "thread-author-restriction" .}}
+    {{with $author.ID}}{{template "member-uid" (memberUID . (index $.ShopLooks $.Topic.Username).Marked)}}{{end}}
+    {{if or $author.ShowLevel $author.Role .Topic.AuthorTitle}}<span class="thread-author-badges">
+      {{template "author-trust-level" $author}}
+      {{with $author.Role}}<span class="profile-pill profile-role">{{.}}</span>{{end}}
+      {{with .Topic.AuthorTitle}}<span class="profile-title" data-title-style="{{$.Topic.AuthorTitleStyle}}">{{.}}</span>{{end}}
+    </span>{{end}}
+    <time class="thread-fact" datetime="{{dateTime .Topic.CreatedAt}}" title="{{.Site.Time.Absolute .Topic.CreatedAt}}">{{template "icon-clock"}}<span class="sr-only">发布时间 </span>{{.Site.Time.Display .Topic.CreatedAt}}</time>
+    <span class="thread-fact"><span class="icon ti-eye" aria-hidden="true"></span>浏览 {{.Topic.ViewCount}} 次</span>
+    <a class="post-position" href="{{.Thread.ReplyURL .Site.Links .Topic.ID 1 false}}" aria-label="第 1 楼，首帖链接" title="首帖链接">#1</a>
+    {{template "thread-tip-total" .}}
+  </p>
+  {{end}}
+  {{with .Topic.Tags}}<div class="thread-tags" aria-label="主题标签">
+    {{range .}}<a class="mini-tag" href="{{$.Site.Links.TagPath .}}">#{{.}}</a>{{end}}
+  </div>{{end}}
+  {{if and .Enhancement.Config.Kind .Posts (gt (index .Posts 0).Position 1)}}
+  <p><a class="btn-outline-sm" href="{{.Thread.Link $topicURL}}#post-enhancement">查看主题活动</a></p>
+  {{end}}
+  {{if .Topic.Deleted}}<p class="post-status">此主题已在回收站，仅超级管理员可在前台查看。</p>{{else if .Topic.Hidden}}<p class="post-status">此主题已隐藏，仅有巡查权限的成员可见。</p>{{end}}
+</header>
+{{if or (not .Posts) (ne (index .Posts 0).Position 1)}}
+  {{template "thread-management-fallback" .}}
+  {{template "thread-reply-composer" .}}
+  {{template "thread-reply-view" .}}
+{{end}}
+{{if .Posts}}
+{{if .LiveThreadBaseline}}<div class="live-thread-update" data-live-thread-prompt hidden><button class="live-update" type="button"><span class="icon ti-arrow-down" aria-hidden="true"></span><span data-live-label></span></button></div><span class="sr-only" role="status" data-live-thread-announcement></span>{{end}}
+<div class="thread-posts" id="thread-posts" data-reply-layout="{{.Thread.ReplyLayout}}" data-live-path="{{.Thread.ViewPath $topicURL}}"{{if .Thread.ReplyView.Descending}} data-reply-descending{{end}}{{if .Thread.ReplyView.AuthorOnly}} data-reply-author-only{{end}}{{if .LiveThreadBaseline}} data-live-thread="{{.Topic.ID}}" data-live-after="{{.LiveThreadBaseline}}"{{end}}{{if .Links.Next}} data-live-has-next{{end}}>
+  {{template "thread-posts" .}}
+</div>
+{{else}}
+<p class="post-status">这一页暂无帖子。</p>
+{{end}}
+<div class="thread-scroll" data-thread-pagination{{if .ScrollReplies}} data-thread-scroll{{end}}>
+  {{template "pagination" .Links}}
+  <p class="feed-load-status" role="status" data-thread-load-status></p>
+  <p class="feed-load-status" data-reply-published-location hidden><span data-reply-published-label>回复已发布。</span><a href="#">查看刚发布的回复</a></p>
+</div>
+{{if .RelatedTopics}}{{template "thread-related" .}}{{end}}
+{{if and .Posts (not .Topic.Hidden) (not .Topic.Deleted)}}{{template "thread-poster-dialog" .}}{{end}}
+{{if and .User.CanReport (not .Topic.Hidden) (not .Topic.Deleted)}}{{template "thread-report-dialog" .Report}}{{end}}
+{{if and .ThreadManagement.Staff (not .Topic.Deleted)}}{{template "thread-move-dialog" .}}{{end}}
+{{if .CanHighlightThread}}{{template "thread-highlight-dialog" .}}{{end}}
+{{if .CanOpenTipDialog}}{{template "tip-dialog" .}}{{end}}
+{{end}}
+
+{{define "thread-title-cards" -}}
+{{if .Topic.Locked}}<span class="topic-enhancement-card thread-closed-card" id="reply"><span class="topic-enhancement-name">已关闭</span></span> {{end -}}
+{{template "topic-featured-card" .Topic.Featured -}}
+{{$card := .Enhancement.TitleCard .Site.Points.Name -}}
+{{if $card.Label}}{{template "post-enhance-title-card" $card}} {{end -}}
+{{end}}
+
+{{define "thread-reply-composer"}}
+{{$form := .ReplyForm}}
+{{$login := authURL "/login" (.Site.Links.ReplyComposerURL .Topic.ID $form.Target)}}
+{{if .User.CanReplyTo .Topic}}
+<section class="reply-composer" id="reply" aria-label="参与讨论" data-reply-composer>
+  {{if .User.ID}}
+  <details class="reply-disclosure" data-reply-disclosure{{if or $form.Target $form.Errors}} open{{end}}>
+    <summary class="reply-entry"><span>加入讨论</span><span class="reply-entry-action">评论</span></summary>
+    <div class="reply-editor-panel" id="reply-editor-panel" data-reply-panel>
+      <header class="reply-editor-header"{{if not $form.Target}} hidden{{end}}>
+        <span class="reply-editor-title">
+          <strong aria-live="polite">{{if $form.Target}}回复 {{$form.TargetName}}{{with $form.TargetFloor}} · #{{.}}{{end}}{{else}}回复主题{{end}}</strong>
+          <a class="reply-editor-retarget" href="{{.Site.Links.TopicPath .Topic.ID}}{{.Thread.ActionQuery}}#reply"{{if not $form.Target}} hidden{{end}}>改为回复主题</a>
+          <span class="reply-editor-topic"{{if $form.Target}} hidden{{end}}>{{.Topic.Title}}</span>
+        </span>
+        <span class="reply-editor-controls" hidden>
+          <button type="button" data-reply-minimize aria-label="最小化回复编辑器" title="最小化"><span class="icon ti-minus" aria-hidden="true"></span></button>
+          <button type="button" data-reply-close aria-label="关闭回复编辑器" title="关闭">{{template "icon-close"}}</button>
+        </span>
+      </header>
+      {{template "thread-reply-form" .}}
+    </div>
+  </details>
+  {{else}}
+  <a class="reply-entry" href="{{$login}}" aria-label="登录后参与讨论"><span>加入讨论</span><span class="reply-entry-action">评论</span></a>
+  {{template "form-error" (index $form.Errors "form")}}
+  {{end}}
+  <div class="reply-dock" data-reply-dock hidden>
+    {{if .User.ID}}<button type="button" class="reply-dock-entry" data-reply-open aria-controls="reply-editor-panel" aria-expanded="false" aria-keyshortcuts="R">
+      {{template "member-avatar" (memberAvatar .User.Username .User.Name .User.AvatarKey 32 "" (index .ShopLooks .User.Username).Frame false)}}
+      <span data-reply-dock-label>加入讨论…</span><kbd aria-hidden="true">R</kbd>
+    </button>{{else}}<a class="reply-dock-entry" href="{{$login}}">{{template "icon-reply"}}<span>加入讨论…</span></a>{{end}}
+    {{if .TimelineEnd.Position}}
+    <div class="reply-dock-navigation" aria-label="回复导航"{{if le .TimelineEnd.Position 1}} hidden{{end}}>
+      <a href="{{.Thread.ReplyURL .Site.Links .Topic.ID 1 false}}" data-timeline-jump="1" aria-label="跳到首帖" title="跳到首帖"><span class="icon ti-arrow-up" aria-hidden="true"></span></a>
+      <a href="{{.Thread.ReplyURL .Site.Links .Topic.ID .TimelineEnd.Position false}}" data-timeline-jump="{{.TimelineEnd.Position}}" data-timeline-last aria-label="跳到最后一楼" title="跳到最后一楼"><span class="icon ti-arrow-down" aria-hidden="true"></span></a>
+    </div>
+    {{end}}
+  </div>
+</section>
+{{else if and (not .Topic.Locked) (or .User.Silenced .Topic.Hidden)}}
+<p class="post-status reply-unavailable" id="reply">{{if .Topic.Hidden}}恢复主题后才能继续回复。{{else}}账号禁言期间无法回复。{{end}}</p>
+{{end}}
+{{end}}
+
+{{define "thread-reply-form"}}
+  {{$form := .ReplyForm}}
+  <form class="reply-editor-form" method="post" action="{{if $form.Target}}{{.Thread.ReplyURL .Site.Links .Topic.ID $form.Target true}}{{else}}{{.Site.Links.TopicPath .Topic.ID}}{{.Thread.ActionQuery}}#reply{{end}}"{{with $form.Target}} data-reply-target="{{.}}"{{end}} enctype="multipart/form-data">
+    <input type="hidden" name="submission" value="{{$form.Submission}}">
+    {{template "form-error" (index $form.Errors "form")}}
+    <div class="form-field">
+      <label class="sr-only" for="reply-body">回复内容</label>
+      {{if .Site.Markdown.Enabled}}
+      <div class="markdown-editor" data-markdown-editor>
+        {{template "markdown-mentions" .}}
+        <div class="markdown-editor-bar">
+          {{template "markdown-format" $form.Markdown}}
+          {{template "markdown-toolbar" .}}
+          {{template "markdown-view-actions" .}}
+        </div>
+        <div class="markdown-columns">
+      {{end}}
+      <textarea id="reply-body" name="body" rows="4" placeholder="加入讨论" required aria-describedby="reply-note{{if index $form.Errors "body"}} reply-error{{end}}"{{if index $form.Errors "body"}} aria-invalid="true"{{end}}>
+{{$form.Body}}</textarea>
+      {{if .Site.Markdown.Enabled}}
+      {{template "markdown-rich"}}
+        {{template "markdown-preview" .}}
+        </div>
+      </div>
+      {{end}}
+      <p class="sr-only" id="reply-note">{{if not .Site.Markdown.Enabled}}纯文本。{{end}}至少需要 {{.Site.Posting.ReplyMinLength}} 个非空白字符，最多 20,000 个字符。</p>
+      {{with index $form.Errors "body"}}<p class="field-error" id="reply-error" role="alert">{{.}}</p>{{end}}
+    </div>
+    {{if .Site.Uploads.PostFileLimit}}
+    <details class="reply-attachments"><summary>添加图片或附件</summary>{{template "attachments-field" .Site.Uploads}}</details>
+    {{end}}
+    <p class="field-error" role="alert" data-reply-submit-error hidden></p>
+    <footer class="reply-editor-actions">
+      {{if and .Site.Points.Enabled .Site.Points.Reply.Cost}}<p class="field-note">发布回复消耗 {{.Site.Points.Reply.Cost}} {{.Site.Points.Name}}。</p>{{end}}
+      <button class="button reply-editor-cancel" type="button" data-reply-close hidden>取消</button>
+      <button class="button button-primary" type="submit">评论</button>
+    </footer>
+  </form>
+{{end}}
+
+{{define "like-title"}}点赞{{if and .Enabled .LikeCost}}（首次消耗 {{.LikeCost}} {{.Name}}）{{end}}{{end}}
+
+{{define "reply-votes"}}
+  {{$main := eq .Position 1}}
+  {{$user := .Page.User}}
+  {{if or $main (not $user.Silenced)}}
+  <div class="reply-votes">
+    {{if not $user.ID}}
+      {{$postURL := .Page.Site.Links.ReplyLocation .Page.Topic.ID .Position}}
+      {{$login := authURL "/login" $postURL}}
+      <a class="reply-action" href="{{$login}}" aria-label="登录后点赞" title="登录后点赞">{{template "icon-like"}}{{if $main}} 点赞{{end}}</a>
+      <a class="reply-action" href="{{$login}}" aria-label="登录后点踩" title="登录后点踩">{{template "icon-dislike"}}{{if $main}} 点踩{{end}}</a>
+    {{else}}
+      {{$ownPost := eq .AuthorID $user.ID}}
+      {{$canVote := and (not $ownPost) (not $user.Silenced)}}
+      {{$actionURL := .Page.Thread.ViewPath (printf "%s/replies/%d/actions" (topicActionPath .Page.Topic.ID) .Position)}}
+      {{$points := .Page.Site.Points}}
+      <form method="post" action="{{$actionURL}}"{{if $canVote}} data-reply-vote data-vote-title="{{template "like-title" $points}}" data-vote-cancel="取消点赞"{{end}}>
+        <input type="hidden" name="enabled" value="{{not .Liked}}">
+        <button class="reply-action reply-like" name="kind" value="like" aria-pressed="{{.Liked}}" aria-label="点赞" title="{{if $ownPost}}自己的帖子{{else if not $canVote}}当前无法点赞{{else if .Liked}}取消点赞{{else}}{{template "like-title" $points}}{{end}}"{{if not $canVote}} disabled{{end}}>{{template "icon-like"}}{{if $main}} 点赞{{end}}</button>
+      </form>
+      <form method="post" action="{{$actionURL}}"{{if $canVote}} data-reply-vote data-vote-title="点踩" data-vote-cancel="取消点踩"{{end}}>
+        <input type="hidden" name="enabled" value="{{not .Disliked}}">
+        <button class="reply-action reply-dislike" name="kind" value="dislike" aria-pressed="{{.Disliked}}" aria-label="点踩" title="{{if $ownPost}}自己的帖子{{else if not $canVote}}当前无法点踩{{else if .Disliked}}取消点踩{{else}}点踩{{end}}"{{if not $canVote}} disabled{{end}}>{{template "icon-dislike"}}{{if $main}} 点踩{{end}}</button>
+      </form>
+    {{end}}
+  </div>
+  {{end}}
+{{end}}
+
+{{define "reply-dislike-summary"}}
+<span class="reply-dislike-count" title="点踩数"{{if not .}} hidden{{end}}>{{template "icon-dislike"}}<span class="sr-only">点踩 </span><span data-reply-dislike-count>{{.}}</span></span>
+{{end}}
+
+{{define "thread-heading-actions"}}
+{{$topicPath := topicActionPath .Topic.ID}}
+{{$author := index .PublicAuthors .Topic.Username}}
+<div class="thread-heading-actions">
+  {{if .Thread.Levels}}
+  <details class="popover-anchor thread-heading-menu" data-dismissible-menu>
+    <summary class="thread-heading-action" aria-label="主题提醒（{{.Thread.Level.Label}}）" title="主题提醒 · {{.Thread.Level.Label}}"><span class="icon {{.Thread.Level.Icon}}" aria-hidden="true"></span></summary>
+    <div class="popover thread-notification-menu menu-list">
+      {{$login := authURL "/login" (.Thread.Link (.Site.Links.TopicPath .Topic.ID))}}
+      {{if .User.ID}}<form method="post" action="{{$topicPath}}/notifications{{.Thread.ActionQuery}}" aria-label="主题提醒级别">{{end}}
+      {{range .Thread.Levels}}
+      {{$current := eq .Value $.Thread.Level.Value}}
+      <div class="thread-notification-option{{if eq .Value "muted"}} thread-menu-divider{{end}}">
+        {{if $.User.ID}}<button class="menu-item thread-notification-choice" name="level" value="{{.Value}}"{{if $current}} aria-current="true"{{end}}>
+        {{else}}<a class="menu-item thread-notification-choice" href="{{$login}}"{{if $current}} aria-current="true"{{end}}>{{end}}
+          <span class="icon {{.Icon}}" aria-hidden="true"></span>
+          <span><strong>{{.Label}}</strong><small>{{.Description}}</small></span>
+          {{if $current}}<span class="icon ti-check thread-notification-current" aria-hidden="true"></span>{{end}}
+        {{if $.User.ID}}</button>{{else}}</a>{{end}}
+      </div>
+      {{end}}
+      {{if .User.ID}}</form>{{end}}
+    </div>
+  </details>
+  {{end}}
+  <details class="popover-anchor thread-heading-menu" data-dismissible-menu>
+    <summary class="thread-heading-action" aria-label="更多主题操作" title="更多主题操作">{{template "icon-more"}}</summary>
+    <div class="popover thread-more-menu menu-list">
+      <a class="menu-item" href="{{.Thread.ToggleReadingURL}}"><span class="icon ti-book" aria-hidden="true"></span> {{if .Thread.Reading}}退出阅读模式{{else}}阅读模式{{end}}</a>
+      {{if and (not .User.Silenced) (not .Topic.Hidden) (not .Topic.Deleted) (or .User.IsAdmin .Thread.NodeOwner)}}
+      <form method="post" action="{{topicActionPath .Topic.ID}}/node-pin">
+        <button class="menu-item" name="action" value="{{if .Topic.NodePinned}}unpin{{else}}pin{{end}}" type="submit">{{if .Topic.NodePinned}}取消节点内置顶{{else}}节点内置顶{{end}}</button>
+      </form>
+      {{end}}
+      {{if and .Thread.Levels (ne .User.ID $author.ID)}}
+      {{if .User.ID}}
+      {{if $author.ID}}
+      <form method="post" action="{{$topicPath}}/replies/1/actions{{.Thread.ActionQuery}}">
+        <input type="hidden" name="enabled" value="{{not .Thread.AuthorBlocked}}">
+        <button class="menu-item" name="kind" value="block">{{template "icon-block"}} {{if .Thread.AuthorBlocked}}解除屏蔽{{else}}屏蔽该用户{{end}}</button>
+      </form>
+      {{end}}
+      {{else}}<a class="menu-item" href="{{authURL "/login" (.Thread.Link (.Site.Links.TopicPath .Topic.ID))}}">{{template "icon-block"}} 屏蔽该用户</a>{{end}}
+      {{if or (not .User.ID) .User.CanReport}}
+      <div class="thread-menu-divider"><a class="menu-item danger" {{if .User.ID}}href="{{$topicPath}}/report/1" data-thread-report-link{{else}}href="{{authURL "/login" (.Thread.Link (.Site.Links.TopicPath .Topic.ID))}}"{{end}}>{{template "icon-flag"}} 举报</a></div>
+      {{end}}
+      {{end}}
+    </div>
+  </details>
+</div>
+{{end}}
+
+{{define "reply-likes-menu"}}
+<details class="popover-anchor reply-likes-menu" data-dismissible-menu data-reply-likes{{if not .Count}} hidden{{end}}>
+  <summary class="reply-like-count" aria-label="查看点赞的人，共 {{.Count}} 个赞">{{template "icon-like-filled"}}<span data-reply-like-count>{{.Count}}</span></summary>
+  <div class="popover reply-likers">
+    <p class="reply-likers-title">点赞的人</p>
+    <a class="menu-item" href="{{.URL}}" data-likers-url>查看点赞的人</a>
+    <div data-likers-content aria-live="polite"></div>
+  </div>
+</details>
+{{end}}
+
+{{define "reply-likes-list"}}
+{{if .Members}}<ul class="reply-likers-list">
+  {{range .Members}}<li><a class="menu-item" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+    {{template "member-avatar" (memberAvatar .Username .Name .AvatarKey 28 "" "" false)}}
+    <span><strong>{{.Name}}</strong><small>@{{.Username}}</small></span>
+  </a></li>{{end}}
+</ul>{{else}}<p class="reply-likers-empty">暂无可见的点赞人。</p>{{end}}
+{{with .Next}}<a class="menu-item reply-likers-next" href="{{.}}" data-likers-next>查看更多</a>{{end}}
+{{end}}
+
+{{define "thread-timeline"}}
+{{$hasReplies := gt .TimelineEnd.Position 1}}
+<nav class="thread-timeline" aria-label="帖子时间轴" data-thread-timeline data-topic-path="{{.Thread.ViewPath (.Site.Links.TopicPath .Topic.ID)}}">
+  <a class="timeline-end" href="{{.Thread.ReplyURL .Site.Links .Topic.ID 1 false}}" aria-label="跳到首帖" data-timeline-jump="1">{{.Site.Time.TimelineDate .Topic.CreatedAt}}</a>
+  <div class="timeline-track" data-timeline-track hidden>
+    <input class="timeline-slider" type="range" min="0" max="{{.TimelineEnd.Count}}" value="0" aria-label="跳到指定楼层" aria-orientation="vertical">
+    <div class="timeline-position" aria-hidden="true">
+      <strong data-timeline-count></strong>
+      <span data-timeline-date></span>
+    </div>
+  </div>
+  <a class="timeline-end" href="{{.Thread.ReplyURL .Site.Links .Topic.ID .TimelineEnd.Position false}}" aria-label="跳到最后一楼" data-timeline-jump="{{.TimelineEnd.Position}}" data-timeline-last{{if not $hasReplies}} hidden{{end}}>
+    {{with .TimelineEnd.CreatedAt}}<time datetime="{{dateTime .}}" title="{{$.Site.Time.Absolute .}}">{{$.Site.Time.Display .}}</time>{{else}}最后一楼{{end}}
+  </a>
+  <div class="timeline-track timeline-track-single" data-timeline-single{{if $hasReplies}} hidden{{end}}>
+    <div class="timeline-position"><strong>1</strong></div>
+  </div>
+</nav>
+{{end}}
+
+{{define "thread-posts"}}
+  {{range .ThreadEntries}}{{template "thread-post-entry" .}}{{end}}
+{{end}}
+
+{{define "thread-author-restriction"}}
+<span data-thread-author-restriction{{if not .Topic.AuthorRestriction}} hidden{{end}}>{{template "member-restriction-badge" (restrictionBadge .Topic.AuthorRestriction .Topic.RestrictionEnds .Site.Time "restriction-topic")}}</span>
+{{end}}
+
+{{define "thread-tip-total"}}
+{{if .ShowTipTotals}}{{template "tip-total" (.Tip.Badge 1 .Site.Points.Name)}}{{end}}
+{{end}}
+
+{{define "thread-reply-view"}}
+<div class="thread-reply-view" id="thread-replies">
+  <div class="thread-reply-filters">
+    <h2><span data-thread-reply-count>{{.Topic.ReplyCount}}</span> 条回复</h2>
+    <nav class="thread-reply-order" aria-label="回复排序">
+      <a href="{{.Thread.AscendingURL}}"{{if not .Thread.ReplyView.Descending}} aria-current="true"{{end}}>正序</a>
+      <a href="{{.Thread.DescendingURL}}"{{if .Thread.ReplyView.Descending}} aria-current="true"{{end}}>倒序</a>
+    </nav>
+    <a class="thread-reply-author" href="{{.Thread.ToggleAuthorURL}}"{{if .Thread.ReplyView.AuthorOnly}} aria-current="true" aria-label="取消只看楼主"{{end}}>只看楼主</a>
+    {{if .Thread.ReplyView.AuthorOnly}}<span class="thread-reply-author-count">楼主 <span data-thread-author-count>{{.Thread.AuthorReplies}}</span> 条</span>{{end}}
+  </div>
+  <form class="view-switcher" aria-label="回复显示方式" method="post" action="{{topicActionPath .Topic.ID}}/reply-layout{{.Thread.ReplyLayoutQuery}}" data-reply-view>
+    <button type="submit" class="view-btn" name="layout" value="flat" aria-pressed="{{eq .Thread.ReplyLayout "flat"}}"><span class="icon ti-list" aria-hidden="true"></span>平铺</button>
+    <button type="submit" class="view-btn" name="layout" value="nested" aria-pressed="{{eq .Thread.ReplyLayout "nested"}}">{{template "icon-reply"}}嵌套</button>
+  </form>
+  <p class="thread-reply-view-status" role="status" data-reply-view-status></p>
+</div>
+{{if .Thread.ReplyView.AuthorOnly}}<p class="post-status" data-thread-author-empty{{if .Thread.AuthorReplies}} hidden{{end}}>楼主还没有回复。</p>{{end}}
+{{end}}
+
+{{define "thread-reply-time"}}
+<time class="thread-fact" datetime="{{dateTime .CreatedAt}}" title="{{.Page.Site.Time.Absolute .CreatedAt}}">{{template "icon-clock"}}<span class="sr-only">回复时间 </span>{{.Page.Site.Time.Display .CreatedAt}}</time>
+{{end}}
+
+{{define "thread-post-entry"}}
+  {{$page := .Page}}
+  {{$topicPath := topicActionPath $page.Topic.ID}}
+  {{$topicURL := $page.Site.Links.TopicPath $page.Topic.ID}}
+  {{$patrol := $page.User.CanPatrol $page.Topic.NodeID}}
+  {{$userCard := and $page.Site.UserCardEnabled (not $page.Topic.Hidden) (not $page.Topic.Deleted)}}
+  {{$showManagement := and (or (not $page.ThreadFragment) $page.ThreadPostsRefresh) $page.CanManageThread}}
+  {{$managementInFooter := false}}
+  {{if gt .Position 1}}<div class="thread-reply-group" data-reply-group{{with .FloorRoot}} data-reply-root="{{.}}"{{end}}>{{end}}
+  {{$postURL := $page.Site.Links.ReplyLocation $page.Topic.ID .Position}}
+  {{$actionURL := $page.Thread.ViewPath (printf "%s/replies/%d/actions" $topicPath .Position)}}
+  {{$canEdit := and (not .Hidden) (not .AuthorRestriction) (not $page.Topic.Hidden) .MayEditVisibility ($page.User.CanEditBody .Post)}}
+  {{$trackReading := and $page.User.ID (not .Hidden) (not .Blocked) (not .AuthorRestriction) (not $page.Topic.Hidden)}}
+  {{$canReadTrash := or (not .Deleted) $page.User.IsAdmin}}
+  {{$flat := eq $page.Thread.ReplyLayout "flat"}}
+  {{$nestedChild := and (not $flat) .FloorRoot}}
+  {{$displayFloor := .Position}}
+  {{$postLabel := printf "第 %d 楼" .Position}}
+  {{if eq .Position 1}}
+    {{$postLabel = "主题正文"}}
+  {{else if $nestedChild}}
+    {{$displayFloor = 0}}
+    {{$postLabel = "楼中楼回复"}}
+  {{end}}
+  <article id="post-{{.Position}}" class="thread-post{{if gt .Position 1}} thread-reply{{end}}" aria-label="{{$postLabel}}" data-post-position="{{.Position}}"{{if .ContextOnly}} data-floor-context{{end}}{{if not $nestedChild}} data-timeline-marker="{{if not $flat}}{{.RootFloorNumber}}{{end}}"{{if and (not .ContextOnly) (not .Destroyed) $canReadTrash (or (not .Hidden) $patrol)}} data-post-date="{{$page.Site.Time.TimelineDate .CreatedAt}}"{{end}}{{end}}>
+    {{if .ContextOnly}}
+    <p class="post-content post-status"><a class="post-position" href="{{$page.Thread.Link $postURL}}">#{{.Position}}</a> 楼主在此楼有回复</p>
+    {{else if .Destroyed}}
+    <p class="post-content post-status">{{with $displayFloor}}#{{.}} {{end}}该回复已删除。</p>
+    {{else if or (not $canReadTrash) (and .Hidden (not $patrol))}}
+    <p class="post-content post-status">{{$postLabel}}已隐藏。</p>
+    {{else if and .Blocked (not .Hidden) (not $page.Topic.Hidden) (not $patrol)}}
+    <div class="post-content blocked-reply">
+      <p class="post-status">{{with $displayFloor}}#{{.}} {{end}}已屏蔽 {{.Author}} 的回复。</p>
+      <form method="post" action="{{$actionURL}}">
+        <input type="hidden" name="enabled" value="false">
+        <button class="btn-outline-sm" name="kind" value="block">解除屏蔽</button>
+      </form>
+    </div>
+    {{else}}
+    {{$look := index $page.ShopLooks .Username}}
+    {{$author := index $page.PublicAuthors .Username}}
+    {{$replyProfile := and (not .Hidden) (not .Deleted)}}
+    {{$replyCard := and $userCard $replyProfile}}
+    {{$showVerification := and $replyProfile (not $page.Site.Verification.HideReply) $author.Verification.Kind}}
+    {{if gt .Position 1}}
+    {{if $replyProfile}}<a class="member-card-avatar" href="{{$page.Site.Links.UserPath .Username}}"{{if $replyCard}} data-user-card="{{.Username}}"{{end}} aria-label="{{.Author}}的个人主页">{{end}}
+    {{template "member-avatar" (verifiedAvatar (memberAvatar .Username .Author .AvatarKey 36 "post-avatar" $look.Frame (index $page.OnlineUsernames .Username)) $author.Verification (and $replyProfile (not $showVerification) $page.Site.Verification.ShowAvatar))}}
+    {{if $replyProfile}}</a>{{end}}
+    {{end}}
+    <div class="post-content" data-post-author="{{.Username}}">
+      {{if gt .Position 1}}
+      <header class="post-heading">
+        <div class="post-author">
+          <a class="author-profile-link" href="{{$page.Site.Links.UserPath .Username}}"{{if $replyCard}} data-user-card="{{.Username}}"{{end}}>
+            <strong class="author-profile-name"{{if $look.Color}} data-shop-tone="{{$look.Color}}"{{end}}>{{.Author}}</strong>
+            {{if $showVerification}}{{template "verification-linked-mark" $author.Verification}}{{end}}
+            <span class="topic-author-handle">@{{.Username}}</span>
+          </a>
+          {{if $author.AIAgent}}{{template "ai-agent-badge"}}{{end}}
+          {{if .AuthorRestriction}}{{template "member-restriction-badge" (restrictionBadge .AuthorRestriction .RestrictionEnds $page.Site.Time (printf "restriction-post-%d" .Position))}}{{end}}
+          {{if and $replyProfile (not .AuthorRestriction) (index $page.Ads.Partners .Username)}}{{template "ads-partner-mark"}}{{end}}
+          {{with $author.ID}}{{template "member-uid" (memberUID . $look.Marked)}}{{end}}
+          {{if or $author.ShowLevel $author.Role .AuthorTitle}}<span class="thread-author-badges">
+            {{template "author-trust-level" $author}}
+            {{with $author.Role}}<span class="profile-pill profile-role">{{.}}</span>{{end}}
+            {{if .AuthorTitle}}<span class="profile-title" data-title-style="{{.AuthorTitleStyle}}">{{.AuthorTitle}}</span>{{end}}
+          </span>{{end}}
+          {{if and (not .Hidden) (not .Deleted) (not .Blocked)}}
+            {{$claim := index $page.Enhancement.ReplyClaims .Position}}
+            {{if $claim.Amount}}
+            <span class="packet-reply-claim">
+              <span class="icon ti-mail" aria-hidden="true"></span>
+              <span>领到 {{$claim.Amount}} 个{{$page.Site.Points.Name}}</span>
+              {{if $claim.Best}}<span class="packet-reply-best">手气最佳</span>{{end}}
+            </span>
+            {{end}}
+            {{if and $page.ShowTipTotals (not .AuthorRestriction)}}{{template "tip-total" ($page.Tip.Badge .Position $page.Site.Points.Name)}}{{end}}
+          {{end}}
+        </div>
+        <div class="post-heading-status"{{if $trackReading}} data-track-reading{{end}}>
+          <a class="post-position" href="{{$page.Thread.ReplyURL $page.Site.Links $page.Topic.ID .Position false}}" data-post-permalink aria-label="{{$postLabel}}链接" title="{{$postLabel}}链接">{{if $displayFloor}}#{{$displayFloor}}{{else}}{{template "icon-link"}}{{end}}</a>
+          {{if and $trackReading (not .Read)}}<span class="post-unread" data-post-unread title="未读"><span class="sr-only">未读</span></span>{{end}}
+        </div>
+      </header>
+      {{end}}
+      {{if .Deleted}}<p class="post-status">此回复已在回收站，仅超级管理员可在前台查看。</p>{{else if .Hidden}}<p class="post-status">此回复已隐藏，仅有巡查权限的成员可见。</p>{{end}}
+      {{if .AuthorRestriction}}
+      <p class="member-restriction-notice" data-restriction="{{.AuthorRestriction}}">{{template "icon-block"}}<span>{{.AuthorRestriction.HidesContent}}</span></p>
+      {{else}}
+      {{if and (gt .Target 0) (lt .Target .Position)}}
+      {{$quote := index $page.ReplyQuotes .Target}}
+      {{$quoteURL := .QuoteURL}}
+      {{$quoteCard := and $page.Site.UserCardEnabled $quote.Username}}
+      {{if $flat}}
+      <blockquote class="reply-quote{{if not $quote.Author}} reply-quote-unavailable{{end}}">
+        {{if $quote.Author}}
+          <a class="reply-quote-source" href="{{$quoteURL}}" data-quote-target="{{.Target}}" data-quote-author="{{$quote.Username}}" aria-label="查看 {{$quote.Author}} 的原文">
+          <span class="icon ti-quote" aria-hidden="true"></span><strong{{if $quoteCard}} data-user-card="{{$quote.Username}}" data-user-card-profile="{{$page.Site.Links.UserPath $quote.Username}}"{{end}}>{{$quote.Author}}</strong><span class="post-position">第 {{.Target}} 楼</span>
+        </a>
+        {{with $quote.Excerpt}}<p>{{.}}</p>{{end}}
+        {{else}}<span>引用的{{if eq .Target 1}}首帖{{else}}回复{{end}}暂不可查看</span>{{end}}
+      </blockquote>
+      {{else if and .FloorRoot (ne .Target .FloorRoot)}}
+      {{if $quote.Author}}<span class="reply-to-author">回复 <a href="{{$quoteURL}}" data-quote-target="{{.Target}}" aria-label="查看 {{$quote.Author}} 的原文"{{if $quoteCard}} data-user-card="{{$quote.Username}}" data-user-card-profile="{{$page.Site.Links.UserPath $quote.Username}}"{{end}}>{{$quote.Author}}</a>：</span>
+      {{else}}<span class="reply-to-author">引用的回复暂不可查看</span>{{end}}
+      {{end}}
+      {{end}}
+      <div class="post-body{{if .Markdown}} markdown-body{{end}}"{{if $trackReading}} data-trust-post="{{.Position}}"{{if .Read}} data-trust-read{{end}}{{end}}>{{if .HasVisibility}}{{template "thread-visibility-body" .}}{{else}}{{.ReadingBody}}{{end}}</div>
+      {{if not .HasVisibility}}{{template "thread-post-uploads" .}}{{end}}
+      {{if and (eq .Position 1) (not .Hidden) (not .Deleted) (not .Blocked) (not $page.Topic.Hidden) (not $page.Topic.Deleted) (or (not $page.User.Preferences.HideSignatures) (eq .AuthorID $page.User.ID))}}
+      {{with (index $page.PublicAuthors .Username).Signature}}<div class="post-signature" aria-label="作者签名">{{.}}</div>{{end}}
+      {{end}}
+      {{if and (eq .Position 1) (not .Hidden) (not .Deleted) (not .Blocked) $page.Enhancement.Config.Kind}}
+        {{template "post-enhancement" $page}}
+      {{end}}
+      {{end}}
+      {{$canReact := and (not .AuthorRestriction) (not .Hidden) (not .Deleted) (not $page.Topic.Hidden) (not $page.Topic.Deleted)}}
+      {{$canReport := and $canReact $page.User.CanReport (ne .AuthorID $page.User.ID)}}
+      {{$canVote := and $canReact $page.User.ID (not $page.User.Silenced) (ne .AuthorID $page.User.ID)}}
+      {{$canTip := and $canReact (not .Deleted) (not $page.Topic.Deleted) ($page.Site.Tip.Allows .Position) $page.Site.Points.Enabled (not $page.User.Silenced) (ne .AuthorID $page.User.ID)}}
+      {{$shareURL := $postURL}}{{if eq .Position 1}}{{$shareURL = $topicURL}}{{end}}
+      {{if gt .Position 1}}
+      <footer class="reply-actions" aria-label="{{$postLabel}}操作">
+        <div class="reply-action-summary">
+          <span class="reply-action-time">{{template "thread-reply-time" .}}</span>
+          {{if $canReact}}
+            {{template "reply-likes-menu" (replyLikesMenu .Likes ($page.Thread.Link (printf "%s/replies/%d/likes" $topicPath .Position)))}}
+            {{template "reply-dislike-summary" .Dislikes}}
+          {{end}}
+          {{if .Revision}}<span class="post-status">已编辑</span>{{end}}
+          {{if and $page.Enhancement.AcceptedLive (eq $page.Enhancement.Accepted .Position)}}<span class="post-status">已采纳</span>{{end}}
+        </div>
+        <div class="reply-action-controls">
+          {{if $canReact}}
+          {{template "reply-votes" .}}
+          {{if $page.User.CanReplyTo $page.Topic}}
+          <a class="reply-action reply-action-reply" href="{{$page.Thread.ReplyURL $page.Site.Links $page.Topic.ID .Position true}}" data-reply-target="{{.Position}}" data-reply-author="{{.Author}}"{{with $displayFloor}} data-reply-floor="{{.}}"{{end}} aria-label="回复{{$postLabel}}" title="回复">{{template "icon-reply"}}<span class="reply-action-label">回复</span></a>
+          {{end}}
+          {{if $canTip}}{{template "tip-action" (printf "%s/tip/%d" $topicPath .Position)}}{{end}}
+          {{if and $page.Enhancement.CanAdopt (not .Deleted) (not .Blocked) (ne .AuthorID $page.User.ID)}}
+          <form method="post" action="{{$page.Enhancement.Action}}"><input type="hidden" name="position" value="{{.Position}}"><button class="btn-outline-sm" name="action" value="adopt">采纳回复</button></form>
+          {{end}}
+          {{template "thread-share-menu" (threadShareMenu (printf "%s%s" $page.Site.Origin $shareURL) .Post ($page.Site.Time.Absolute .CreatedAt) $displayFloor)}}
+          {{end}}
+          {{$canModerate := and $patrol (not .Deleted) (not $page.Topic.Deleted)}}
+          {{$author := index $page.PublicAuthors .Username}}
+          {{$blackhouse := and $page.CanManageBlackhouse $author.BlackhouseEligible (ne .AuthorID $page.User.ID) (not .Deleted) (not $page.Topic.Deleted)}}
+          {{if or $canReact .AuthorRestriction $canModerate $blackhouse}}
+          <details class="popover-anchor reply-popover" data-dismissible-menu>
+            <summary class="reply-action" aria-label="{{$postLabel}}的更多操作" title="更多操作">{{template "icon-more"}}</summary>
+            <div class="popover reply-menu menu-list">
+              {{if $blackhouse}}<a class="menu-item" href="{{blackhouseManagePath .Username}}" data-blackhouse-manage>{{template "icon-block"}} 小黑屋处罚</a>{{end}}
+              {{if .AuthorRestriction}}<a class="menu-item" href="{{$page.Thread.ReplyURL $page.Site.Links $page.Topic.ID .Position false}}" data-copy-post-link>{{template "icon-link"}} <span>楼层链接</span></a>{{end}}
+              {{if $canReact}}
+              {{if not $page.User.ID}}
+              {{$login := authURL "/login" $postURL}}
+              <a class="menu-item" href="{{$login}}">{{template "icon-block"}} 屏蔽该用户</a>
+              <a class="menu-item" href="{{$login}}">{{template "icon-bookmark"}} 收藏</a>
+              <a class="menu-item danger" href="{{$login}}">{{template "icon-flag"}} 举报</a>
+              {{else}}
+              {{if ne $page.User.ID .AuthorID}}
+              <form method="post" action="{{$actionURL}}">
+                <input type="hidden" name="enabled" value="true">
+                <button class="menu-item" name="kind" value="block">{{template "icon-block"}} 屏蔽该用户</button>
+              </form>
+              {{end}}
+              <form method="post" action="{{$actionURL}}">
+                <input type="hidden" name="enabled" value="{{not .Saved}}">
+                <button class="menu-item" name="kind" value="bookmark" aria-pressed="{{.Saved}}">
+                  {{if .Saved}}{{template "icon-bookmark-filled"}} 已收藏{{else}}{{template "icon-bookmark"}} 收藏{{end}}
+                </button>
+              </form>
+              {{if $canReport}}
+              <a class="menu-item danger" href="{{$topicPath}}/report/{{.Position}}" data-thread-report-link>{{template "icon-flag"}} 举报</a>
+              {{end}}
+              {{if $canEdit}}
+              <a class="menu-item" href="{{$topicPath}}/edit/{{.Position}}">{{template "icon-edit"}} 编辑回复</a>
+              {{end}}
+              {{end}}
+              {{end}}
+              {{if $canModerate}}
+              {{if .PendingReports}}<a class="menu-item" href="{{$topicPath}}/report/{{.Position}}?review=1">{{template "icon-flag"}} 审核举报</a>{{end}}
+              <form method="post" action="{{$topicPath}}/moderation">
+                <input type="hidden" name="position" value="{{.Position}}">
+                {{if .Hidden}}<button class="menu-item" name="action" value="restore">{{template "icon-show"}} 恢复回复</button>
+                {{else}}<button class="menu-item" name="action" value="hide">{{template "icon-hide"}} 隐藏回复</button>{{end}}
+              </form>
+              {{end}}
+            </div>
+          </details>
+          {{end}}
+        </div>
+      </footer>
+      {{if $canVote}}<p class="reply-vote-error" role="status" data-reply-vote-error></p>{{end}}
+      {{else if or .Revision $canReact .PendingReports $showManagement}}
+      {{$managementInFooter = $showManagement}}
+      {{$canOrganize := and $canReact $page.User.CanEditTopic}}
+      <footer class="reply-actions thread-main-actions" aria-label="主题操作">
+        <div class="reply-action-summary">
+          {{if $canReact}}
+            {{template "reply-likes-menu" (replyLikesMenu .Likes ($page.Thread.Link (printf "%s/replies/1/likes" $topicPath)))}}
+            {{template "reply-dislike-summary" .Dislikes}}
+          {{end}}
+          {{if .Revision}}<span class="post-status">已编辑</span>{{end}}
+        </div>
+        <div class="reply-action-controls">
+          {{if $canReact}}
+            {{$login := authURL "/login" $postURL}}
+            {{template "reply-votes" .}}
+            {{if not $page.User.ID}}
+            <a class="reply-action" href="{{$login}}" title="登录后举报">{{template "icon-flag"}} 举报</a>
+            {{else if $canReport}}
+            <a class="reply-action" href="{{$topicPath}}/report/1" data-thread-report-link>{{template "icon-flag"}} 举报</a>
+            {{else}}
+            <button class="reply-action" type="button" title="{{if eq .AuthorID $page.User.ID}}自己的主题{{else}}当前无法举报{{end}}" disabled>{{template "icon-flag"}} 举报</button>
+            {{end}}
+            {{if not $page.User.ID}}
+            <a class="reply-action" href="{{$login}}" title="登录后收藏">{{template "icon-bookmark"}} 收藏</a>
+            {{else}}
+            <form method="post" action="{{$actionURL}}">
+              <input type="hidden" name="enabled" value="{{not .Saved}}">
+              <button class="reply-action{{if .Saved}} thread-bookmarked{{end}}" name="kind" value="bookmark" aria-pressed="{{.Saved}}">
+                {{if .Saved}}{{template "icon-bookmark-filled"}} 已收藏{{else}}{{template "icon-bookmark"}} 收藏{{end}}
+              </button>
+            </form>
+            {{end}}
+            {{if $canTip}}{{template "tip-action" (printf "%s/tip/1" $topicPath)}}{{end}}
+          {{end}}
+          {{if or $canReact $showManagement}}
+          <div class="thread-main-share-actions">
+            {{if $canReact}}{{template "thread-share-menu" (threadShareMenu (printf "%s%s" $page.Site.Origin $shareURL) .Post ($page.Site.Time.Absolute .CreatedAt) $displayFloor)}}{{end}}
+            {{if $showManagement}}{{template "thread-management-menu" $page}}{{end}}
+          </div>
+          {{end}}
+          {{$showEdit := and (not $page.ThreadManagement.Edit) (or $canEdit $canOrganize)}}
+          {{if or $showEdit .PendingReports}}
+          <details class="popover-anchor reply-popover" data-dismissible-menu>
+            <summary class="reply-action" aria-label="主题更多操作" title="更多操作">{{template "icon-more"}}</summary>
+            <div class="popover reply-menu menu-list">
+              {{if $showEdit}}<a class="menu-item" href="{{$topicPath}}/edit/1">{{template "icon-edit"}} {{if $canEdit}}编辑主题{{else}}整理主题{{end}}</a>{{end}}
+              {{if .PendingReports}}<a class="menu-item" href="{{$topicPath}}/report/1?review=1">{{template "icon-flag"}} 审核举报</a>{{end}}
+            </div>
+          </details>
+          {{end}}
+        </div>
+      </footer>
+      {{if $canVote}}<p class="reply-vote-error" role="status" data-reply-vote-error></p>{{end}}
+      {{end}}
+    </div>
+    {{end}}
+  </article>
+  {{if eq .Position 1}}
+    {{if not $page.ThreadFragment}}
+      {{if not $managementInFooter}}{{template "thread-management-fallback" $page}}{{end}}
+      {{template "thread-reply-composer" $page}}
+    {{end}}
+    {{if not .Blocked}}{{with $page.Ads.TopicAd}}{{template "ads-inline" .}}{{end}}{{end}}
+    {{if not $page.ThreadFragment}}{{template "thread-reply-view" $page}}{{end}}
+  {{else}}
+    {{$more := .MoreRepliesURL}}
+    {{if or .Children $more}}<div class="thread-reply-children" id="floor-replies-{{.Position}}" data-reply-children>
+      {{range .Children}}{{template "thread-post-entry" .}}{{end}}
+      {{with $more}}<a href="{{.}}" class="thread-replies-expand" data-floor-more>展开更多回复 <span class="icon ti-chevron-down" aria-hidden="true"></span></a>{{end}}
+    </div>{{end}}
+  </div>
+  {{end}}
+{{end}}
+
+{{define "thread-posts-chunk"}}
+<div data-thread-posts-chunk data-thread-reply-count="{{.Topic.ReplyCount}}"{{if .ThreadReplyCountIncluded}} data-thread-author-count="{{.Thread.AuthorReplies}}"{{end}}>
+  {{template "thread-posts" .}}
+  {{if .ThreadPostsRefresh}}{{template "thread-author-restriction" .}}{{template "thread-tip-total" .}}{{end}}
+  {{with .Links.Next}}<a href="{{.}}" rel="next"></a>{{end}}
+  {{with .ThreadBranchMore}}<a href="{{.}}" data-branch-next></a>{{end}}
+  {{if and (not .ThreadPostsRefresh) (not .Topic.AuthorRestriction) (eq .Enhancement.Config.Kind "redpacket")}}{{template "post-enhancement" .}}{{end}}
+</div>
+{{end}}
+
+{{define "thread-post-uploads"}}
+  {{$page := .Page}}
+  {{with .Uploads}}
+      <ul class="post-uploads" aria-label="图片和附件">
+        {{range .}}
+        <li>{{if .IsImage}}
+          {{if and $page.User.Preferences.ManualMedia .IsAnimated}}<a class="play-image" data-play-image data-image-alt="{{.Name}}" href="{{.URL}}">播放动图 · {{.Name}}</a>
+          {{else}}<a href="{{.URL}}"><img src="{{.URL}}" alt="{{.Name}}" loading="lazy" decoding="async"></a>{{end}}
+        {{else if .IsVideo}}
+          <video class="post-video" aria-label="{{.Name}}" controls playsinline preload="none"{{if not $page.User.Preferences.ManualMedia}} autoplay muted{{end}} src="{{.URL}}"></video>
+          <a href="{{.URL}}" download>{{.Name}}</a>
+        {{else}}<a href="{{.URL}}" download>{{.Name}}</a>{{end}}</li>
+        {{end}}
+      </ul>
+  {{end}}
+{{end}}
+
+{{define "thread-visibility-body"}}
+<div data-thread-visibility="{{.Position}}" tabindex="-1">{{.ReadingBody}}{{template "thread-post-uploads" .}}</div>
+{{end}}
+
+{{define "thread-visibility-fragment"}}
+  {{range .Posts}}
+    {{with $.VisibilityEntry .}}{{template "thread-visibility-body" .}}{{end}}
+  {{end}}
+{{end}}

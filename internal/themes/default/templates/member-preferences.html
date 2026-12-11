@@ -1,0 +1,51 @@
+{{define "member-preferences"}}
+{{$preferences := .MemberSettings.Preferences}}
+<div class="member-account member-preferences">
+  {{if $preferences.Saved}}<p class="member-account-notice" role="status" data-setting-notice>偏好已保存。</p>{{end}}
+
+  <section class="member-account-section" aria-labelledby="preferences-display">
+    <h2 id="preferences-display">显示</h2>
+    {{template "preference-placeholder" "界面语言"}}
+    {{range $preferences.Display}}
+    {{template "preference-choice" .}}
+    {{end}}
+  </section>
+
+  <section class="member-account-section" aria-labelledby="preferences-reading">
+    <h2 id="preferences-reading">阅读</h2>
+    {{template "preference-placeholder" "评论默认排序"}}
+    {{template "preference-choice" $preferences.ReplyLayout}}
+    {{range $preferences.Reading}}
+    <form method="post" action="/preferences/general" class="profile-switch-row" data-save-setting="{{.Key}}">
+      <input type="hidden" name="field" value="{{.Key}}">
+      <button class="member-account-row" type="submit" name="value" value="{{not .Enabled}}" role="switch" aria-checked="{{.Enabled}}" aria-labelledby="preference-{{.Key}}" aria-describedby="preference-hint-{{.Key}}">
+        <span class="member-account-label member-account-summary">
+          <span id="preference-{{.Key}}">{{.Label}}</span><small id="preference-hint-{{.Key}}">{{.Hint}}</small>
+        </span>
+        <span class="member-account-value"><span class="profile-setting-switch" aria-hidden="true"></span></span>
+      </button>
+    </form>
+    {{end}}
+  </section>
+</div>
+{{end}}
+
+{{define "preference-choice"}}
+<details class="privacy-choice" name="display-preference" data-account-choice>
+  <summary class="member-account-row">
+    <span class="member-account-label">{{.Label}}</span>
+    <span class="member-account-value"><span class="btn-outline-sm">{{.Current}}{{template "icon-chevron"}}</span></span>
+  </summary>
+  <form method="post" action="/preferences/general" class="privacy-choice-options" aria-label="{{.Label}}" data-save-setting="{{.Key}}">
+    <input type="hidden" name="field" value="{{.Key}}">
+    {{$current := .Value}}
+    {{range .Options}}
+    <button type="submit" name="value" value="{{.Value}}" class="privacy-choice-option"{{if eq .Value $current}} aria-current="true"{{end}}>{{.Label}}</button>
+    {{end}}
+  </form>
+</details>
+{{end}}
+
+{{define "preference-placeholder"}}
+<div class="member-account-row privacy-placeholder"><span class="member-account-label">{{.}}</span><span class="member-account-value">暂未开放</span></div>
+{{end}}

@@ -1,0 +1,182 @@
+{{define "thread-management-menu"}}
+{{$manage := .ThreadManagement}}
+{{$topic := .Topic}}
+{{$path := topicActionPath $topic.ID}}
+{{$canClose := .User.CanCloseTopic $topic}}
+{{$patrol := .User.CanPatrol $topic.NodeID}}
+  <details class="popover-anchor reply-popover thread-management-menu" id="topic-management" data-dismissible-menu>
+    <summary class="reply-action">{{template "icon-settings"}} 管理主题</summary>
+    <div class="popover reply-menu menu-list">
+      {{if $topic.Deleted}}
+        <form method="post" action="{{$path}}/manage/restore-trash">
+          <button class="menu-item" type="submit">从回收站恢复</button>
+        </form>
+      {{else}}
+        {{if $manage.Edit}}<a class="menu-item" href="{{$path}}/manage/edit">{{template "icon-edit"}} 编辑主题</a>{{end}}
+        {{if $manage.Staff}}
+          {{if $manage.CanAnnounce}}<form method="post" action="{{$path}}/manage/{{if $manage.Announced}}unannounce{{else}}announce{{end}}"><button class="menu-item" type="submit">{{if $manage.Announced}}撤下首页公告{{else}}推送到首页公告{{end}}</button></form>{{end}}
+          <form method="post" action="{{$path}}/manage/{{if $manage.Pinned}}unpin{{else}}pin{{end}}"><button class="menu-item" type="submit">{{if $manage.Pinned}}取消全站置顶{{else}}全站置顶{{end}}</button></form>
+          <form method="post" action="{{$path}}/manage/{{if $topic.NodePinned}}node-unpin{{else}}node-pin{{end}}"><button class="menu-item" type="submit">{{if $topic.NodePinned}}取消节点内置顶{{else}}节点内置顶{{end}}</button></form>
+          <form method="post" action="{{$path}}/manage/{{if $topic.Featured}}unfeature{{else}}feature{{end}}"><button class="menu-item" type="submit">{{if $topic.Featured}}取消精华{{else}}设为精华{{end}}</button></form>
+          <a class="menu-item" href="{{$path}}/manage/highlight" data-thread-highlight-link>高亮标题</a>
+          <div class="thread-menu-divider">
+            <form method="post" action="{{$path}}/manage/promote"><button class="menu-item" type="submit">提升主题</button></form>
+            <form method="post" action="{{$path}}/manage/demote"><button class="menu-item" type="submit">下沉主题</button></form>
+            {{if $manage.Ranked}}<form method="post" action="{{$path}}/manage/reset-rank"><button class="menu-item" type="submit">恢复默认排序</button></form>{{end}}
+          </div>
+        {{else if .CanPinThreadInNode}}
+          <form method="post" action="{{$path}}/node-pin"><button class="menu-item" name="action" value="{{if $topic.NodePinned}}unpin{{else}}pin{{end}}" type="submit">{{if $topic.NodePinned}}取消节点内置顶{{else}}节点内置顶{{end}}</button></form>
+        {{end}}
+        {{if or $manage.Staff $canClose}}
+          <div{{if $manage.Staff}} class="thread-menu-divider"{{end}}>
+            {{if $manage.Staff}}
+            <form method="post" action="{{$path}}/manage/{{if $topic.Locked}}unlock{{else}}lock{{end}}">
+              <button class="menu-item" type="submit">{{if $topic.Locked}}重新开放主题{{else}}关闭主题{{end}}</button>
+            </form>
+            {{else}}
+            <form method="post" action="{{$path}}/moderation">
+              <input type="hidden" name="position" value="1">
+              <button class="menu-item" name="action" value="{{if $topic.Locked}}unlock{{else}}lock{{end}}" type="submit">{{if $topic.Locked}}重新开放主题{{else}}关闭主题{{end}}</button>
+            </form>
+            {{end}}
+            {{if $patrol}}
+            <form method="post" action="{{$path}}/moderation">
+              <input type="hidden" name="position" value="1">
+              <button class="menu-item" name="action" value="{{if $topic.Hidden}}restore{{else}}hide{{end}}" type="submit">{{if $topic.Hidden}}恢复主题可见性{{else}}隐藏主题{{end}}</button>
+            </form>
+            {{end}}
+            {{if $manage.Staff}}<a class="menu-item" href="{{$path}}/manage/move" data-thread-move-link>移动主题</a>{{end}}
+          </div>
+        {{end}}
+        {{if $manage.Staff}}
+          <div class="thread-menu-divider">
+            {{if $manage.CanSilence}}
+            {{if .CanManageBlackhouse}}<a class="menu-item" href="{{blackhouseManagePath $topic.Username}}" data-blackhouse-manage>{{template "icon-block"}} 小黑屋处罚（作者）</a>
+            {{else}}<a class="menu-item{{if not $manage.Silenced}} danger{{end}}" href="{{$path}}/manage/{{if $manage.Silenced}}unsilence{{else}}silence{{end}}">{{if $manage.Silenced}}解除作者禁言{{else}}禁言主题作者{{end}}</a>{{end}}
+            {{end}}
+            <a class="menu-item danger" href="{{$path}}/manage/trash">删除主题</a>
+          </div>
+        {{end}}
+      {{end}}
+    </div>
+  </details>
+{{end}}
+
+{{define "thread-management-fallback"}}
+{{if .CanManageThread}}
+<div class="thread-management-fallback">
+  {{template "thread-management-menu" .}}
+</div>
+{{end}}
+{{end}}
+
+{{define "thread-management-form"}}
+{{$form := .ThreadManagement}}
+<section class="panel single-panel topic-editor" aria-labelledby="topic-management-title">
+  <h1 id="topic-management-title">{{.Title}}</h1>
+  <div class="report-target"><a href="{{$form.Back}}">{{.Topic.Title}}</a>
+    {{if or (eq $form.Action "silence") (eq $form.Action "unsilence")}}<p>{{.Topic.Author}} · @{{.Topic.Username}}</p>{{end}}
+  </div>
+  <form class="account-form" method="post" action="{{$form.Path}}">
+    {{with $form.Error}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+    {{if eq $form.Action "highlight"}}
+    {{template "thread-highlight-fields" .}}
+    {{else if eq $form.Action "move"}}
+    {{template "thread-move-fields" .}}
+    {{else if eq $form.Action "trash"}}
+    <p class="field-hint">删除后，主题和回复会移入回收站，可由管理员恢复。</p>
+    {{else if eq $form.Action "silence"}}
+    <div class="form-field">
+      <label for="topic-management-days">禁言天数</label>
+      <input id="topic-management-days" name="days" type="number" min="1" max="3650" required value="{{$form.Days}}">
+    </div>
+    <div class="form-field">
+      <label for="topic-management-note">公示说明（选填）</label>
+      <input id="topic-management-note" name="penalty_public_note" maxlength="200" value="{{$form.Note}}">
+    </div>
+    {{end}}
+    <div class="content-actions">
+      {{if eq $form.Action "highlight"}}<button class="button button-primary" type="submit">保存高亮</button>{{template "thread-unhighlight-button" .}}
+      {{else if eq $form.Action "trash"}}<button class="button button-primary" type="submit" name="confirm" value="1">确认移入回收站</button>
+      {{else}}<button class="button button-primary" type="submit">{{if eq $form.Action "move"}}确认移动{{else if eq $form.Action "silence"}}确认禁言{{else}}确认解除禁言{{end}}</button>{{end}}
+      <a class="btn-outline-sm" href="{{$form.Back}}">取消</a>
+    </div>
+  </form>
+</section>
+{{end}}
+
+{{define "thread-move-dialog"}}
+<dialog class="member-account-dialog" id="thread-move" aria-labelledby="thread-move-title">
+  <header class="thread-report-heading">
+    <h2 id="thread-move-title">移动主题</h2>
+    <button class="reply-action" type="button" aria-label="关闭" data-move-close>{{template "icon-close"}}</button>
+  </header>
+  <p>当前节点 {{.Topic.NodeName}}</p>
+  <form class="thread-move-form" method="post" action="{{topicActionPath .Topic.ID}}/manage/move">
+    {{template "thread-move-fields" .}}
+    <div class="form-error" role="alert" data-move-error></div>
+    <div class="thread-report-actions">
+      <button class="button" type="button" data-move-close>取消</button>
+      <button class="button button-primary" type="submit">确认移动</button>
+    </div>
+  </form>
+</dialog>
+{{end}}
+
+{{define "thread-move-fields"}}
+<div class="form-field">
+  <label for="topic-management-node">目标节点</label>
+  <select id="topic-management-node" name="node" required{{if eq .Kind "thread"}} autofocus{{end}}>
+    <option value="">选择目标节点</option>
+    {{range .Nodes}}{{if ne .Slug $.Topic.NodeSlug}}<option value="{{.Slug}}"{{if eq .Slug $.ThreadManagement.Node}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+  </select>
+</div>
+{{end}}
+
+{{define "thread-highlight-dialog"}}
+<dialog class="member-account-dialog thread-highlight-dialog" id="thread-highlight" aria-labelledby="thread-highlight-title">
+  <header class="thread-report-heading">
+    <h2 id="thread-highlight-title">高亮标题</h2>
+    <button class="reply-action" type="button" aria-label="关闭" data-highlight-close>{{template "icon-close"}}</button>
+  </header>
+  <form class="thread-highlight-form" method="post" action="{{topicActionPath .Topic.ID}}/manage/highlight">
+    {{template "thread-highlight-fields" .}}
+    <div class="thread-report-actions">
+      <button class="button" type="button" data-highlight-close>取消</button>
+      <button class="button button-primary" type="submit">保存高亮</button>
+      {{template "thread-unhighlight-button" .}}
+    </div>
+  </form>
+</dialog>
+{{end}}
+
+{{define "thread-highlight-fields"}}
+{{$settings := .ThreadManagement.Highlight}}
+<div class="thread-highlight-fields" data-highlight-fields>
+  <fieldset class="topic-highlight-colors">
+    <legend>标题颜色</legend>
+    <div class="topic-highlight-options">
+      {{range topicHighlightPresets}}
+      <label class="topic-highlight-option"><input type="radio" name="highlight_color" value="{{.Value}}"{{if eq .Value $settings.Preset}} checked{{end}} required><span class="topic-highlight-swatch" data-topic-highlighted="{{.Value}}" aria-hidden="true"></span>{{.Label}}</label>
+      {{end}}
+      <label class="topic-highlight-option"><input type="radio" name="highlight_color" value="custom"{{if eq $settings.Preset "custom"}} checked{{end}} required>自定义</label>
+    </div>
+  </fieldset>
+  <div class="form-field topic-highlight-custom" data-highlight-custom>
+    <label for="topic-highlight-hex">自定义颜色</label>
+    <div class="topic-highlight-color-input">
+      <input type="color" aria-label="选择自定义颜色" value="{{or $settings.Hex "#4a67d6"}}" data-highlight-picker hidden>
+      <input id="topic-highlight-hex" name="highlight_hex" type="text" value="{{$settings.Hex}}" placeholder="#4A67D6" maxlength="7" spellcheck="false" autocomplete="off">
+    </div>
+  </div>
+  <label class="topic-highlight-bold"><input type="checkbox" name="highlight_bold" value="1"{{if $settings.Bold}} checked{{end}}>额外加粗标题</label>
+  <div class="topic-highlight-sample">
+    <span class="field-hint">列表标题预览</span>
+    <strong class="topic-highlight-preview" data-topic-highlighted="{{$settings.PreviewColor}}"{{if $settings.Bold}} data-topic-highlight-bold{{end}}>{{.Topic.Title}}</strong>
+  </div>
+</div>
+{{end}}
+
+{{define "thread-unhighlight-button"}}
+{{if .Topic.Highlighted}}<button class="button topic-unhighlight-button" type="submit" formaction="{{topicActionPath .Topic.ID}}/manage/unhighlight" formnovalidate>取消高亮</button>{{end}}
+{{end}}

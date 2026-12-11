@@ -1,0 +1,132 @@
+{{define "mail-settings"}}
+<nav class="trust-levels" aria-label="邮件设置页面">
+  <a class="button btn-outline-sm" href="/admin/settings/mail"{{if not .Templates}} aria-current="page"{{end}}>发信服务配置</a>
+  <a class="button btn-outline-sm" href="/admin/settings/mail?tab=templates"{{if .Templates}} aria-current="page"{{end}}>邮件模板</a>
+</nav>
+{{if .Templates}}
+  {{template "mail-template-editor" .Editor}}
+{{else}}
+<form class="admin-settings mail-service-form" action="/admin/settings/mail" method="post">
+  {{if .Saved}}<p class="settings-notice" role="status">邮件设置已保存。</p>{{end}}
+  {{if .FromEnv}}<p class="settings-notice">当前使用进程环境变量发信。保存此表单后，以后台配置为准。</p>{{end}}
+  <fieldset class="settings-group">
+    <legend>SMTP 发信服务</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="mail-enabled">SMTP 邮件发信</label>
+        <select id="mail-enabled" name="enabled">
+          <option value="off"{{if not .Values.Enabled}} selected{{end}}>关闭</option>
+          <option value="on"{{if .Values.Enabled}} selected{{end}}>开启</option>
+        </select>
+        {{template "form-error" (index .Errors "enabled")}}
+      </div>
+      <div class="form-field">
+        <label for="mail-host">SMTP 服务器</label>
+        <input id="mail-host" name="host" maxlength="253" value="{{.Values.Host}}" spellcheck="false" autocapitalize="none">
+        {{template "form-error" (index .Errors "host")}}
+      </div>
+      <div class="form-field">
+        <label for="mail-port">SMTP 端口</label>
+        <input id="mail-port" name="port" type="number" min="1" max="65535" value="{{.Values.Port}}" aria-describedby="mail-port-hint">
+        <p class="field-hint" id="mail-port-hint">隐式 TLS 通常使用 465，STARTTLS 通常使用 587。请以服务商提供的端口为准。</p>
+        {{template "form-error" (index .Errors "port")}}
+      </div>
+      <div class="form-field">
+        <label for="mail-security">传输加密</label>
+        <select id="mail-security" name="security">
+          <option value=""{{if eq .Values.Security ""}} selected{{end}}>请选择</option>
+          <option value="tls"{{if eq .Values.Security "tls"}} selected{{end}}>隐式 TLS</option>
+          <option value="starttls"{{if eq .Values.Security "starttls"}} selected{{end}}>STARTTLS</option>
+        </select>
+        {{template "form-error" (index .Errors "security")}}
+      </div>
+      <div class="form-field">
+        <label for="mail-username">SMTP 认证账号</label>
+        <input id="mail-username" name="username" maxlength="254" value="{{.Values.Username}}" autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="mail-username-hint">
+        <p class="field-hint" id="mail-username-hint">使用免认证 SMTP 中继时，可将认证账号和授权码都留空。</p>
+        {{template "form-error" (index .Errors "username")}}
+      </div>
+      <div class="form-field">
+        <label for="mail-secret">密码或授权码</label>
+        <input id="mail-secret" name="secret" type="password" maxlength="1024" autocomplete="new-password" aria-describedby="mail-secret-hint">
+        <p class="field-hint" id="mail-secret-hint">{{if .HasSecret}}已保存授权码。留空则继续使用已保存的值。{{else}}如服务商提供 SMTP 专用授权码，请填写授权码。{{end}}</p>
+        {{if .HasSecret}}<div class="mail-secret-action"><input id="mail-clear-secret" type="checkbox" name="clear_secret" value="yes"><label for="mail-clear-secret">清除已保存的授权码</label></div>{{end}}
+        {{template "form-error" (index .Errors "secret")}}
+      </div>
+      <div class="form-field">
+        <label for="mail-from">发件邮箱</label>
+        <input id="mail-from" name="from" type="email" maxlength="254" value="{{.Values.From}}" spellcheck="false" aria-describedby="mail-from-hint">
+        <p class="field-hint" id="mail-from-hint">填写 SMTP 服务允许作为发件人的邮箱地址。</p>
+        {{template "form-error" (index .Errors "from")}}
+      </div>
+      <div class="form-field">
+        <label for="mail-from-name">发件人显示名称</label>
+        <input id="mail-from-name" name="from_name" maxlength="160" value="{{.Values.FromName}}">
+        {{template "form-error" (index .Errors "from_name")}}
+      </div>
+    </div>
+    <div class="settings-actions"><button class="button button-primary" type="submit">保存邮件设置</button></div>
+  </fieldset>
+</form>
+<form class="admin-settings mail-service-form" action="/admin/settings/mail/test" method="post">
+  <fieldset class="settings-group">
+    <legend>发信测试</legend>
+    {{if .TestSent}}<p class="settings-notice" role="status">SMTP 服务器已接收测试邮件，请检查收件箱。</p>{{end}}
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="mail-recipient">测试收件邮箱</label>
+        <input id="mail-recipient" name="recipient" type="email" maxlength="254" value="{{.Recipient}}" required aria-describedby="mail-recipient-hint">
+        <p class="field-hint" id="mail-recipient-hint">使用已保存的发信配置发送一封测试邮件。</p>
+        {{template "form-error" (index .Errors "recipient")}}
+      </div>
+    </div>
+    <div class="settings-actions"><button class="button btn-outline-sm" type="submit">发送测试邮件</button></div>
+  </fieldset>
+</form>
+{{end}}
+{{end}}
+
+{{define "mail-template-editor"}}
+<form class="form-field mail-template-select" action="/admin/settings/mail" method="get">
+  <input type="hidden" name="tab" value="templates">
+  <label for="mail-template-kind">模板类型</label>
+  <div class="mail-template-picker">
+    <select id="mail-template-kind" name="kind" aria-describedby="mail-template-hint">
+      {{range .Types}}<option value="{{.Key}}"{{if eq .Key $.Selected.Key}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+    <button class="button btn-outline-sm" type="submit">切换模板</button>
+  </div>
+  <p class="field-hint" id="mail-template-hint">{{.Selected.Hint}}</p>
+</form>
+{{if .Saved}}<p class="settings-notice" role="status">邮件模板已保存。</p>{{end}}
+<div class="mail-template-layout">
+  <form class="admin-settings" method="post" action="/admin/settings/mail?tab=templates&amp;kind={{.Selected.Key}}">
+    {{template "form-error" .Error}}
+    <fieldset class="settings-group">
+      <legend>主题与正文</legend>
+      <div class="settings-fields">
+        <div class="form-field">
+          <label for="mail-template-subject">邮件主题</label>
+          <input id="mail-template-subject" name="subject" value="{{.Values.Subject}}" maxlength="200" required>
+        </div>
+        <div class="form-field">
+          <h2 class="settings-row-title">可用变量</h2>
+          <div class="mail-variables">{{range .Variables}}<code>{{printf "{{%s}}" .}}</code>{{end}}</div>
+        </div>
+        <div class="form-field">
+          <label for="mail-template-body">HTML 正文</label>
+          <textarea class="mail-template-source" id="mail-template-body" name="html_body" rows="20" maxlength="32768" spellcheck="false" required>{{.Values.HTML}}</textarea>
+        </div>
+      </div>
+    </fieldset>
+    <div class="settings-actions mail-template-actions">
+      <button class="button btn-outline-sm" type="submit" formaction="/admin/settings/mail/preview?kind={{.Selected.Key}}" formtarget="mail-preview">预览草稿</button>
+      <button class="button button-primary" type="submit">保存模板</button>
+    </div>
+  </form>
+  <section class="mail-template-preview" aria-labelledby="mail-preview-heading">
+    <h2 id="mail-preview-heading">邮件预览</h2>
+    <iframe name="mail-preview" title="邮件模板预览" sandbox src="/admin/settings/mail/preview?kind={{.Selected.Key}}"></iframe>
+  </section>
+</div>
+{{end}}

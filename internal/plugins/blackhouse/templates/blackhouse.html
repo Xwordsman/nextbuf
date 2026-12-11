@@ -1,0 +1,74 @@
+{{define "blackhouse"}}
+<section class="blackhouse-page" aria-labelledby="blackhouse-heading">
+  <header class="blackhouse-header">
+    <span class="blackhouse-icon" aria-hidden="true">{{template "icon-block"}}</span>
+    <div><h1 id="blackhouse-heading">小黑屋</h1><p>社区当前生效的禁言与访问限制。</p></div>
+  </header>
+  <div class="blackhouse-content">
+    {{template "blackhouse-filters" .}}
+    {{if .Blackhouse.Records}}
+    <ul class="blackhouse-records" aria-label="生效中的处罚记录">
+      {{range .Blackhouse.Records}}
+      <li class="blackhouse-record">
+        <div class="blackhouse-record-identity">
+          <a href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>@{{.Username}}</a>
+          <span class="blackhouse-type">{{.Label}}</span>
+        </div>
+        <dl class="blackhouse-dates">
+          <div><dt>开始</dt><dd><time datetime="{{dateTime .Started}}">{{$.Site.Time.Absolute .Started}}</time></dd></div>
+          <div><dt>到期</dt><dd>{{if .Permanent}}永久{{else}}<time datetime="{{dateTime .Ends}}">{{$.Site.Time.Absolute .Ends}}</time>{{end}}</dd></div>
+        </dl>
+        {{with .Note}}<p class="blackhouse-note">{{.}}</p>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{template "blackhouse-pagination" .}}
+    {{else}}<p class="empty-state">没有符合条件的处罚。</p>{{end}}
+  </div>
+</section>
+{{end}}
+
+{{define "blackhouse-filters"}}
+{{$page := .Blackhouse}}
+{{$path := blackhousePath}}{{if .AdminPage}}{{$path = "/admin/extensions/plugins/blackhouse"}}{{end}}
+  <form class="filter-bar" method="get" action="{{$path}}" aria-label="筛选处罚记录">
+    <div class="form-field"><label for="blackhouse-username">用户名</label><input id="blackhouse-username" name="username" value="{{$page.Username}}" maxlength="32" autocapitalize="none" spellcheck="false"></div>
+    <div class="form-field"><label for="blackhouse-kind">处罚类型</label><select id="blackhouse-kind" name="kind">
+      <option value="">全部</option><option value="silence"{{if eq $page.Kind "silence"}} selected{{end}}>禁言</option><option value="suspend"{{if eq $page.Kind "suspend"}} selected{{end}}>禁止访问</option><option value="login"{{if eq $page.Kind "login"}} selected{{end}}>限制登录</option>
+    </select></div>
+    <div class="filter-bar-actions">
+      <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+      {{if or $page.Username $page.Kind}}<a class="btn-outline-sm" href="{{$path}}">重置</a>{{end}}
+    </div>
+  </form>
+{{end}}
+
+{{define "blackhouse-records"}}
+  {{template "blackhouse-filters" .}}
+  {{if .Blackhouse.Records}}
+  <div class="admin-node-table-wrap" role="region" aria-label="处罚记录" tabindex="0">
+    <table class="admin-user-table admin-plugin-table">
+      <thead><tr><th scope="col">会员</th><th scope="col">处罚类型</th><th scope="col">开始时间</th><th scope="col">到期时间</th><th scope="col">公示说明</th><th scope="col">状态</th></tr></thead>
+      <tbody>{{range .Blackhouse.Records}}<tr>
+        <th scope="row"><a href="{{$.Site.Links.UserPath .Username}}">@{{.Username}}</a></th><td>{{.Label}}</td>
+        <td><time datetime="{{dateTime .Started}}">{{$.Site.Time.Absolute .Started}}</time></td>
+        <td>{{if .Permanent}}永久{{else}}<time datetime="{{dateTime .Ends}}">{{$.Site.Time.Absolute .Ends}}</time>{{end}}</td><td><span class="admin-topic-meta">{{or .Note "—"}}</span></td>
+        <td>{{.Status}}{{with .RevokedNote}}<div class="admin-topic-meta">{{.}}</div>{{end}}</td>
+      </tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{template "blackhouse-pagination" .}}
+  {{else}}<p class="empty-state">没有符合条件的处罚。</p>{{end}}
+{{end}}
+
+{{define "blackhouse-pagination"}}
+  {{if .FeedPages}}
+  <nav class="pagination" aria-label="处罚记录分页">
+    {{range .FeedPages}}
+      {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+      {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+      {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+    {{end}}
+  </nav>
+  {{end}}
+{{end}}

@@ -1,0 +1,22 @@
+{{define "auth-dialog"}}
+<dialog class="auth-dialog member-account-dialog" aria-labelledby="auth-dialog-title" data-auth-dialog>
+  <header class="auth-dialog-heading">
+    <h2 id="auth-dialog-title" tabindex="-1"></h2>
+    <button class="icon-btn" type="button" aria-label="关闭弹窗" data-auth-close>{{template "icon-close"}}</button>
+  </header>
+  <p role="status" data-auth-status hidden></p>
+  <div data-auth-body></div>
+</dialog>
+{{end}}
+
+{{define "auth-dialog-content"}}
+<div data-auth-content="{{.Title}}">
+  {{if eq .Kind "login"}}
+  {{template "login-form" .Form}}
+  {{if .Form.RegisterAvailable}}<p class="auth-switch">还没有账号？<a href="{{authURL "/register" .Form.Next}}" data-auth-open="注册">注册</a></p>{{end}}
+  {{else}}
+  {{template "register-form" .Registration}}
+  <p class="auth-switch">已有账号？<a href="{{authURL "/login" .Registration.Next}}" data-auth-open="登录">登录</a></p>
+  {{end}}
+</div>
+{{end}}

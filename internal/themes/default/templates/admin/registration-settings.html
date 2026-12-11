@@ -1,0 +1,107 @@
+{{define "registration-settings"}}
+<form class="admin-settings" method="post" action="/admin/settings/registration">
+  {{if .Saved}}<p class="settings-notice" role="status">注册设置已保存。</p>{{end}}
+  {{template "form-error" (index .Errors "form")}}
+  <fieldset class="settings-group">
+    <legend>注册方式</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="registration-open">公开注册</label>
+        <select id="registration-open" name="open" aria-describedby="registration-open-hint{{if index .Errors "open"}} registration-open-error{{end}}"{{if index .Errors "open"}} aria-invalid="true"{{end}}>
+          <option value="yes"{{if .Values.Open}} selected{{end}}>开启</option>
+          <option value="no"{{if not .Values.Open}} selected{{end}}>关闭</option>
+        </select>
+        {{with index .Errors "open"}}<p class="form-error" id="registration-open-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-open-hint">关闭后隐藏前台注册入口，已有账号仍可登录。</p>
+      </div>
+      <div class="form-field">
+        <label for="registration-verify">邮箱验证激活</label>
+        <select id="registration-verify" name="verify" aria-describedby="registration-verify-hint{{if index .Errors "verify"}} registration-verify-error{{end}}"{{if index .Errors "verify"}} aria-invalid="true"{{end}}>
+          <option value="no"{{if not .Values.Verify}} selected{{end}}>关闭</option>
+          <option value="yes"{{if .Values.Verify}} selected{{end}}>必须验证邮箱</option>
+        </select>
+        {{with index .Errors "verify"}}<p class="form-error" id="registration-verify-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-verify-hint">{{if .MailReady}}验证邮件中的链接在 30 分钟内有效。{{else}}启用前请在<a class="settings-help-link" href="/admin/settings/mail">邮件设置</a>中开启 SMTP，并在<a class="settings-help-link" href="/admin/settings/site">站点设置</a>中填写网站域名。{{end}}</p>
+      </div>
+      <div class="form-field">
+        <label for="registration-email-mode">邮箱域名限制</label>
+        <select id="registration-email-mode" name="email_mode"{{if index .Errors "email_mode"}} aria-invalid="true" aria-describedby="registration-email-mode-error"{{end}}>
+          <option value="any"{{if eq .Values.EmailMode "any"}} selected{{end}}>不限</option>
+          <option value="allow"{{if eq .Values.EmailMode "allow"}} selected{{end}}>白名单模式</option>
+          <option value="block"{{if eq .Values.EmailMode "block"}} selected{{end}}>黑名单模式</option>
+        </select>
+        {{with index .Errors "email_mode"}}<p class="form-error" id="registration-email-mode-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="registration-allowed">邮箱域名白名单</label>
+        <textarea id="registration-allowed" name="allowed" rows="3" maxlength="4000" spellcheck="false" placeholder="qq.com, 163.com, gmail.com" aria-describedby="registration-allowed-hint{{if index .Errors "allowed"}} registration-allowed-error{{end}}"{{if index .Errors "allowed"}} aria-invalid="true"{{end}}>{{.Values.Allowed}}</textarea>
+        {{with index .Errors "allowed"}}<p class="form-error" id="registration-allowed-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-allowed-hint">用逗号或换行分隔。白名单模式仅允许列出的完整域名。</p>
+      </div>
+      <div class="form-field">
+        <label for="registration-blocked">邮箱域名黑名单</label>
+        <textarea id="registration-blocked" name="blocked" rows="3" maxlength="4000" spellcheck="false" aria-describedby="registration-blocked-hint{{if index .Errors "blocked"}} registration-blocked-error{{end}}"{{if index .Errors "blocked"}} aria-invalid="true"{{end}}>{{.Values.Blocked}}</textarea>
+        {{with index .Errors "blocked"}}<p class="form-error" id="registration-blocked-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-blocked-hint">用逗号或换行分隔。黑名单模式禁止列出的完整域名。</p>
+      </div>
+      <div class="form-field">
+        <label for="registration-gmail">Gmail 别名去重</label>
+        <select id="registration-gmail" name="gmail_unique" aria-describedby="registration-gmail-hint{{if index .Errors "gmail_unique"}} registration-gmail-error{{end}}"{{if index .Errors "gmail_unique"}} aria-invalid="true"{{end}}>
+          <option value="no"{{if not .Values.GmailUnique}} selected{{end}}>关闭</option>
+          <option value="yes"{{if .Values.GmailUnique}} selected{{end}}>开启</option>
+        </select>
+        {{with index .Errors "gmail_unique"}}<p class="form-error" id="registration-gmail-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-gmail-hint">启用后注册须填写邮箱。Gmail 的点号、加号别名及 googlemail.com 地址按同一邮箱处理。</p>
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>新账号</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="registration-trust">初始信任等级</label>
+        <select id="registration-trust" name="initial_trust" aria-describedby="registration-trust-hint{{if index .Errors "initial_trust"}} registration-trust-error{{end}}"{{if index .Errors "initial_trust"}} aria-invalid="true"{{end}}>
+          {{range $level, $rules := .Levels}}<option value="{{$level}}"{{if eq $.Values.InitialTrust $level}} selected{{end}}>TL{{$level}} {{$rules.Name}}</option>{{end}}
+        </select>
+        {{with index .Errors "initial_trust"}}<p class="form-error" id="registration-trust-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-trust-hint">默认为 TL0，可在 TL0 至 TL2 之间选择。更高等级由自动晋升或管理员授予。</p>
+      </div>
+      <div class="form-field settings-preview-row">
+        <h2>新会员初始赠送</h2>
+        <p class="field-hint">在 <a class="point-settings-link" href="/admin/settings/points#point-initial">积分设置</a> 修改注册赠送金额。</p>
+      </div>
+      <div class="form-field">
+        <label for="registration-min">用户名长度</label>
+        <div class="registration-length" role="group" aria-label="用户名长度范围">
+          <input id="registration-min" name="min_username" type="number" min="3" max="32" value="{{.Values.MinUsername}}" aria-label="最短长度" required{{if index .Errors "min_username"}} aria-invalid="true" aria-describedby="registration-min-error"{{end}}>
+          <span aria-hidden="true">至</span>
+          <input id="registration-max" name="max_username" type="number" min="3" max="32" value="{{.Values.MaxUsername}}" aria-label="最长长度" required{{if index .Errors "max_username"}} aria-invalid="true" aria-describedby="registration-max-error"{{end}}>
+          <span aria-hidden="true">字符</span>
+        </div>
+        {{with index .Errors "min_username"}}<p class="form-error" id="registration-min-error">{{.}}</p>{{end}}
+        {{with index .Errors "max_username"}}<p class="form-error" id="registration-max-error">{{.}}</p>{{end}}
+        <p class="field-hint">允许英文字母、数字和下划线。长度范围为 3 至 32 个字符。</p>
+      </div>
+      <div class="form-field">
+        <label for="registration-ip-limit">单 IP 注册上限</label>
+        <input id="registration-ip-limit" name="ip_limit" type="number" min="0" max="2147483647" value="{{.Values.IPLimit}}" required aria-describedby="registration-ip-hint{{if index .Errors "ip_limit"}} registration-ip-error{{end}}"{{if index .Errors "ip_limit"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "ip_limit"}}<p class="form-error" id="registration-ip-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-ip-hint">按最近 24 小时计算，填 0 表示不限。待验证的申请会暂时占用名额。</p>
+      </div>
+      <div class="form-field">
+        <label for="registration-reserved">保留用户名</label>
+        <textarea id="registration-reserved" name="reserved" rows="3" maxlength="4000" spellcheck="false" placeholder="admin, system, root" aria-describedby="registration-reserved-hint{{if index .Errors "reserved"}} registration-reserved-error{{end}}"{{if index .Errors "reserved"}} aria-invalid="true"{{end}}>{{.Values.Reserved}}</textarea>
+        {{with index .Errors "reserved"}}<p class="form-error" id="registration-reserved-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-reserved-hint">用逗号或换行分隔。禁止新账号使用列出的用户名，忽略大小写。</p>
+      </div>
+      <div class="form-field">
+        <label for="registration-terms">注册条款与用户协议</label>
+        <textarea id="registration-terms" name="terms" rows="5" maxlength="5000" aria-describedby="registration-terms-hint{{if index .Errors "terms"}} registration-terms-error{{end}}"{{if index .Errors "terms"}} aria-invalid="true"{{end}}>{{.Values.Terms}}</textarea>
+        {{with index .Errors "terms"}}<p class="form-error" id="registration-terms-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="registration-terms-hint">填写后展示在注册页面，用户须同意后才能创建账号。</p>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存注册设置</button></div>
+</form>
+{{end}}

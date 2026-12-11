@@ -1,0 +1,20 @@
+{{define "admin-dashboard"}}
+<dl class="stats-grid admin-stats" aria-label="站点概览">
+  <div class="stat-box">
+    <dt class="stat-box-label">公开主题</dt>
+    <dd class="stat-box-value">{{.Topics}}</dd>
+  </div>
+  <div class="stat-box">
+    <dt class="stat-box-label">公开主题回复</dt>
+    <dd class="stat-box-value">{{.Replies}}</dd>
+  </div>
+  <div class="stat-box">
+    <dt class="stat-box-label">注册成员</dt>
+    <dd class="stat-box-value">{{.Members}}</dd>
+  </div>
+  <div class="stat-box">
+    <dt class="stat-box-label">公开节点</dt>
+    <dd class="stat-box-value">{{.Nodes}}</dd>
+  </div>
+</dl>
+{{end}}

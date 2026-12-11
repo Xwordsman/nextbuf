@@ -1,0 +1,144 @@
+{{define "node-hero"}}
+{{$node := .CurrentNode}}
+{{$membership := .CurrentNodeMembership}}
+<header class="node-hero">
+  <div class="node-hero-cover node-dot" data-node="{{$node.Slug}}" data-color="{{colorIndex $node.Slug}}" aria-hidden="true"></div>
+  <div class="node-hero-bar">
+    <div class="node-hero-identity">
+      {{template "node-logo" $node}}
+      <div class="node-hero-labels">
+        <h1>{{$node.Name}}</h1>
+        <span class="node-hero-slug">&amp;{{$node.Slug}}</span>
+        {{if $node.Official}}{{template "node-official-badge"}}{{end}}
+      </div>
+    </div>
+    <div class="node-page-actions">
+      {{if not .User.Silenced}}
+      <a class="btn-primary-sm" href="{{template "new-topic-url" .}}"{{if .ShowTopicComposer}} data-compose-topic{{end}}>{{template "icon-plus"}} 发主题</a>
+      {{end}}
+      {{if .User.ID}}
+      {{template "node-notification-menu" $membership}}
+      {{end}}
+      {{if $membership.Owner}}
+      <span class="node-owner-state">负责人</span>
+      {{else if $membership.Joined}}
+      <details class="node-action-menu popover-anchor" data-dismissible-menu>
+        <summary class="btn-outline-sm">已加入 {{template "icon-chevron"}}</summary>
+        <div class="popover menu-list">
+          <form method="post" action="/nodes/membership/{{$membership.ID}}">
+            <button class="menu-item danger" name="action" value="leave" type="submit">{{template "icon-logout"}} 退出节点</button>
+          </form>
+        </div>
+      </details>
+      {{else if not .User.Silenced}}
+        {{if .User.ID}}
+        <form method="post" action="/nodes/membership/{{$membership.ID}}" data-node-join{{if $membership.Blocked}} hidden{{end}}>
+          <button class="btn-outline-sm" name="action" value="join" type="submit">加入节点</button>
+        </form>
+        {{else}}
+        <a class="btn-outline-sm" href="{{$membership.Login}}">加入节点</a>
+        {{end}}
+      {{end}}
+      <details class="node-action-menu popover-anchor" data-dismissible-menu data-node-actions>
+        <summary class="btn-outline-sm node-icon-button" aria-label="更多节点操作" title="更多节点操作">{{template "icon-more"}}</summary>
+        <div class="popover menu-list">
+          {{with $membership.ManagePath .User}}
+          <a class="menu-item" href="{{.}}">{{template "icon-settings"}} 管理节点</a>
+          {{end}}
+          {{if .User.ID}}
+          <form method="post" action="/nodes/bookmarks/{{$membership.ID}}" data-node-bookmark>
+            <button class="menu-item" name="action" value="save" type="submit"{{if $membership.Bookmarked}} hidden{{end}}>{{template "icon-bookmark"}} 收藏节点</button>
+            <button class="menu-item" name="action" value="remove" type="submit"{{if not $membership.Bookmarked}} hidden{{end}}>{{template "icon-bookmark-filled"}} 取消收藏</button>
+          </form>
+          {{else}}
+          <a class="menu-item" href="{{$membership.Login}}">{{template "icon-bookmark"}} 收藏节点</a>
+          {{end}}
+          <a class="menu-item" href="{{.Site.Origin}}{{.Site.Links.NodePath $node.Slug}}" data-node-link>{{template "icon-copy"}} 节点链接</a>
+          <button class="menu-item" type="button" data-node-copy hidden>{{template "icon-copy"}} 复制链接</button>
+          <div class="thread-share-manual" hidden><input aria-label="节点链接" type="text" readonly></div>
+          {{if .User.ID}}
+          <form method="post" action="/nodes/notifications/{{$membership.ID}}" data-node-block>
+            <button class="menu-item" name="action" value="block" type="submit"{{if $membership.Blocked}} hidden{{end}}><span class="icon ti-eye-off" aria-hidden="true"></span> 屏蔽节点</button>
+            <button class="menu-item" name="action" value="unblock" type="submit"{{if not $membership.Blocked}} hidden{{end}}><span class="icon ti-eye-off" aria-hidden="true"></span> 解除屏蔽</button>
+          </form>
+          {{else}}
+          <a class="menu-item" href="{{$membership.Login}}"><span class="icon ti-eye-off" aria-hidden="true"></span> 屏蔽节点</a>
+          {{end}}
+          {{if .User.CanReport}}
+          <a class="menu-item danger" href="{{$membership.ReportPath}}" data-thread-report-link>{{template "icon-flag"}} 举报节点</a>
+          {{else if not .User.ID}}
+          <a class="menu-item danger" href="{{$membership.Login}}">{{template "icon-flag"}} 举报节点</a>
+          {{else}}
+          <button class="menu-item danger" type="button" disabled title="当前账号没有举报权限">{{template "icon-flag"}} 举报节点</button>
+          {{end}}
+        </div>
+      </details>
+    </div>
+  </div>
+  <details class="node-info-mobile">
+    <summary>{{template "icon-info"}} <span>节点资料</span>{{template "icon-chevron"}}</summary>
+    {{template "node-info-body" .}}
+  </details>
+</header>
+{{if .User.CanReport}}{{template "thread-report-dialog" .Report}}{{end}}
+{{end}}
+
+{{define "node-notification-menu"}}
+{{$level := .Notification}}
+{{$label := $level.Label}}
+{{if .Blocked}}{{$label = "已屏蔽"}}{{end}}
+<details class="node-action-menu node-notification-menu popover-anchor" data-dismissible-menu data-node-notifications>
+  <summary class="btn-outline-sm node-icon-button" aria-label="节点提醒 · {{$label}}" title="节点提醒 · {{$label}}">
+    <span class="icon {{if .Blocked}}ti-eye-off{{else}}{{$level.Icon}}{{end}}" aria-hidden="true"></span>
+  </summary>
+  <div class="popover menu-list node-notification-options">
+    <form method="post" action="/nodes/notifications/{{.ID}}" aria-label="当前节点提醒">
+      {{range .NotificationLevels}}
+      {{$current := eq .Value $level.Value}}
+      <button type="submit" class="menu-item thread-notification-choice" name="action" value="{{.Value}}" data-level-label="{{.Label}}" data-level-icon="{{.Icon}}"{{if $current}} aria-current="true"{{end}}>
+        <span class="icon {{.Icon}}" aria-hidden="true"></span>
+        <span><strong>{{.Label}}</strong><small>{{.Description}}</small></span>
+        <span class="icon ti-check node-notification-check" aria-hidden="true"{{if not $current}} hidden{{end}}></span>
+      </button>
+      {{end}}
+    </form>
+  </div>
+</details>
+{{end}}
+
+{{define "node-sidebar"}}
+<aside class="sidebar-right node-sidebar" aria-label="节点资料">
+  {{template "ads-sidebar" .}}
+  <section class="widget node-info-card" aria-labelledby="node-info-title">
+    <h2 id="node-info-title">节点资料</h2>
+    {{template "node-info-body" .}}
+  </section>
+</aside>
+{{end}}
+
+{{define "node-info-body"}}
+{{$node := .CurrentNode}}
+{{$membership := .CurrentNodeMembership}}
+<div class="node-info-body">
+  <div class="node-info-category">
+    {{template "node-dot" $node.Slug}}
+    <a href="{{.Site.Links.NodeCategoryPath $node.CategorySlug}}">{{$node.Category}}</a>
+  </div>
+  {{with $node.Description}}<p class="node-info-description">{{.}}</p>{{end}}
+  <p class="node-info-meta">公开节点{{with $membership.CreatedAt}} · 创建于 <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time>{{end}}</p>
+  <dl class="node-info-stats">
+    <div><dt>成员</dt><dd>{{$membership.Count}}</dd></div>
+    <div><dt>主题</dt><dd>{{$node.TopicCount}}</dd></div>
+    <div><dt>今日新帖</dt><dd>{{$membership.NewTopics}}</dd></div>
+  </dl>
+  <div class="node-info-owner">
+    <h3>负责人</h3>
+    {{if $membership.OwnerUsername}}
+    <a href="{{.Site.Links.UserPath $membership.OwnerUsername}}"{{if .Site.UserCardEnabled}} data-user-card="{{$membership.OwnerUsername}}"{{end}}>
+      {{template "member-avatar" (memberAvatar $membership.OwnerUsername $membership.OwnerName $membership.OwnerAvatar 32 "" "")}}
+      <span><strong>{{$membership.OwnerName}}</strong><small>@{{$membership.OwnerUsername}}</small></span>
+    </a>
+    {{else}}<p>暂未指定</p>{{end}}
+  </div>
+</div>
+{{end}}

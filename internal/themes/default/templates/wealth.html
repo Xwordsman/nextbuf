@@ -1,0 +1,97 @@
+{{define "wealth-leaderboard"}}
+<div class="wealth-page">
+  <section class="wealth-board" aria-labelledby="wealth-title">
+    <header class="wealth-heading">
+      <h1 id="wealth-title">财富榜</h1>
+      {{if .Site.Points.Enabled}}<p>按会员当前可用{{.Site.Points.Name}}余额排名</p>{{end}}
+    </header>
+
+    {{with .Wealth.Podium}}
+    <ol class="wealth-podium" aria-label="财富榜前三名">
+      {{range .}}
+      <li class="wealth-place" data-rank="{{.Rank}}">
+        <a class="wealth-place-member" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+          <span class="wealth-portrait">
+            {{template "member-avatar" (memberAvatar .Username .Name .Avatar 72 "" "")}}
+            <span class="wealth-medal">{{.Rank}}</span>
+          </span>
+          <span class="wealth-member-info"><strong>{{.Name}}</strong><small>@{{.Username}}</small></span>
+        </a>
+        <div class="wealth-place-balance"><strong>{{wealthNumber .Balance}}</strong><span>{{$.Site.Points.Name}}</span></div>
+      </li>
+      {{end}}
+    </ol>
+    {{end}}
+
+    {{if and .User.ID .Site.Points.Enabled}}
+    <div class="wealth-personal">
+      {{template "member-avatar" (.User.Avatar 38)}}
+      <div class="wealth-personal-copy">
+        <strong>{{with .Wealth.Rank}}你当前排名第 {{wealthNumber .}} 名{{else}}你当前未上榜{{end}}</strong>
+        <span>{{wealthNumber .Wealth.Balance}} {{.Site.Points.Name}}</span>
+      </div>
+      <a class="wealth-text-link" href="{{.Site.Links.UserPath .User.Username}}">我的主页 {{template "icon-next"}}</a>
+    </div>
+    {{end}}
+
+    {{if .Wealth.Members}}
+    <div class="wealth-panel">
+      <table class="wealth-table" aria-label="财富排名明细">
+        <thead>
+          <tr><th scope="col">排名</th><th scope="col">会员</th><th scope="col">{{.Site.Points.Name}}余额</th></tr>
+        </thead>
+        <tbody>
+          {{range .Wealth.Members}}
+          <tr{{if eq $.User.ID .ID}} class="wealth-own-row"{{end}}>
+            <td><span class="wealth-rank" data-rank="{{.Rank}}">{{wealthNumber .Rank}}</span></td>
+            <td>
+              <a class="wealth-member" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+                {{template "member-avatar" (memberAvatar .Username .Name .Avatar 38 "" "")}}
+                <span class="wealth-member-info"><strong>{{.Name}}</strong><small>@{{.Username}}</small></span>
+                {{if eq $.User.ID .ID}}<span class="wealth-self">我</span>{{end}}
+              </a>
+            </td>
+            <td class="wealth-balance">{{wealthNumber .Balance}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{template "pagination" .Links}}
+    </div>
+    {{else if not .Wealth.Podium}}
+    <div class="wealth-empty">
+      {{template "icon-coin"}}
+      <p>{{if .Site.Points.Enabled}}暂无会员上榜。{{else}}社区暂未启用{{.Site.Points.Name}}。{{end}}</p>
+    </div>
+    {{end}}
+  </section>
+
+  {{if and .Site.Points.Enabled (or .User.ID .Site.Open .Wealth.Rewards)}}
+  <aside class="wealth-sidebar" aria-labelledby="wealth-account-title">
+    <div class="wealth-account">
+      <h2 id="wealth-account-title"><span class="wealth-account-icon">{{template "icon-coin"}}</span> 我的{{.Site.Points.Name}}</h2>
+      {{if .User.ID}}
+      <strong class="wealth-account-balance">{{wealthNumber .Wealth.Balance}}</strong>
+      <a class="wealth-text-link" href="/preferences/points">查看{{.Site.Points.Name}}明细 {{template "icon-next"}}</a>
+      {{if and .Site.Open .Site.CheckIn.Enabled}}
+      <a class="btn-primary-sm wealth-cta" href="/checkin" data-checkin-open>{{template "icon-calendar"}} 每日签到</a>
+      {{end}}
+      {{else if .Site.Open}}
+      <p>登录后查看自己的名次和余额。</p>
+      <a class="btn-primary-sm wealth-cta" href="{{authURL "/login" .AuthReturnURL}}"{{if .ShowAuthDialog}} data-auth-open="登录" aria-haspopup="dialog"{{end}}>登录查看</a>
+      {{end}}
+    </div>
+    {{with .Wealth.Rewards}}
+    <section class="wealth-rewards" aria-labelledby="wealth-rewards-title">
+      <h3 id="wealth-rewards-title">如何获得{{$.Site.Points.Name}}</h3>
+      <dl>
+        {{range .}}
+        <div><dt>{{.Label}}</dt><dd>+{{wealthNumber .Amount}}{{if gt .Max .Amount}} 至 +{{wealthNumber .Max}}{{end}}</dd></div>
+        {{end}}
+      </dl>
+    </section>
+    {{end}}
+  </aside>
+  {{end}}
+</div>
+{{end}}

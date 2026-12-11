@@ -1,0 +1,77 @@
+{{define "admin-theme-list"}}
+{{with .Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{template "form-error" .Error}}
+<p class="field-hint admin-group-intro">可同时保留同一主题的多个版本。需要回退时，启用列表里的旧版本。预览仅应用于当前管理员会话，30 分钟后自动退出。</p>
+{{if .DevAvailable}}
+<form class="admin-theme-install" method="post" action="/admin/extensions/themes">
+  {{if .DevPreview}}
+  <button class="btn-outline-sm" name="action" value="stop-preview">退出本地预览</button>
+  {{else}}
+  <button class="btn-outline-sm" name="action" value="preview-local">预览本地主题</button>
+  {{end}}
+  <p class="field-hint">保存本地文件后刷新前台页面即可查看修改。</p>
+</form>
+{{end}}
+<div class="admin-node-table-wrap" role="region" aria-label="已安装的主题" tabindex="0">
+  <table class="admin-user-table admin-theme-table">
+    <thead>
+      <tr><th scope="col">主题</th><th scope="col">版本</th><th scope="col">状态</th><th scope="col">操作</th></tr>
+    </thead>
+    <tbody>
+      {{range .Items}}
+      {{$builtin := eq .ID "default"}}
+      {{$active := and (eq .ID $.Active.ID) (eq .Version $.Active.Version)}}
+      {{$preview := and (eq .ID $.Preview.ID) (eq .Version $.Preview.Version)}}
+      <tr>
+        <th scope="row">{{.Name}}{{with .Description}}<div class="admin-topic-meta">{{.}}</div>{{end}}</th>
+        <td>{{if $builtin}}内置{{else}}{{.Version}}{{end}}</td>
+        <td><span class="node-state" data-open="{{$active}}">{{if $active}}使用中{{else}}已安装{{end}}</span>{{if $preview}} <span class="node-state">预览中</span>{{end}}</td>
+        <td>
+          <div class="admin-node-row-actions">
+            <form class="admin-node-row-actions" method="post" action="/admin/extensions/themes">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <input type="hidden" name="version" value="{{.Version}}">
+              {{if $preview}}
+              <button class="btn-outline-sm" name="action" value="stop-preview">退出预览</button>
+              {{else}}
+              <button class="btn-outline-sm" name="action" value="preview" aria-label="预览 {{.Name}}">预览</button>
+              {{end}}
+              {{if not $active}}
+              <button class="btn-outline-sm" name="action" value="activate"{{if not $builtin}} aria-label="启用 {{.Name}}"{{end}}>{{if $builtin}}恢复默认{{else}}启用{{end}}</button>
+              {{end}}
+            </form>
+            {{if not $builtin}}
+            <a class="btn-outline-sm" href="/admin/extensions/themes/export/{{.ID}}/{{.Version}}" aria-label="导出 {{.Name}} {{.Version}}">导出</a>
+            {{if not $active}}
+            <details class="admin-theme-remove">
+              <summary class="btn-outline-sm">卸载</summary>
+              <form method="post" action="/admin/extensions/themes" class="admin-theme-confirm">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <input type="hidden" name="version" value="{{.Version}}">
+                <button class="btn-outline-sm" name="action" value="remove" aria-label="确认卸载 {{.Name}}">确认卸载</button>
+              </form>
+            </details>
+            {{end}}
+            {{end}}
+          </div>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+<form class="admin-settings admin-theme-install" method="post" enctype="multipart/form-data" action="/admin/extensions/themes/install">
+  <fieldset class="settings-group" aria-labelledby="theme-install-heading">
+    <h2 id="theme-install-heading" class="settings-row-title">安装主题</h2>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="theme-package">主题包</label>
+        <input type="file" id="theme-package" name="package" accept=".zip,.json,application/zip,application/json" required aria-describedby="theme-package-hint">
+        <p class="field-hint" id="theme-package-hint">支持 4 MiB 以内的 ZIP 主题和 16 KiB 以内的 JSON 外观主题。</p>
+        <p class="field-hint"><a class="point-settings-link" href="/admin/extensions/themes/sample-zip">下载 Paper 示例 ZIP</a> · <a class="point-settings-link" href="/admin/extensions/themes/sample">下载紧凑阅读 JSON</a></p>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">安装主题</button></div>
+</form>
+{{end}}

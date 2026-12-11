@@ -1,0 +1,29 @@
+{{define "ads-text-color-fields"}}
+<fieldset class="ads-text-color-fields" data-ad-text-colors aria-label="文字广告配色">
+  <div class="ads-text-color-grid">
+    <div class="ads-text-color-field">
+      <label class="form-field"><span>字体颜色</span><input name="text_color" value="{{.TextColor}}" placeholder="#RRGGBB" pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" data-ad-color="color"></label>
+      <input class="ads-color-picker" type="color" aria-label="选取字体颜色" hidden>
+    </div>
+    <div class="ads-text-color-field">
+      <label class="form-field"><span>背景颜色</span><input name="background_color" value="{{.BackgroundColor}}" placeholder="#RRGGBB" pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" data-ad-color="background-color"></label>
+      <input class="ads-color-picker" type="color" aria-label="选取背景颜色" hidden>
+    </div>
+  </div>
+  <p class="field-note">支持十六进制色值，留空使用主题配色。</p>
+</fieldset>
+{{end}}
+
+{{define "ads-text-stylesheet"}}{{with .TextColorStylesheet}}<link rel="stylesheet" href="{{.}}">{{end}}{{end}}
+
+{{define "ads-text-preview"}}
+{{template "ads-text-stylesheet" .}}
+<span class="ads-text-ad" data-ad-text-preview{{with .TextColorKey}} data-ad-colors="{{.}}"{{end}} title="{{or .Title "你的推广文案"}}"><span class="ads-text-copy">{{or .Title "你的推广文案"}}</span></span>
+{{end}}
+
+{{define "ads-text-edit-preview"}}
+<div class="ads-text-edit-preview">
+  <span class="field-note">效果预览</span>
+  {{template "ads-text-preview" .}}
+</div>
+{{end}}

@@ -1,0 +1,76 @@
+{{define "admin-node-applications"}}
+{{$data := .NodeApplications}}
+<form class="filter-bar" method="get" action="/admin/forum/nodes/applications" role="search" aria-label="查找节点申请">
+  <div class="form-field filter-bar-search">
+    <label class="sr-only" for="application-search">搜索节点申请</label>
+    <input id="application-search" type="search" name="q" maxlength="120" placeholder="搜索节点名称、地址或申请人" value="{{$data.Query}}">
+  </div>
+  <div class="form-field">
+    <label class="sr-only" for="application-status">申请状态</label>
+    <select id="application-status" name="status">
+      <option value="pending"{{if eq $data.Tab "pending"}} selected{{end}}>待审核</option>
+      <option value="approved"{{if eq $data.Tab "approved"}} selected{{end}}>已通过</option>
+      <option value="rejected"{{if eq $data.Tab "rejected"}} selected{{end}}>已驳回</option>
+      <option value="withdrawn"{{if eq $data.Tab "withdrawn"}} selected{{end}}>已撤回</option>
+      <option value="all"{{if eq $data.Tab "all"}} selected{{end}}>全部状态</option>
+    </select>
+  </div>
+  <div class="filter-bar-actions">
+    <button class="btn-outline-sm" type="submit">{{template "icon-search"}} 筛选</button>
+    {{if or $data.Query (ne $data.Tab "pending")}}<a class="btn-outline-sm" href="/admin/forum/nodes/applications">重置</a>{{end}}
+  </div>
+</form>
+{{if $data.Items}}
+<div class="admin-node-table-wrap" role="region" aria-label="节点申请列表" tabindex="0">
+  <table class="admin-node-table">
+    <thead><tr><th scope="col">节点</th><th scope="col">分类</th><th scope="col">申请人</th><th scope="col">状态</th><th scope="col">申请时间</th><th scope="col">操作</th></tr></thead>
+    <tbody>
+      {{range $data.Items}}
+      <tr>
+        <th scope="row"><a href="/admin/forum/nodes/applications/{{.ID}}/review">{{.Name}}</a><br><code>{{.Slug}}</code></th>
+        <td>{{.Category}}</td>
+        <td><a href="{{$.Site.Links.UserPath .Username}}">@{{.Username}}</a></td>
+        <td><span class="node-state">{{.StatusLabel}}</span></td>
+        <td><time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time></td>
+        <td><a class="btn-outline-sm" href="/admin/forum/nodes/applications/{{.ID}}/review">{{if eq .Status "pending"}}审核{{else}}查看{{end}}</a></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{template "numbered-pagination" .}}
+{{else}}{{template "empty" "没有符合条件的节点申请"}}{{end}}
+{{end}}
+
+{{define "admin-node-application"}}
+{{$data := .NodeApplications}}
+{{$a := $data.Form}}
+<section class="node-management" aria-label="节点申请详情">
+  <header class="node-management-heading"><h2>{{$a.Name}} <span class="node-state">{{$a.StatusLabel}}</span></h2></header>
+  <dl class="node-application-details">
+    <dt>申请人</dt><dd><a href="{{.Site.Links.UserPath $a.Username}}">@{{$a.Username}}</a></dd>
+    <dt>申请时间</dt><dd><time datetime="{{dateTime $a.CreatedAt}}">{{.Site.Time.Absolute $a.CreatedAt}}</time></dd>
+    <dt>节点分类</dt><dd>{{$a.Category}}</dd>
+    <dt>节点地址</dt><dd>{{if $a.NodeSlug}}<a href="{{.Site.Links.NodePath $a.NodeSlug}}"><code>{{.Site.Links.NodePath $a.NodeSlug}}</code></a>{{else}}<code>{{.Site.Links.NodePath $a.Slug}}</code>{{end}}</dd>
+    <dt>节点简介</dt><dd class="node-preserve-lines">{{or $a.Description "—"}}</dd>
+    <dt>申请理由</dt><dd class="node-preserve-lines">{{$a.Reason}}</dd>
+    {{with $a.ResolvedAt}}<dt>处理时间</dt><dd><time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time></dd>{{end}}
+    {{if ne $a.Status "pending"}}<dt>审核意见</dt><dd class="node-preserve-lines">{{or $a.ReviewNote "—"}}</dd>{{end}}
+  </dl>
+  {{if eq $a.Status "pending"}}
+  <form class="node-member-form" method="post" action="/admin/forum/nodes/applications/{{$a.ID}}/review">
+    {{template "form-error" (index $data.Errors "form")}}
+    <div class="form-field">
+      <label for="node-review-note">审核意见</label>
+      <textarea id="node-review-note" name="note" rows="4" maxlength="1000" aria-describedby="node-review-help{{if index $data.Errors "note"}} node-review-error{{end}}"{{if index $data.Errors "note"}} aria-invalid="true"{{end}}>{{$a.ReviewNote}}</textarea>
+      <p id="node-review-help" class="field-hint">申请人可以看到审核意见。驳回时须填写理由。</p>
+      {{with index $data.Errors "note"}}<p id="node-review-error" class="field-error" role="alert">{{.}}</p>{{end}}
+    </div>
+    <div class="node-page-actions">
+      <button class="button button-primary" name="decision" value="approved" type="submit">通过并创建节点</button>
+      <button class="btn-outline-sm node-delete-link" name="decision" value="rejected" type="submit">驳回申请</button>
+    </div>
+  </form>
+  {{end}}
+</section>
+{{end}}

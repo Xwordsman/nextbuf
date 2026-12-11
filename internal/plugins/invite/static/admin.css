@@ -1,0 +1,112 @@
+.invite-admin {
+  --radius: var(--radius-md);
+  --error: var(--danger);
+  --error-surface: var(--danger-soft);
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  max-width: 76rem;
+  padding-block: 16px 32px;
+}
+
+.invite-admin-settings,
+.invite-admin-fields,
+.invite-admin-issue-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.invite-admin-panel {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  box-shadow: var(--surface-shadow);
+}
+
+.invite-admin-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--border);
+}
+
+.invite-admin-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.invite-admin-heading h2 .icon { color: var(--text-secondary); }
+.invite-admin :is(.field-hint, .settings-notice, .form-error, .pagination) { margin: 0; }
+.invite-admin .field-hint { color: var(--text-muted); font-size: 13px; }
+.invite-admin .form-field label { font-size: 14px; overflow-wrap: anywhere; }
+.invite-admin .form-field :is(input, select) { min-width: 0; min-height: 44px; }
+.invite-admin-field-wide, .invite-admin-settings .settings-actions { grid-column: 1 / -1; }
+
+.invite-admin-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.invite-admin-status[data-state="active"] { background: var(--positive-soft); color: color-mix(in srgb, var(--positive) 80%, var(--text-primary)); }
+.invite-admin-status[data-state="revoked"] { background: var(--danger-soft); color: color-mix(in srgb, var(--danger) 80%, var(--text-primary)); }
+
+.invite-admin-issue {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.invite-admin-issue h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.invite-admin-issue-fields { gap: 12px; align-items: end; }
+.invite-admin-issue-fields button { justify-self: start; min-height: 44px; white-space: nowrap; }
+.invite-admin-records > section { display: grid; gap: 12px; min-width: 0; }
+.invite-admin-records .admin-node-table-wrap { border-radius: var(--radius-md); box-shadow: none; }
+.invite-admin-records .admin-plugin-table { min-width: 44rem; }
+.invite-admin-records .admin-plugin-table thead th { border-block-start: 0; }
+.invite-admin-records .admin-plugin-table tbody tr:hover { background: var(--bg-subtle); }
+.invite-admin-records .admin-plugin-table tbody a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.invite-admin-records :is(time, code) { white-space: nowrap; }
+.invite-admin-records code { color: var(--text-primary); font-size: 0.85em; }
+.invite-admin-records .empty-state {
+  margin: 0;
+  padding: 18px 12px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+@container (min-width: 32rem) {
+  .invite-admin-fields, .invite-admin-issue-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (min-width: 46rem) {
+  .invite-admin-issue-fields { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+}
+
+@container (min-width: 57rem) {
+  .invite-admin-settings { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}

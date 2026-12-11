@@ -1,0 +1,166 @@
+{{define "node-apply"}}
+{{$data := .NodeApplications}}
+<header class="feed-heading node-section-heading">
+  <h1>{{.Title}}</h1>
+  <a class="btn-outline-sm" href="/nodes/mine/overview?tab=applications">我的申请</a>
+</header>
+{{if $data.Categories}}
+<form class="node-member-form" method="post" action="/nodes/applications/new">
+  <p class="field-hint">审核通过后，节点会在广场公开，你将成为节点负责人。</p>
+  <div class="form-field">
+    <label for="node-apply-category">节点分类</label>
+    <select id="node-apply-category" name="category_id" required{{if index $data.Errors "category"}} aria-invalid="true" aria-describedby="node-category-error"{{end}}>
+      <option value="">请选择分类</option>
+      {{range $data.Categories}}<option value="{{.ID}}"{{if eq .ID $data.Form.CategoryID}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    {{with index $data.Errors "category"}}<p id="node-category-error" class="field-error" role="alert">{{.}}</p>{{end}}
+  </div>
+  {{template "node-name-field" $data}}
+  <div class="form-field">
+    <label for="node-apply-slug">节点地址标识</label>
+    <input id="node-apply-slug" name="slug" value="{{$data.Form.Slug}}" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" autocapitalize="off" spellcheck="false" required aria-describedby="node-slug-help{{if index $data.Errors "slug"}} node-slug-error{{end}}"{{if index $data.Errors "slug"}} aria-invalid="true"{{end}}>
+    <p id="node-slug-help" class="field-hint">请输入小写字母、数字和短横线。示例地址 <code>{{.Site.Links.NodePath "technology"}}</code>。</p>
+    {{with index $data.Errors "slug"}}<p id="node-slug-error" class="field-error" role="alert">{{.}}</p>{{end}}
+  </div>
+  {{template "node-description-field" $data}}
+  <div class="form-field">
+    <label for="node-apply-reason">申请理由</label>
+    <textarea id="node-apply-reason" name="reason" rows="4" maxlength="1000" required aria-describedby="node-reason-help{{if index $data.Errors "reason"}} node-reason-error{{end}}"{{if index $data.Errors "reason"}} aria-invalid="true"{{end}}>{{$data.Form.Reason}}</textarea>
+    <p id="node-reason-help" class="field-hint">介绍你希望组织的讨论，以及准备如何管理该节点。审核人员和你可以查看这段说明。</p>
+    {{with index $data.Errors "reason"}}<p id="node-reason-error" class="field-error" role="alert">{{.}}</p>{{end}}
+  </div>
+  <div class="node-page-actions">
+    <a class="btn-outline-sm" href="{{.Site.Links.NodeIndexPath}}">返回节点广场</a>
+    <button class="button button-primary" type="submit">提交申请</button>
+  </div>
+</form>
+{{else}}
+  {{template "empty" "目前没有开放申请的分类"}}
+  <a class="btn-outline-sm" href="{{.Site.Links.NodeIndexPath}}">返回节点广场</a>
+{{end}}
+{{end}}
+
+{{define "node-name-field"}}
+<div class="form-field">
+  <label for="node-form-name">节点名称</label>
+  <input id="node-form-name" name="name" value="{{.Form.Name}}" maxlength="80" required{{if index .Errors "name"}} aria-invalid="true" aria-describedby="node-name-error"{{end}}>
+  {{with index .Errors "name"}}<p id="node-name-error" class="field-error" role="alert">{{.}}</p>{{end}}
+</div>
+{{end}}
+
+{{define "node-description-field"}}
+<div class="form-field">
+  <label for="node-form-description">节点简介</label>
+  <textarea id="node-form-description" name="description" rows="4" maxlength="1000"{{if index .Errors "description"}} aria-invalid="true" aria-describedby="node-description-error"{{end}}>{{.Form.Description}}</textarea>
+  {{with index .Errors "description"}}<p id="node-description-error" class="field-error" role="alert">{{.}}</p>{{end}}
+</div>
+{{end}}
+
+{{define "my-nodes"}}
+{{$tab := .NodeMemberships.Tab}}
+<header class="feed-heading node-section-heading">
+  <h1>{{.Title}}</h1>
+  <div class="node-page-actions">
+    <a class="btn-outline-sm" href="{{.Site.Links.NodeIndexPath}}">节点广场</a>
+    {{if not .User.Silenced}}<a class="button button-primary" href="/nodes/applications/new">{{template "icon-plus"}} 申请创建节点</a>{{end}}
+  </div>
+</header>
+<nav class="feed-tabs node-category-tabs" aria-label="我的节点">
+  <a class="feed-tab{{if eq $tab "" "joined"}} active{{end}}" href="/nodes/mine/overview"{{if eq $tab "" "joined"}} aria-current="page"{{end}}>已加入</a>
+  <a class="feed-tab{{if eq $tab "managed"}} active{{end}}" href="/nodes/mine/overview?tab=managed"{{if eq $tab "managed"}} aria-current="page"{{end}}>我管理的</a>
+  <a class="feed-tab{{if eq $tab "applications"}} active{{end}}" href="/nodes/mine/overview?tab=applications"{{if eq $tab "applications"}} aria-current="page"{{end}}>申请记录</a>
+</nav>
+{{with .NodeMemberships.Notice}}
+  {{if eq . "submitted"}}<p class="settings-notice" role="status">申请已提交，审核结果会显示在这里。</p>
+  {{else if eq . "withdrawn"}}<p class="settings-notice" role="status">申请已撤回。</p>
+  {{else if eq . "transferred"}}<p class="settings-notice" role="status">负责人已交接。</p>{{end}}
+{{end}}
+{{if eq $tab "applications"}}
+  {{if .NodeApplications.Single}}<p><a class="btn-outline-sm" href="/nodes/mine/overview?tab=applications">查看全部申请</a></p>{{end}}
+  {{if .NodeApplications.Items}}
+  <ul class="node-member-list" aria-label="申请记录">
+    {{range .NodeApplications.Items}}
+    <li class="node-member-row">
+      <div class="node-member-info">
+        <h2>{{if .NodeSlug}}<a href="{{$.Site.Links.NodePath .NodeSlug}}">{{.Name}}</a>{{else}}{{.Name}}{{end}} <span class="node-state">{{.StatusLabel}}</span></h2>
+        <p>{{.Category}} · <code>{{.Slug}}</code> · <time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time></p>
+        {{with .ReviewNote}}<p class="node-preserve-lines">审核意见：{{.}}</p>{{end}}
+      </div>
+      {{if eq .Status "pending"}}
+      <form method="post" action="/nodes/applications/{{.ID}}/withdraw"><button class="btn-outline-sm" type="submit">撤回申请</button></form>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{else}}{{template "empty" "暂无申请记录"}}{{end}}
+{{else if .NodeMemberships.Nodes}}
+  <ul class="node-member-list" aria-label="节点列表">
+    {{range .NodeMemberships.Nodes}}
+    <li class="node-member-row">
+      <div class="node-member-info">
+        <h2>{{if .Public}}<a href="{{$.Site.Links.NodePath .Slug}}">{{template "node-dot" .Slug}} {{.Name}}</a>{{else}}{{.Name}}{{end}} {{if .Official}}{{template "node-official-badge"}}{{end}}</h2>
+        <p>{{.Category}}{{if .Owner}} · 负责人{{end}}{{if not .Public}} · 已关闭{{end}}</p>
+        {{with .Description}}<p>{{.}}</p>{{end}}
+      </div>
+      {{if .Owner}}
+        {{if not $.User.Silenced}}<a class="btn-outline-sm" href="/nodes/manage/{{.ID}}">管理节点</a>{{end}}
+      {{else}}
+        <form method="post" action="/nodes/membership/{{.ID}}"><input type="hidden" name="from" value="mine"><button class="btn-outline-sm" type="submit" name="action" value="leave">退出节点</button></form>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+{{else if eq $tab "managed"}}{{template "empty" "你还没有负责的节点"}}
+{{else}}{{template "empty" "你还没有加入节点"}}{{end}}
+{{template "numbered-pagination" .}}
+{{end}}
+
+{{define "node-manage"}}
+{{$data := .NodeMemberships}}
+{{$node := $data.Node}}
+<section class="node-management" aria-label="{{$node.Name}} 的节点管理">
+  <header class="node-management-heading">
+    <h2>{{if $node.Public}}<a href="{{.Site.Links.NodePath $node.Slug}}">{{$node.Name}}</a>{{else}}{{$node.Name}}{{end}} {{if $node.Official}}{{template "node-official-badge"}}{{end}}</h2>
+    <p>{{$node.Category}} · <code>{{.Site.Links.NodePath $node.Slug}}</code>{{if not $node.Public}} · 已关闭{{end}}{{if and .AdminPage (not $node.Owner)}} · 暂无负责人{{end}}</p>
+  </header>
+  {{if eq $data.Notice "saved"}}<p class="settings-notice" role="status">修改已保存。</p>
+  {{else if eq $data.Notice "owner"}}<p class="settings-notice" role="status">请先将节点交接给另一位成员，再退出。</p>{{end}}
+  {{if not .AdminPage}}
+  <form class="node-member-form" method="post" enctype="multipart/form-data" action="{{$data.Action}}" aria-labelledby="node-profile-heading">
+    <h3 id="node-profile-heading">节点资料</h3>
+    {{$form := $data.ProfileForm}}
+    {{template "node-name-field" $form}}
+    {{template "node-description-field" $form}}
+    {{template "node-logo-field" $data.Logo}}
+    <div><button class="button button-primary" type="submit" name="action" value="profile">保存资料</button></div>
+  </form>
+  {{end}}
+  <form class="node-member-form" method="post" action="{{$data.Action}}" aria-labelledby="node-owner-heading">
+    <h3 id="node-owner-heading">{{if .AdminPage}}设置负责人{{else}}交接节点{{end}}</h3>
+    <div class="form-field">
+      <label for="node-owner-username">{{if .AdminPage}}新负责人的用户名{{else}}接任成员的用户名{{end}}</label>
+      <input id="node-owner-username" name="username" value="{{$data.Username}}" maxlength="32" required spellcheck="false" autocapitalize="off" aria-describedby="node-owner-help{{if index $data.Errors "member"}} node-owner-error{{end}}"{{if index $data.Errors "member"}} aria-invalid="true"{{end}}>
+      <p id="node-owner-help" class="field-hint">{{if .AdminPage}}指定的会员会自动加入节点。原负责人保留普通成员身份。{{else}}接任者须已加入该节点。交接后你将成为普通成员。{{end}}</p>
+      {{with index $data.Errors "member"}}<p id="node-owner-error" class="field-error" role="alert">{{.}}</p>{{end}}
+    </div>
+    <div class="node-page-actions">
+      <button class="button button-primary" type="submit" name="action" value="transfer">{{if .AdminPage}}设置负责人{{else}}确认交接{{end}}</button>
+      {{if and .AdminPage $node.Owner}}<button class="btn-outline-sm" type="submit" name="action" value="clear" formnovalidate>撤销负责人</button>{{end}}
+    </div>
+  </form>
+  <section class="node-management-members" aria-labelledby="node-members-heading">
+    <h3 id="node-members-heading">节点成员</h3>
+    {{if $data.Members}}
+    <ul class="node-member-list">
+      {{range $data.Members}}
+      <li class="node-member-row">
+        <div class="node-member-info"><a href="{{$.Site.Links.UserPath .Username}}"{{if and $.Site.UserCardEnabled (not $.AdminPage)}} data-user-card="{{.Username}}"{{end}}>{{or .Name .Username}} <span>@{{.Username}}</span></a></div>
+        {{if .Owner}}<span class="node-state">负责人</span>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{template "numbered-pagination" .}}
+    {{else}}{{template "empty" "暂无节点成员"}}{{end}}
+  </section>
+</section>
+{{end}}

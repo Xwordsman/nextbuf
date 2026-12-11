@@ -1,0 +1,35 @@
+{{define "thread-sidebar"}}
+<aside class="sidebar-right" aria-label="社区与主题信息">
+  {{template "sidebar-account" .}}
+  {{template "ads-sidebar" .}}
+  <section class="widget thread-node" aria-labelledby="thread-node-title">
+    <header class="thread-node-head">
+      <h2 id="thread-node-title">{{.Topic.NodeName}} {{if and .ThreadNode .ThreadNode.Official}}{{template "node-official-badge"}}{{end}}</h2>
+      <a class="btn-outline-sm thread-node-link" href="{{.Site.Links.NodePath .Topic.NodeSlug}}">查看节点</a>
+    </header>
+    {{with .ThreadNode}}
+    {{with .Description}}<p class="thread-node-description">{{.}}</p>{{end}}
+    <dl class="thread-node-stats">
+      <div><dt>主题数</dt><dd>{{.Topics}}</dd></div>
+      <div><dt>累计回复</dt><dd>{{.Replies}}</dd></div>
+      <div><dt>今日新帖</dt><dd>{{.NewTopics}}</dd></div>
+    </dl>
+    {{end}}
+    <div class="thread-node-more">
+      <h3>节点内的更多主题</h3>
+      {{with .ThreadNodeTopics}}
+      <ul class="thread-node-topics">
+        {{range .}}
+        <li>
+          <a href="{{$.Site.Links.TopicPath .ID}}"{{if $.User.Preferences.NewTab}} target="_blank" rel="noopener"{{end}}>
+            <span class="thread-node-topic-title">{{.Title}}</span>
+            <span class="thread-node-topic-meta">{{.LikeCountLabel}} 点赞 · {{.ReplyCountLabel}} 回复</span>
+          </a>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}<p class="thread-node-topic-meta">暂无其他主题</p>{{end}}
+    </div>
+  </section>
+</aside>
+{{end}}

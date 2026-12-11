@@ -1,0 +1,21 @@
+{{define "admin-markdown"}}
+{{$form := .MarkdownForm}}
+{{if $form.Saved}}<p class="settings-notice" role="status">Markdown 编辑器设置已保存。</p>{{end}}
+{{template "form-error" $form.Error}}
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/markdown-editor">
+  <fieldset class="settings-group" aria-labelledby="markdown-settings-title">
+    <div class="settings-row">
+      <h2 class="settings-row-title" id="markdown-settings-title">编辑器</h2>
+      <div class="settings-fields">
+        <label class="settings-check"><input type="checkbox" name="enabled"{{if $form.Values.Enabled}} checked{{end}}> 启用 Markdown 编辑器</label>
+        <label class="settings-check"><input type="checkbox" name="preview"{{if $form.Values.Preview}} checked{{end}}> 实时预览</label>
+        <label class="settings-check"><input type="checkbox" name="fullscreen"{{if $form.Values.Fullscreen}} checked{{end}}> 全屏编辑</label>
+        <label class="settings-check"><input type="checkbox" name="attachments"{{if $form.Values.Attachments}} checked{{end}}> 工具栏显示附件入口</label>
+        <div class="form-field"><label for="markdown-theme-color">主题色</label><input id="markdown-theme-color" name="theme_color" value="{{$form.Values.ThemeColor}}" maxlength="7" placeholder="default"></div>
+        <div class="form-field"><label for="markdown-emoji-groups">表情分组</label><textarea id="markdown-emoji-groups" name="emoji_groups" rows="12" spellcheck="false" aria-describedby="markdown-emoji-hint">{{$form.GroupsJSON}}</textarea><p class="field-hint" id="markdown-emoji-hint">每组包含 key、name、type 和 items，排版使用 grid 或 kaomoji。items 支持数组或 PHP 版字符串，网格项用空白分隔，颜文字每行一个。留空恢复默认分组，填 [] 隐藏表情入口。</p></div>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+{{end}}

@@ -1,109 +1,116 @@
 # NextBuf
 
-NextBuf 是一个面向 AI、建站、主机、域名及相关技术话题的开源综合社区。
-
-当前完整稳定版本为 [`v1.0.1`](https://github.com/Xwordsman/nextbuf/releases/tag/v1.0.1)。它在 `v1.0.0` 完整社区、治理、四容器部署和恢复合同上修复隐藏内容、可信 Origin、Worker 清理、邀请注册及补丁升级验证。当前源码进入获批的 `v1.0.2` 性能补丁，只优化导航反馈、请求内读取、数据库查询、共享布局和客户端初始化，不混入 `v1.1.0` 功能。
-
-## 技术基线
-
-- Next.js 16.2.11、React 19、TypeScript 严格模式
-- Node.js 24 LTS、pnpm 11
-- App Router 与统一 `src/` 结构
-- PostgreSQL 18、Prisma 7、Redis 8、BullMQ
-- Better Auth、数据库会话、scrypt 凭证和可选 GitHub OAuth
-- Mailpit 开发邮件箱、AES-256-GCM 邮件载荷和 SMTP Worker
-- 本地/S3 对象存储边界，统一承载头像、原始附件和图片派生文件
-- UUID 内部主键、数字主题编号、Topic + Post + Revision 社区模型
-- GFM Markdown、安全允许列表、稳定回复楼层、引用、提及和附件引用跟踪
-- 幂等点赞/收藏/关注、阅读状态、反滥用浏览聚合和热门算法 v1
-- PostgreSQL FTS/`pg_trgm` 搜索与可替换 `SearchProvider`
-- 一个应用镜像，Web 与 Worker 分开运行
-- 生产 Dockerfile、面板友好的四容器 Compose、setup/preflight 门禁和 GHCR 多架构发布
-- `nextbufctl` 初始化、状态、日志、诊断、标准/宝塔备份、保持停写恢复与升级
-- 事务性 Outbox、数据库内幂等任务和 Web/Worker 健康检查
-- 结构化通知、普通邮件偏好、持久化失败任务、手工重放和分布式周期调度
-- 举报案件、不可变处置审计、节点/全站禁言、暂停与封禁
-- 可解释 TL0-TL4、版本化规则、降级宽限期和 UID 游标重算 Worker
-- PostgreSQL 站点运营设置、后台分页筛选、Provider 脱敏诊断和受控审计导出
-- 当前 Session 绑定的管理员二次验证、确认文本、修订冲突和批量操作保护
-- Tailwind CSS、Radix UI 原语、Lucide 图标和可访问的响应式社区页面
-- Playwright 桌面/平板/手机 E2E、截图和 axe 严重问题检查
-- 每请求 nonce CSP、精确同源写入保护、递归日志脱敏和结构化上传校验
-- 外键索引/迁移历史门槛、容量诊断、故障注入和 `v0.12.0 -> v0.13.0` 升级冒烟
-
-## 开始开发
-
-```powershell
-corepack enable
-pnpm install --frozen-lockfile
-Copy-Item .env.example .env
-docker compose -f deploy/compose/compose.dev.yml up -d
-pnpm nextbuf setup
-pnpm dev
-```
-
-Linux/macOS 将复制命令替换为：
-
-```bash
-cp .env.example .env
-```
-
-访问 <http://localhost:3000>。
-
-`pnpm dev` 同时启动 Web 和 Worker；也可以分别运行 `pnpm dev:web` 与 `pnpm dev:worker`。开发 Compose 提供 PostgreSQL、Redis 和 Mailpit，Mailpit Web 界面位于 <http://localhost:8025>。它不是生产部署文件。
+NextBuf 是一个用 Go 和 PostgreSQL 构建的论坛。首次部署通过网页向导创建管理员。访客可以浏览公开内容，成员登录后可以发主题、回复和编辑自己的内容，管理员可以在主题页管理讨论。
 
 ## Docker 部署
 
-宝塔面板用户可以直接粘贴 [`compose.baota.yml`](./compose.baota.yml)，首次替换其中的域名、密码、应用密钥和 SMTP 配置后启动。该模板使用默认稳定 `latest` 通道和 `nextbuf`、`nextbuf-worker`、`nextbuf-postgres`、`nextbuf-redis` 四个固定容器名；后续升级先用 Release 中的 `./nextbufctl backup --baota <实际部署编排>` 生成可校验归档（S3 另需同一维护窗口的 Provider 快照/版本），再在面板拉取新镜像并重建，不再编辑版本号。生产归档恢复到隔离环境时使用 `--keep-stopped`，先切换域名、邮件和存储 Provider 再启动。`latest` 当前指向完整发布的 `v1.0.1`，主线候选只更新 `edge` 和不可变 `sha-*`；通道合同见 [ADR-0020](./docs/adr/0020-stable-release-channels-and-lifecycle.md)。
+服务器需要 Docker Engine 和 Docker Compose v2。GitHub Actions 构建适用于 `linux/amd64` 和 `linux/arm64` 的正式镜像。新安装从本版本下载 `compose.yml` 和 `.env.example`。
 
-需要 `nextbufctl` 精确升级、备份和恢复的用户使用正式 Release：
-
-正式 Release 解压后执行：
-
-```bash
-chmod +x nextbufctl
-./nextbufctl init
-# 编辑 .env 中的 APP_URL、SMTP 与存储配置
-./nextbufctl start
+```sh
+mkdir -p nextbuf && cd nextbuf
+curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.0/compose.yml
+curl -fsSLO https://raw.githubusercontent.com/Xwordsman/nextbuf/v2.0.0/.env.example
+cp .env.example .env
+chmod 600 .env
 ```
 
-首次启动后直接访问配置的 `APP_URL`，未安装站点会自动跳转到 `/setup`。使用 `.env` 或宝塔编排中仅部署者可见的 `SETUP_TOKEN` 创建首位管理员，登录后在 `/admin/nodes` 创建适合当前社区的节点；发行版不内置特定社区分类。完整宝塔、反向代理、备份恢复与升级步骤见 [安装与运维运行手册](./docs/13-installation-operations-runbook.md)。
+在 `.env` 填好 `NEXTBUF_DB_PASSWORD`。可以用 `openssl rand -hex 24` 生成密码。启动服务后打开本机的 `http://localhost:8223/`，填写站点名称并创建管理员。
 
-## 质量检查
-
-```bash
-pnpm format:check
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm test:e2e
+```sh
+docker compose pull
+docker compose up -d --wait
 ```
 
-`pnpm test:e2e` 同时运行已构建的 Next.js standalone Web 与 Worker。真实 PostgreSQL、Redis、SMTP/Mailpit 集成测试使用独立测试 Compose，完整步骤见 [本地开发手册](./docs/11-local-development.md)。
+Compose 默认只将论坛端口发布到宿主机的 `127.0.0.1:8223`。在远程服务器上首次安装时，可以用 `ssh -L 8223:127.0.0.1:8223 user@server` 把安装向导转发到本机。安装完成后配置 HTTPS 反向代理，保留原始 `Host`，并在后台的「网站域名」填写公开 HTTPS 地址。代理应允许服务端事件流持续传输，用于接收实时的新帖和回复。PostgreSQL 通过 Compose 内部网络连接。
 
-## 文档
+### 持久化与升级
 
-第一次参与项目时先阅读：
+| Compose 卷 | 内容 |
+| --- | --- |
+| `nextbuf-postgres` | PostgreSQL 数据，包括账号、主题、站点设置和插件配置 |
+| `nextbuf-uploads` | 上传的附件、头像及图片 |
+| `nextbuf-data` | 安装的主题和第三方插件文件 |
 
-1. [项目现状与交接](./docs/14-project-status-handoff.md)
-2. [产品定位与范围](./docs/01-product-scope.md)
-3. [系统架构](./docs/02-system-architecture.md)
-4. [仓库结构与模块边界](./docs/10-repository-structure.md)
-5. [详细开发计划](./docs/09-detailed-development-plan.md)
+升级前备份数据库、上传、主题插件数据和 `.env`。在 `.env` 中把 `NEXTBUF_IMAGE` 改为目标版本，再执行 `docker compose pull nextbuf` 和 `docker compose up -d --wait`。程序启动时应用数据库迁移。日常重启保留三个数据卷。`docker compose down --volumes` 会删除这些卷，只适用于要清空的环境。
 
-完整索引见 [docs/README.md](./docs/README.md)。
+`v2.0.0` 使用 Go 版的数据库结构。已有 Next.js 或 PHP 站点需要单独迁移数据，新安装应使用空库。Next.js 源码和历史版本可以从原仓库查看。 [旧版源码](https://github.com/Xwordsman/nextbuf/tree/legacy/nextjs) · [旧版 v1.0.2](https://github.com/Xwordsman/nextbuf/releases/tag/v1.0.2)
 
-版本支持范围见 [SUPPORT.md](./SUPPORT.md)；安全漏洞请按 [SECURITY.md](./SECURITY.md) 使用私密报告渠道。
+## 本地启动
 
-## 贡献
+需要 Go 1.26 或更新版本，以及一个可连接的 PostgreSQL 数据库。先在 PostgreSQL 中创建一个空的 `nextbuf` 数据库。使用 Docker 时，可以用下面的命令在本机启动开发数据库。
 
-项目使用 Developer Certificate of Origin（DCO）。提交贡献前请阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)，并使用 `git commit -s` 添加 `Signed-off-by`。
+```powershell
+docker run -d --name nextbuf-postgres -e POSTGRES_USER=nextbuf -e POSTGRES_PASSWORD=nextbuf -e POSTGRES_DB=nextbuf -p 127.0.0.1:5432:5432 postgres:17
+```
 
-## 许可证
+在仓库根目录执行以下命令，连接配置按本地 PostgreSQL 实例调整。
 
-NextBuf 核心采用 GNU AGPLv3 only，并依据第 7(b) 条增加页面署名要求。所有提供 Web 界面的原始版本和修改版本都必须在页面底部保留：
+```powershell
+$env:DATABASE_URL = 'postgres://nextbuf:nextbuf@127.0.0.1:5432/nextbuf?sslmode=disable'
+go run ./cmd/nextbuf serve
+```
 
-> Powered by [NextBuf](https://github.com/Xwordsman/nextbuf)
+服务启动时应用数据库迁移。本地预览固定使用端口 `8223`。首次打开首页会进入安装向导。填写站点名称、管理员用户名和密码，完成后可用刚创建的账号登录，并在「综合讨论」节点发第一篇主题。 [本地首页](http://localhost:8223/)
 
-允许自用、修改、商业运营和收费部署，但必须遵守 [LICENSE](./LICENSE) 与 [NOTICE](./NOTICE)。页脚链接不能被删除、隐藏、替换或通过配置关闭。
+登录成员可以点「发主题」，填写标题和纯文本正文。发布成功后会跳转到主题页，主题也会出现在首页及所属节点的列表和卡片中。
+
+开放注册时，访客从右上角账号菜单或主题页的「回复主题」区进入注册页。若从主题页开始，登录后会回到该主题的回复区。发布成功后，当前主题页会加载并定位新回复，地址栏保留当前地址。禁用 JavaScript 时，会打开新回复所在的分页。首页的回复数及默认活跃排序也会随之更新。
+
+其他成员回复你的主题时，顶部铃铛会显示未读数。打开通知可以标为已读并跳转到对应楼层，也可以在通知页将当前可见的通知全部标为已读。升级后提交的回复才会生成通知。
+
+作者可从自己的楼层进入编辑表单，首帖支持同时修改主题标题和正文。管理员可在主题页锁定、解锁、隐藏或恢复内容，也可通过原链接打开已隐藏的主题。锁定会关闭新回复，作者仍可编辑自己的可见内容。隐藏回复会保留原楼层，公开的回复数只统计可见回复。
+
+成员可以从主题首帖或回复的「举报」入口填写理由，同一成员对同一内容提交一次。管理员可从头像菜单进入管理后台，在「论坛 → 节点管理」添加、编辑、排序、关闭和删除空节点。
+
+「论坛 → 主题管理」支持按节点、标题、作者用户名、主题 ID 和状态筛选。管理员可以查看与编辑正文、移动节点，以及置顶、设为精华、锁定、隐藏和恢复主题。提升和下沉控制首页及节点默认列表中的顺序。移入回收站会保留主题、楼层、附件、互动和积分流水，主题从公开页面和公开附件中消失，管理员可以筛选回收站并恢复。永久销毁需要输入主题 ID 确认，随后主题和楼层失效，相关上传文件由后台清理。
+
+首次安装期间使用默认的本机监听，完成后再开放外部访问。对外部署可通过 `NEXTBUF_ADDR` 指定监听地址。使用 HTTPS，反向代理保留原始 `Host`，以支持表单来源检查与登录 Cookie。
+
+对外访问的 HTTPS 地址填在后台的「网站域名」。应用用它生成规范网址、分享链接、网站地图和注册激活链接。域名的 DNS 解析、HTTPS 证书和反向代理由部署环境配置。本机预览可将网站域名留空。
+
+需要演示内容时，在专用开发数据库完成安装后手动运行 `go run ./cmd/nextbuf seed`。需要单独执行数据库迁移时运行 `go run ./cmd/nextbuf migrate`。
+
+## 注册与邮件
+
+在后台「设置 → 邮件设置」填写并开启 SMTP。端口和加密方式由服务商提供，常用的是 587 配合 STARTTLS 或 465 配合隐式 TLS。保存后可使用测试收件邮箱验证 SMTP 连接，也可在「邮件模板」中编辑注册邮件的主题和 HTML。前台邮箱验证还需要在「站点设置」填写网站域名，并在「注册设置」开启邮箱验证激活。
+
+公开注册默认从 TL0 开始，可配置到 TL2。启用邮箱激活后，同一用户名与邮箱至少间隔 60 秒可以重发，重发成功后以新链接为准。注册时设置了条款的，新账号会保存接受时间和对应的版本摘要。
+
+首次安装时，发信服务默认关闭，连接字段留空。升级后，应用在首次保存后台发信服务配置前继续读取 `NEXTBUF_SMTP_URL`、`NEXTBUF_SMTP_FROM`、`NEXTBUF_SMTP_USER` 和 `NEXTBUF_SMTP_PASSWORD`。后台保存后立即使用已保存的配置。通过后台填写的授权码随 PostgreSQL 数据一同保存。
+
+默认按 HTTP 连接的远端地址统计注册次数。通过反向代理部署时，可用 `NEXTBUF_TRUSTED_PROXIES` 配置代理地址，填写逗号分隔的 CIDR，例如 `127.0.0.1/32,::1/128`。代理应将实际的下游地址追加到 `X-Forwarded-For`，应用从右向左跳过受信任的代理地址，取第一个客户端地址。
+
+## 安全设置
+
+「设置 → 安全设置」提供后台入口验证、登录失败锁定、管理员双重认证、IP 黑名单及发帖内容过滤。登录锁定和 IP 黑名单共用 `NEXTBUF_TRUSTED_PROXIES` 解析来源地址。
+
+启用 Cloudflare Turnstile 时，在「站点设置」填写网站域名，并为应用进程设置 `NEXTBUF_TURNSTILE_SITE_KEY` 和 `NEXTBUF_TURNSTILE_SECRET_KEY` 后重启。Turnstile 小组件需允许该网站的主机名。随后在「安全设置」中选择仅注册验证，或同时用于注册和登录。
+
+## 开发
+
+运行 `go test ./...` 和 `go vet ./...` 检查项目。开发约定与设计依据见 [AGENTS.md](AGENTS.md) 和 [社区开发技术规范](docs/community-development-spec.md)。
+
+### 源码目录
+
+| 目录 | 职责 |
+| --- | --- |
+| `cmd/nextbuf/` | 程序入口，处理启动、迁移、导入演示数据和主题打包命令。 |
+| `internal/database/` | PostgreSQL 迁移及演示数据导入，SQL 迁移放在 `migrations/`。 |
+| `internal/forum/web/` | 论坛 HTTP 入口、会话、权限、页面渲染和跨模块事务。`feed.go` 处理列表，`thread.go` 处理详情，`admin_*.go` 按后台功能组织。 |
+| `internal/forum/topics/` | 节点、主题、回帖查询和可见性筛选。 |
+| `internal/forum/messages/` | 私信会话查询、消息发送和已读记录。 |
+| `internal/forum/points/` | 积分配置和账本。 |
+| `internal/forum/trust/` | 信任等级规则、评估和等级变更。 |
+| `internal/forum/badges/` | 自动徽章评估和发放。 |
+| `internal/forum/media/` | 附件展示信息、图片处理、水印和待删除文件清理。 |
+| `internal/forum/mail/` | SMTP 发送和邮件模板渲染。 |
+| `internal/forum/pagination/` | 数字分页和游标分页。 |
+| `internal/plugins/` | 插件模块。各内置插件的源码放在独立子目录，随程序一起构建。该模块也负责第三方插件包的校验、导入和版本管理。 |
+| `internal/themes/` | 主题模块，包含内置默认主题，以及第三方主题的校验、打包、存储和模板片段渲染。 |
+| `internal/themes/default/` | 默认主题源码。`templates/` 包含前台、安装和登录模板，`templates/admin/` 存放后台模板，`static/` 存放 CSS、JavaScript 和图标字体。 |
+| `examples/themes/` | 给主题作者参考的示例源码，`paper/` 可直接打包，`compact.json` 演示 JSON 外观主题。 |
+| `docs/` | 项目开发规范和主题开发指南。 |
+
+内置页面由 Go 的 `html/template` 渲染。模板、静态资源和示例主题通过 `go:embed` 打包进可执行文件，修改后重新运行 `go run ./cmd/nextbuf serve` 或重新构建即可。
+
+第三方主题可在独立仓库开发。运行 `nextbuf theme pack` 生成 ZIP，再到后台「插件主题 → 主题管理」安装。目录结构、本地预览和 GitHub Actions 发布流程见[第三方主题开发指南](docs/theme-development.md)。

@@ -1,0 +1,64 @@
+{{define "link-settings"}}
+<form class="admin-settings" method="post" action="/admin/settings/links" data-link-settings>
+  {{if .Saved}}<p class="settings-notice" role="status">链接设置已保存。</p>{{end}}
+  {{with index .Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+  <fieldset class="settings-group" aria-label="链接格式">
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="link-style">链接结构</label>
+        <select id="link-style" name="link_style" aria-describedby="link-style-help{{if index .Errors "link_style"}} link-style-error{{end}}"{{if index .Errors "link_style"}} aria-invalid="true"{{end}}>
+          <option value="directory"{{if eq .Values.Style "directory"}} selected{{end}}>目录层级（/t/123）</option>
+          <option value="flat"{{if eq .Values.Style "flat"}} selected{{end}}>扁平横杠（/t-123）</option>
+        </select>
+        {{with index .Errors "link_style"}}<p class="form-error" id="link-style-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="link-style-help">旧地址会自动跳转到保存后的地址。</p>
+      </div>
+      <div class="form-field">
+        <label for="link-suffix">链接后缀</label>
+        <select id="link-suffix" name="link_suffix"{{if index .Errors "link_suffix"}} aria-invalid="true" aria-describedby="link-suffix-error"{{end}}>
+          <option value=""{{if not .Values.Suffix}} selected{{end}}>无后缀</option>
+          <option value=".html"{{if eq .Values.Suffix ".html"}} selected{{end}}>.html</option>
+        </select>
+        {{with index .Errors "link_suffix"}}<p class="form-error" id="link-suffix-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="topic-prefix">主题链接前缀</label>
+        <input class="mono" id="topic-prefix" name="topic_prefix" value="{{.Values.TopicPrefix}}" required maxlength="24" pattern="[a-z][a-z0-9]{0,23}" autocapitalize="none" spellcheck="false" aria-describedby="link-prefix-help{{if index .Errors "topic_prefix"}} topic-prefix-error{{end}}"{{if index .Errors "topic_prefix"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "topic_prefix"}}<p class="form-error" id="topic-prefix-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="link-prefix-help">各类前缀需各不相同。可使用小写字母和数字，以字母开头。</p>
+      </div>
+      <div class="form-field">
+        <label for="node-prefix">节点链接前缀</label>
+        <input class="mono" id="node-prefix" name="node_prefix" value="{{.Values.NodePrefix}}" required maxlength="24" pattern="[a-z][a-z0-9]{0,23}" autocapitalize="none" spellcheck="false" aria-describedby="link-prefix-help{{if index .Errors "node_prefix"}} node-prefix-error{{end}}"{{if index .Errors "node_prefix"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "node_prefix"}}<p class="form-error" id="node-prefix-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="user-prefix">用户链接前缀</label>
+        <input class="mono" id="user-prefix" name="user_prefix" value="{{.Values.UserPrefix}}" required maxlength="24" pattern="[a-z][a-z0-9]{0,23}" autocapitalize="none" spellcheck="false" aria-describedby="link-prefix-help{{if index .Errors "user_prefix"}} user-prefix-error{{end}}"{{if index .Errors "user_prefix"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "user_prefix"}}<p class="form-error" id="user-prefix-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="tag-prefix">标签链接前缀</label>
+        <input class="mono" id="tag-prefix" name="tag_prefix" value="{{.Values.TagPrefix}}" required maxlength="24" pattern="[a-z][a-z0-9]{0,23}" autocapitalize="none" spellcheck="false" aria-describedby="link-prefix-help{{if index .Errors "tag_prefix"}} tag-prefix-error{{end}}"{{if index .Errors "tag_prefix"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "tag_prefix"}}<p class="form-error" id="tag-prefix-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="node-index-prefix">节点广场地址</label>
+        <input class="mono" id="node-index-prefix" name="node_index_prefix" value="{{.Values.NodeIndex}}" required maxlength="24" pattern="[a-z][a-z0-9]{0,23}" autocapitalize="none" spellcheck="false" aria-describedby="link-prefix-help{{if index .Errors "node_index_prefix"}} node-index-prefix-error{{end}}"{{if index .Errors "node_index_prefix"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "node_index_prefix"}}<p class="form-error" id="node-index-prefix-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field settings-preview-row">
+        <h2 id="link-preview">链接预览</h2>
+        <dl class="link-preview" aria-labelledby="link-preview" aria-live="polite" aria-atomic="true">
+          <dt>主题详情</dt><dd><code data-link-preview="topic_prefix" data-link-ref="123">{{.Values.TopicPath 123}}</code></dd>
+          <dt>节点广场</dt><dd><code data-link-preview="node_index_prefix" data-link-fallback="{{.Values.NodeIndexFallback}}">{{.Values.NodeIndexPath}}</code></dd>
+          <dt>单个节点</dt><dd><code data-link-preview="node_prefix" data-link-ref="ai">{{.Values.NodePath "ai"}}</code></dd>
+          <dt>用户主页</dt><dd><code data-link-preview="user_prefix" data-link-ref="admin">{{.Values.UserPath "admin"}}</code></dd>
+          <dt>标签页</dt><dd><code data-link-preview="tag_prefix" data-link-ref="golang">{{.Values.TagPath "golang"}}</code></dd>
+        </dl>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存链接设置</button></div>
+</form>
+{{end}}

@@ -1,0 +1,305 @@
+{{define "admin-ai-agents"}}
+{{$a := .AIAgents}}
+{{$base := "/admin/extensions/plugins/ai-agents"}}
+<div class="admin-settings ai-admin">
+  <nav class="ai-admin-tabs" aria-label="AI 虚拟会员管理">
+    <a href="{{$base}}?tab=settings"{{if eq $a.Tab "settings"}} aria-current="page"{{end}}>{{template "icon-settings"}} 插件设置</a>
+    <a href="{{$base}}?tab=accounts"{{if eq $a.Tab "accounts"}} aria-current="page"{{end}}>{{template "icon-user"}} 虚拟会员</a>
+    <a href="{{$base}}?tab=compose"{{if eq $a.Tab "compose"}} aria-current="page"{{end}}>{{template "icon-edit"}} 代发工作台</a>
+    <a href="{{$base}}?tab=jobs"{{if eq $a.Tab "jobs"}} aria-current="page"{{end}}>{{template "icon-list"}} 任务记录</a>
+  </nav>
+  {{with $a.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+  {{template "form-error" $a.Error}}
+  {{if eq $a.Tab "settings"}}
+    {{template "ai-admin-settings" .}}
+  {{else if eq $a.Tab "accounts"}}
+    {{template "ai-admin-accounts" .}}
+  {{else if eq $a.Tab "compose"}}
+    {{template "ai-admin-compose" .}}
+  {{else}}
+    {{template "ai-admin-jobs" .}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "ai-admin-settings"}}
+{{$a := .AIAgents}}
+<form class="ai-admin-layout ai-admin-settings" method="post" action="/admin/extensions/plugins/ai-agents?tab=settings">
+  <input type="hidden" name="action" value="settings">
+  <section class="ai-admin-panel" aria-labelledby="ai-model-heading">
+    <header class="ai-admin-heading">
+      <h2 id="ai-model-heading">模型配置</h2>
+      <span class="ai-admin-status" data-status="{{if $a.Settings.Enabled}}active{{end}}">{{if $a.Settings.Enabled}}插件已启用{{else}}插件已停用{{end}}</span>
+    </header>
+    <div class="form-field">
+      <label for="ai-api-url">API 地址</label>
+      <input id="ai-api-url" name="api_url" type="url" maxlength="2048" value="{{$a.Settings.APIAddress}}" placeholder="https://api.example.com/v1/chat/completions" aria-describedby="ai-api-url-hint">
+      <p class="field-hint" id="ai-api-url-hint">填写 OpenAI 兼容的 Chat Completions 完整接口地址。</p>
+    </div>
+    <div class="form-field">
+      <label for="ai-model">模型名称</label>
+      <input id="ai-model" name="model" maxlength="150" value="{{$a.Settings.Model}}" placeholder="填写服务商提供的模型 ID">
+    </div>
+    <div class="form-field">
+      <label for="ai-api-key">API 密钥</label>
+      <input id="ai-api-key" name="api_key" type="password" maxlength="4096" autocomplete="new-password" placeholder="{{if $a.HasAPIKey}}已配置{{else}}按服务商要求填写{{end}}" aria-describedby="ai-api-key-hint">
+      <p class="field-hint" id="ai-api-key-hint">{{if $a.HasAPIKey}}地址不变时，留空保留已配置的密钥。更换地址时请填写对应的密钥。{{else}}服务商无需鉴权时可以留空。{{end}}</p>
+    </div>
+    {{if $a.HasAPIKey}}<div class="ai-admin-toggle">
+      <label for="ai-clear-api-key">清除已配置的密钥</label>
+      <input id="ai-clear-api-key" type="checkbox" name="clear_api_key" role="switch">
+    </div>{{end}}
+    {{if not $a.Settings.Enabled}}<p class="field-hint">可在<a class="settings-help-link" href="/admin/extensions/plugins">插件管理</a>中启用插件。</p>{{end}}
+  </section>
+  <section class="ai-admin-panel" aria-labelledby="ai-automation-heading">
+    <header class="ai-admin-heading"><h2 id="ai-automation-heading">自动回复</h2></header>
+    <div class="ai-admin-toggles">
+      <div class="ai-admin-toggle">
+        <div><label for="ai-direct">定向回复</label><p class="field-hint" id="ai-direct-hint">真人会员公开 @ 虚拟会员或直接回复时触发。</p></div>
+        <input id="ai-direct" type="checkbox" name="direct" role="switch" aria-describedby="ai-direct-hint"{{if $a.Settings.Direct}} checked{{end}}>
+      </div>
+      <div class="ai-admin-toggle">
+        <div><label for="ai-warm">暖场回复</label><p class="field-hint" id="ai-warm-hint">为指定公开节点内尚无真人回复的新主题暖场。</p></div>
+        <input id="ai-warm" type="checkbox" name="warm" role="switch" aria-describedby="ai-warm-hint"{{if $a.Settings.Warm}} checked{{end}}>
+      </div>
+    </div>
+    <div class="ai-admin-fields">
+      <div class="form-field">
+        <label for="ai-warm-hours">暖场等待时间（小时）</label>
+        <input id="ai-warm-hours" name="warm_hours" type="number" min="1" max="24" value="{{$a.Settings.WarmHours}}" required>
+      </div>
+      <div class="form-field">
+        <label for="ai-daily">全站自动回复上限（每 24 小时）</label>
+        <input id="ai-daily" name="daily" type="number" min="1" max="20" value="{{$a.Settings.Daily}}" required>
+      </div>
+    </div>
+  </section>
+  <div class="ai-admin-actions ai-admin-layout-wide"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+{{end}}
+
+{{define "ai-admin-accounts"}}
+{{$a := .AIAgents}}
+{{$account := $a.Account}}
+{{$path := "/admin/extensions/plugins/ai-agents?tab=accounts"}}
+<div class="ai-admin-layout ai-admin-accounts">
+  <section class="ai-admin-panel" aria-labelledby="ai-account-list-heading">
+    <header class="ai-admin-heading">
+      <h2 id="ai-account-list-heading">会员列表</h2>
+      <a class="btn-outline-sm" href="{{$path}}#ai-account-form">{{template "icon-plus"}} 新建虚拟会员</a>
+    </header>
+    {{if $a.Accounts}}
+    <ul class="ai-admin-account-list">
+      {{range $a.Accounts}}
+      <li{{if eq .ID $account.ID}} data-selected{{end}}>
+        <div><strong>{{.Name}}</strong><span class="ai-admin-meta">@{{.Username}}{{with .LegacyUID}} · PHP UID {{.}}{{end}}</span></div>
+        <span class="ai-admin-status" data-status="{{if .Enabled}}active{{end}}">{{if .Enabled}}已启用{{else}}已停用{{end}}</span>
+        <a class="btn-outline-sm" href="{{$path}}&amp;account={{.ID}}#ai-account-form" aria-label="编辑 @{{.Username}}"{{if eq .ID $account.ID}} aria-current="true"{{end}}>编辑</a>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="ai-admin-empty">还没有虚拟会员。</p>
+    {{end}}
+  </section>
+  <form id="ai-account-form" class="ai-admin-panel" method="post" action="{{$path}}" aria-labelledby="ai-account-heading">
+    <input type="hidden" name="action" value="account">
+    <input type="hidden" name="account" value="{{$account.ID}}">
+    <header class="ai-admin-heading">
+      <h2 id="ai-account-heading">{{if $account.ID}}编辑虚拟会员{{else}}新建虚拟会员{{end}}</h2>
+      {{with $account.Username}}{{if $account.ID}}<span class="ai-admin-meta">@{{.}}</span>{{end}}{{end}}
+    </header>
+    <div class="ai-admin-fields">
+      {{if not $account.ID}}
+      <div class="form-field">
+        <label for="ai-username">用户名</label>
+        <input id="ai-username" name="username" value="{{$account.Username}}" pattern="[a-zA-Z0-9_]{3,32}" maxlength="32" aria-describedby="ai-username-hint" required>
+        <p class="field-hint" id="ai-username-hint">3 至 32 位字母、数字或下划线。</p>
+      </div>
+      {{end}}
+      <div class="form-field">
+        <label for="ai-name">昵称</label>
+        <input id="ai-name" name="name" value="{{$account.Name}}" maxlength="40" required>
+      </div>
+      {{if $account.ID}}{{template "ai-admin-legacy-field" $account}}{{end}}
+    </div>
+    <div class="form-field">
+      <label for="ai-persona">人设和擅长领域</label>
+      <textarea id="ai-persona" name="persona" rows="4" maxlength="4000" placeholder="例如，擅长容器部署与排错，优先给出可验证的操作步骤。">{{$account.Persona}}</textarea>
+    </div>
+    <fieldset class="ai-admin-node-picker" aria-describedby="ai-nodes-hint">
+      <legend>自动回复节点</legend>
+      <p class="field-hint" id="ai-nodes-hint">留空时可接受所有公开节点的定向回复。暖场需要指定节点。</p>
+      {{if $a.Nodes}}
+      <div class="ai-admin-node-options">
+        {{range $a.Nodes}}
+        <label class="settings-check"><input type="checkbox" name="node_ids" value="{{.ID}}"{{if $account.UsesNode .ID}} checked{{end}}> <span>{{.Name}}</span></label>
+        {{end}}
+      </div>
+      {{else}}<p class="field-hint">暂无公开节点。</p>{{end}}
+    </fieldset>
+    {{if not $account.ID}}{{template "ai-admin-legacy-field" $account}}{{end}}
+    <div class="ai-admin-toggle">
+      <label for="ai-enabled">启用此虚拟会员</label>
+      <input id="ai-enabled" type="checkbox" name="enabled" role="switch"{{if $account.Enabled}} checked{{end}}>
+    </div>
+    <div class="ai-admin-actions"><button class="button button-primary" type="submit">保存会员</button></div>
+  </form>
+</div>
+{{end}}
+
+{{define "ai-admin-legacy-field"}}
+<div class="form-field ai-admin-short-field">
+  <label for="ai-legacy">PHP 旧账号 UID（可选）</label>
+  <input id="ai-legacy" name="legacy_uid" type="number" min="1" value="{{with .LegacyUID}}{{.}}{{end}}">
+</div>
+{{end}}
+
+{{define "ai-admin-compose"}}
+{{$a := .AIAgents}}
+{{$j := $a.Job}}
+{{$base := "/admin/extensions/plugins/ai-agents"}}
+{{if and $j.ID (ne $j.Status "draft")}}
+<section class="ai-admin-panel" aria-labelledby="ai-task-heading">
+  <header class="ai-admin-heading">
+    <h2 id="ai-task-heading">{{$j.KindLabel}} #{{$j.ID}}</h2>
+    {{template "ai-admin-job-status" $j}}
+  </header>
+  <dl class="ai-admin-facts">
+    <div><dt>发表账号</dt><dd>{{$j.AgentName}}</dd></div>
+    <div><dt>计划执行时间</dt><dd><time datetime="{{dateTime $j.RunAt}}">{{.Site.Time.Absolute $j.RunAt}}</time></dd></div>
+    <div><dt>尝试次数</dt><dd>{{$j.Attempts}}</dd></div>
+  </dl>
+  {{with $j.Note}}<p class="ai-admin-callout">{{template "icon-info"}} <span>{{.}}</span></p>{{end}}
+  {{if or $j.Title $a.Preview}}<div class="ai-admin-content">{{with $j.Title}}<h3>{{.}}</h3>{{end}}{{with $a.Preview}}<div class="post-body">{{.}}</div>{{end}}</div>{{end}}
+  <div class="ai-admin-actions">
+    <a class="btn-outline-sm" href="{{$base}}?tab=jobs">{{template "icon-prev"}} 返回任务记录</a>
+    {{if $j.PublishedTopicID}}<a class="button button-primary" href="{{.Site.Links.TopicPath $j.PublishedTopicID}}">查看主题</a>{{end}}
+  </div>
+</section>
+{{else}}
+<form class="ai-admin-layout ai-admin-compose" method="post" action="{{$base}}?tab=compose">
+  <input type="hidden" name="job" value="{{$j.ID}}">
+  <input type="hidden" name="revision" value="{{$j.Revision}}">
+  <input type="hidden" name="request_key" value="{{$a.RequestKey}}">
+  <section class="ai-admin-panel ai-admin-layout-wide" aria-labelledby="ai-destination-heading">
+    <header class="ai-admin-heading"><h2 id="ai-destination-heading">发表账号与位置</h2></header>
+    <div class="ai-admin-fields ai-admin-destination-fields">
+      <div class="form-field">
+        <label for="ai-agent">发表账号</label>
+        <select id="ai-agent" name="agent" required>
+          <option value="">请选择虚拟会员</option>
+          {{range $a.Accounts}}{{if or .Enabled (eq .ID $j.AgentID)}}<option value="{{.ID}}"{{if eq .ID $j.AgentID}} selected{{end}}>{{.Name}} @{{.Username}}{{if not .Enabled}}（已停用）{{end}}</option>{{end}}{{end}}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="ai-node">新主题所在节点</label>
+        <select id="ai-node" name="node" aria-describedby="ai-destination-hint">
+          <option value="">选择公开节点</option>
+          {{range $a.Nodes}}<option value="{{.ID}}"{{if eq .ID $j.NodeID}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="ai-topic">要回复的主题 ID</label>
+        <input id="ai-topic" name="topic" type="number" min="1" value="{{if $j.TopicID}}{{$j.TopicID}}{{end}}" aria-describedby="ai-destination-hint">
+      </div>
+      <div class="form-field">
+        <label for="ai-target">回复楼层（可选）</label>
+        <input id="ai-target" name="target" type="number" min="1" value="{{if $j.Target}}{{$j.Target}}{{end}}">
+      </div>
+    </div>
+    <p class="field-hint" id="ai-destination-hint">发布新主题时选择节点。回复现有主题时填写主题 ID，节点留空。</p>
+  </section>
+  <div class="ai-admin-stack">
+    <section class="ai-admin-panel" aria-labelledby="ai-draft-heading">
+      <header class="ai-admin-heading"><h2 id="ai-draft-heading">撰写草稿</h2></header>
+      <div class="form-field"><label for="ai-title">标题（新主题）</label><input id="ai-title" name="title" value="{{$j.Title}}"></div>
+      <div class="form-field"><label for="ai-body">正文</label><textarea id="ai-body" name="body" rows="10" maxlength="20000" placeholder="支持 Markdown">{{$j.Body}}</textarea></div>
+      <div class="ai-admin-actions">
+        <button class="btn-outline-sm" type="submit" name="action" value="preview">{{template "icon-show"}} 预览</button>
+        <button class="btn-outline-sm" type="submit" name="action" value="draft">保存草稿</button>
+      </div>
+    </section>
+    {{with $a.Preview}}
+    <section class="ai-admin-panel" aria-labelledby="ai-preview-title">
+      <header class="ai-admin-heading"><h2 id="ai-preview-title">草稿预览</h2></header>
+      <div class="ai-admin-content">{{with $j.Title}}<h3>{{.}}</h3>{{end}}<div class="post-body">{{.}}</div></div>
+    </section>
+    {{end}}
+  </div>
+  <div class="ai-admin-stack">
+    <section class="ai-admin-panel" aria-labelledby="ai-generate-heading">
+      <header class="ai-admin-heading"><h2 id="ai-generate-heading">AI 草稿</h2></header>
+      <div class="form-field"><label for="ai-brief">写作要求（可选）</label><textarea id="ai-brief" name="brief" rows="3" maxlength="2000">{{$j.Brief}}</textarea></div>
+      {{if not $a.ModelReady}}<p class="field-hint">完成<a class="settings-help-link" href="{{$base}}?tab=settings">模型配置</a>后可生成草稿。</p>{{end}}
+      <div class="ai-admin-actions"><button class="btn-outline-sm" type="submit" name="action" value="generate"{{if not $a.ModelReady}} disabled{{end}}>用 AI 生成草稿</button></div>
+    </section>
+    <section class="ai-admin-panel" aria-labelledby="ai-publish-heading">
+      <header class="ai-admin-heading"><h2 id="ai-publish-heading">提交发表</h2></header>
+      <div class="form-field"><label for="ai-date">预约时间（{{.Site.Time.Zone}}）</label><input id="ai-date" name="run_at" type="datetime-local" value="{{$a.ScheduleAt}}"></div>
+      <div class="ai-admin-actions">
+        <button class="btn-outline-sm" type="submit" name="action" value="schedule">预约发表</button>
+        <button class="button button-primary" type="submit" name="action" value="publish">立即发表</button>
+      </div>
+    </section>
+  </div>
+</form>
+{{end}}
+{{end}}
+
+{{define "ai-admin-jobs"}}
+{{$a := .AIAgents}}
+{{$base := "/admin/extensions/plugins/ai-agents"}}
+<section class="ai-admin-panel" aria-labelledby="ai-jobs-heading">
+  <header class="ai-admin-heading"><h2 id="ai-jobs-heading">任务记录</h2></header>
+  <form class="filter-bar" method="get" action="{{$base}}" aria-label="筛选任务记录">
+    <input type="hidden" name="tab" value="jobs">
+    <div class="form-field">
+      <label for="ai-status">任务状态</label>
+      <select id="ai-status" name="status">
+        <option value="">全部</option>
+        <option value="draft"{{if eq $a.Filter "draft"}} selected{{end}}>草稿</option>
+        <option value="queued"{{if eq $a.Filter "queued"}} selected{{end}}>待发表</option>
+        <option value="running"{{if eq $a.Filter "running"}} selected{{end}}>处理中</option>
+        <option value="review"{{if eq $a.Filter "review"}} selected{{end}}>待审核</option>
+        <option value="published"{{if eq $a.Filter "published"}} selected{{end}}>已发表</option>
+        <option value="skipped"{{if eq $a.Filter "skipped"}} selected{{end}}>已跳过</option>
+        <option value="failed"{{if eq $a.Filter "failed"}} selected{{end}}>失败</option>
+        <option value="cancelled"{{if eq $a.Filter "cancelled"}} selected{{end}}>已取消</option>
+      </select>
+    </div>
+    <div class="filter-bar-actions">
+      <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+      {{if $a.Filter}}<a class="btn-outline-sm" href="{{$base}}?tab=jobs">重置</a>{{end}}
+    </div>
+  </form>
+  {{if $a.Jobs}}
+  <div class="admin-node-table-wrap ai-admin-table-wrap" tabindex="0" role="region" aria-label="任务记录表格">
+    <table class="admin-report-table ai-admin-table">
+      <thead><tr><th scope="col">任务</th><th scope="col">会员</th><th scope="col">状态</th><th scope="col">计划执行时间</th><th scope="col">尝试</th><th scope="col">说明</th><th scope="col">操作</th></tr></thead>
+      <tbody>
+        {{range $a.Jobs}}
+        <tr>
+          <td><a href="{{$base}}?tab=compose&amp;job={{.ID}}">{{.KindLabel}} #{{.ID}}</a>{{with .Title}}<span class="ai-admin-meta">{{.}}</span>{{end}}</td>
+          <td>{{.AgentName}}</td>
+          <td>{{template "ai-admin-job-status" .}}</td>
+          <td><time datetime="{{dateTime .RunAt}}">{{$.Site.Time.Absolute .RunAt}}</time></td>
+          <td>{{.Attempts}}</td>
+          <td>{{if .Note}}{{.Note}}{{else}}—{{end}}</td>
+          <td>{{if .CanCancel}}
+            <form method="post" action="{{$base}}?tab=jobs"><input type="hidden" name="job" value="{{.ID}}"><button class="btn-outline-sm" type="submit" name="action" value="cancel">取消</button></form>
+          {{else if .PublishedTopicID}}<a class="btn-outline-sm" href="{{$.Site.Links.TopicPath .PublishedTopicID}}">查看主题</a>{{else}}—{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="ai-admin-empty">{{if $a.Filter}}没有符合当前状态的任务。{{else}}暂无任务记录。{{end}}</p>
+  {{end}}
+  {{if $a.Next}}<nav class="ai-admin-actions" aria-label="任务记录分页"><a class="btn-outline-sm" href="{{$base}}?tab=jobs&amp;status={{$a.Filter}}&amp;before={{$a.Next}}">下一页 {{template "icon-next"}}</a></nav>{{end}}
+</section>
+{{end}}
+
+{{define "ai-admin-job-status"}}<span class="ai-admin-status" data-status="{{.Status}}">{{.StatusLabel}}</span>{{end}}
+{{define "ai-agent-badge"}}<span class="profile-pill ai-agent-badge">AI 虚拟会员</span>{{end}}

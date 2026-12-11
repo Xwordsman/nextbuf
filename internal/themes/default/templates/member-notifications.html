@@ -1,0 +1,148 @@
+{{define "member-notifications"}}
+{{$notifications := .MemberSettings.Notifications}}
+<div class="member-account member-notifications">
+  {{if $notifications.Saved}}<p class="member-account-notice" role="status" data-setting-notice>通知设置已保存。</p>{{end}}
+  {{with $notifications.Notice}}<p class="member-account-notice" role="status">{{.}}</p>{{end}}
+
+  <div data-setting-group>
+  <section class="member-account-section notification-channels" aria-labelledby="notification-channels-title">
+    <h2 id="notification-channels-title">通知渠道</h2>
+    <p class="notification-section-note">先决定通知可以发到哪里，再在下面逐项选择。改动会自动保存。</p>
+    <div class="notification-channel-cards">
+      <article class="notification-channel-card">
+        <header class="notification-channel-heading">
+          <span class="notification-channel-icon notification-channel-icon-site">{{template "icon-bell"}}</span>
+          <span class="notification-channel-title"><strong>站内通知</strong><small>{{if $notifications.SiteEnabled}}已开启{{else}}仅安全提醒{{end}}</small></span>
+          <form method="post" action="/preferences/notifications" class="notification-channel-toggle" data-save-setting="site_enabled">
+            <input type="hidden" name="field" value="site_enabled">
+            <button class="profile-setting-switch" type="submit" name="value" value="{{not $notifications.SiteEnabled}}" role="switch" aria-checked="{{$notifications.SiteEnabled}}" aria-label="切换站内通知"></button>
+          </form>
+        </header>
+        <p>出现在顶栏的铃铛和通知页面。已开 {{$notifications.SiteCount}} 类。</p>
+      </article>
+
+      <article class="notification-channel-card">
+        <header class="notification-channel-heading">
+          <span class="notification-channel-icon notification-channel-icon-email"><span class="icon ti-mail" aria-hidden="true"></span></span>
+          <span class="notification-channel-title"><strong>邮箱通知</strong><small>{{if not $notifications.MailReady}}不可用{{else if $notifications.EmailEnabled}}已开启{{else}}仅安全提醒{{end}}</small></span>
+          <form method="post" action="/preferences/notifications" class="notification-channel-toggle" data-save-setting="email_enabled">
+            <input type="hidden" name="field" value="email_enabled">
+            <button class="profile-setting-switch" type="submit" name="value" value="{{not $notifications.EmailEnabled}}" role="switch" aria-checked="{{$notifications.EmailEnabled}}" aria-label="切换邮箱通知"{{if and (not $notifications.MailReady) (not $notifications.EmailEnabled)}} disabled{{end}}></button>
+          </form>
+        </header>
+        <p>{{if $notifications.Email}}{{$notifications.Email}}{{else}}尚未绑定邮箱{{end}} · {{if $notifications.EmailVerified}}已验证{{else}}未验证{{end}}。已开 {{$notifications.EmailCount}} 类。</p>
+        <div class="notification-channel-actions">
+          <a class="btn-outline-sm" href="/preferences?dialog=email">更换邮箱</a>
+          <form method="post" action="/preferences/notifications">
+            <button class="btn-outline-sm" name="field" value="test_email" type="submit"{{if not $notifications.MailReady}} disabled{{end}}>发送测试</button>
+          </form>
+        </div>
+        {{if not $notifications.MailReady}}<small class="notification-channel-hint">启用需要已验证邮箱、站点域名和 SMTP 服务。</small>{{end}}
+      </article>
+
+      <article class="notification-channel-card notification-channel-card-telegram">
+        <header class="notification-channel-heading">
+          <span class="notification-channel-icon notification-channel-icon-telegram">{{template "icon-share"}}</span>
+          <span class="notification-channel-title"><strong>Telegram 通知</strong><small>未接入</small></span>
+        </header>
+        <p>Telegram 绑定和投递暂未开放。</p>
+        <button class="btn-outline-sm" type="button" disabled>绑定 Telegram</button>
+      </article>
+    </div>
+  </section>
+
+  <section class="member-account-section notification-content" aria-labelledby="notification-content-title">
+    <h2 id="notification-content-title">通知内容</h2>
+    <p class="notification-section-note">每一类通知可以分别选择发送到哪些渠道。</p>
+    <div class="notification-matrix-wrap">
+      <div class="notification-matrix" role="table" aria-label="通知类型和发送渠道">
+        <div class="notification-matrix-header" role="row">
+          <span role="columnheader">通知类型</span>
+          <span role="columnheader" class="notification-column-heading">{{template "icon-bell"}}<strong>站内</strong><small>{{$notifications.SiteCount}} 类</small></span>
+          <span role="columnheader" class="notification-column-heading"><span class="icon ti-mail" aria-hidden="true"></span><strong>邮箱</strong><small>{{$notifications.EmailCount}} 类</small></span>
+          <span role="columnheader" class="notification-column-heading notification-column-disabled">{{template "icon-share"}}<strong>Telegram</strong><small>未绑定</small></span>
+        </div>
+        {{range $group := $notifications.Groups}}
+        <div class="notification-matrix-group" role="row"{{if eq $group.Label "节点"}} id="node-notifications"{{end}}><h3 role="cell" aria-colspan="4">{{$group.Label}}</h3></div>
+        {{range $row := $group.Rows}}
+        <div class="notification-matrix-row" role="row">
+          <div class="notification-matrix-label" role="rowheader"><strong>{{$row.Label}}</strong>{{if $row.Unavailable}}<small>暂未接入</small>{{else}}{{with $row.Hint}}<small>{{.}}</small>{{end}}{{end}}</div>
+          <div class="notification-matrix-cell" role="cell">
+            <form method="post" action="/preferences/notifications" data-save-setting="channel_{{$row.Key}}_site">
+              <input type="hidden" name="field" value="channel_{{$row.Key}}_site">
+              <button class="notification-checkbox" type="submit" name="value" value="{{not $row.Site}}" role="checkbox" aria-checked="{{$row.Site}}" aria-label="{{$row.Label}}，站内通知"{{if or $row.SiteLocked $row.Unavailable (not $notifications.SiteEnabled)}} disabled{{end}}>{{if $row.Site}}<span aria-hidden="true">✓</span>{{end}}</button>
+            </form>
+          </div>
+          <div class="notification-matrix-cell" role="cell">
+            <form method="post" action="/preferences/notifications" data-save-setting="channel_{{$row.Key}}_email">
+              <input type="hidden" name="field" value="channel_{{$row.Key}}_email">
+              <button class="notification-checkbox" type="submit" name="value" value="{{not $row.Email}}" role="checkbox" aria-checked="{{$row.Email}}" aria-label="{{$row.Label}}，邮箱通知"{{if or $row.EmailLocked $row.Unavailable (not $notifications.MailReady) (not $notifications.EmailEnabled)}} disabled{{end}}>{{if $row.Email}}<span aria-hidden="true">✓</span>{{end}}</button>
+            </form>
+          </div>
+          <div class="notification-matrix-cell" role="cell">
+            <button class="notification-checkbox" type="button" disabled aria-label="{{$row.Label}}，Telegram 暂未开放"></button>
+          </div>
+        </div>
+        {{end}}
+        {{end}}
+      </div>
+    </div>
+  </section>
+
+  <section class="member-account-section notification-delivery" aria-labelledby="notification-delivery-title">
+    <h2 id="notification-delivery-title">发送方式</h2>
+    <p class="notification-section-note">以下设置用于普通邮件通知。安全邮件会及时发送。</p>
+    <form method="post" action="/preferences/notifications" class="profile-switch-row" data-save-setting="quiet_hours">
+      <input type="hidden" name="field" value="quiet_hours">
+      <button class="member-account-row" type="submit" name="value" value="{{not $notifications.QuietHours}}" role="switch" aria-checked="{{$notifications.QuietHours}}">
+        <span class="member-account-label member-account-summary"><span>免打扰时段</span><small>{{$notifications.QuietStart}}–{{$notifications.QuietEnd}}（{{$notifications.Zone}}）内暂缓发送普通邮件。</small></span>
+        <span class="member-account-value"><span class="profile-setting-switch" aria-hidden="true"></span></span>
+      </button>
+    </form>
+    {{if $notifications.QuietHours}}
+    <form method="post" action="/preferences/notifications" class="member-account-row notification-quiet-schedule" data-save-setting="quiet_schedule">
+      <input type="hidden" name="field" value="quiet_schedule">
+      <span class="member-account-label">设置时段</span>
+      <span class="member-account-value">
+        <label><span class="sr-only">开始时间</span><input type="time" name="start" value="{{$notifications.QuietStart}}" required></label>
+        <label><span class="sr-only">结束时间</span><input type="time" name="end" value="{{$notifications.QuietEnd}}" required></label>
+        <button class="btn-outline-sm" type="submit">保存</button>
+      </span>
+    </form>
+    {{end}}
+    <form method="post" action="/preferences/notifications" class="profile-switch-row" data-save-setting="browse_suppress">
+      <input type="hidden" name="field" value="browse_suppress">
+      <button class="member-account-row" type="submit" name="value" value="{{not $notifications.BrowseSuppress}}" role="switch" aria-checked="{{$notifications.BrowseSuppress}}">
+        <span class="member-account-label member-account-summary"><span>已读通知不重复发送</span><small>发信前已读的站内通知会从邮件中略过。</small></span>
+        <span class="member-account-value"><span class="profile-setting-switch" aria-hidden="true"></span></span>
+      </button>
+    </form>
+    {{template "notification-segment" $notifications.EmailFrequency}}
+    {{template "notification-segment" $notifications.EmailDigest}}
+    <div class="member-account-row notification-placeholder-row">
+      <span class="member-account-label member-account-summary"><span>官方公告邮件</span><small>暂未接入公告发送。</small></span>
+      <span class="member-account-value"><span class="profile-setting-switch is-disabled" aria-hidden="true"></span></span>
+    </div>
+    <div class="member-account-row notification-placeholder-row">
+      <span class="member-account-label member-account-summary"><span>Telegram 消息显示内容预览</span><small>绑定 Telegram 后可以设置。</small></span>
+      <span class="member-account-value"><span class="profile-setting-switch is-disabled" aria-hidden="true"></span></span>
+    </div>
+    <form method="post" action="/preferences/notifications" class="notification-reset-form" data-save-setting="reset">
+      <input type="hidden" name="field" value="reset"><input type="hidden" name="value" value="true">
+      <button class="btn-outline-sm" type="submit">恢复默认设置</button>
+    </form>
+  </section>
+  </div>
+</div>
+{{end}}
+
+{{define "notification-segment"}}
+<div class="member-account-row notification-segment">
+  <span class="member-account-label member-account-summary"><span>{{.Label}}</span><small>{{if eq .Key "email_frequency"}}将同一时段的通知合并发出{{else}}发送近期热门主题{{end}}</small></span>
+  <form method="post" action="/preferences/notifications" class="notification-segment-options" aria-label="{{.Label}}" data-save-setting="{{.Key}}">
+    <input type="hidden" name="field" value="{{.Key}}">
+    {{$current := .Current}}
+    {{range .Options}}<button type="submit" name="value" value="{{.Value}}" aria-pressed="{{eq .Value $current}}">{{.Label}}</button>{{end}}
+  </form>
+</div>
+{{end}}

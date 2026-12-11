@@ -1,0 +1,174 @@
+{{define "post-enhance-title-card" -}}
+<span class="topic-enhancement-card" data-enhancement="{{.Kind}}">
+  <span class="topic-enhancement-name">{{.Label}}</span>
+  <span aria-hidden="true">·</span>
+  {{if .DrawAt}}<time datetime="{{dateTime .DrawAt}}">{{.Detail}}</time>{{else}}<span>{{.Detail}}</span>{{end}}
+</span>
+{{- end}}
+
+{{define "post-enhance-modes"}}
+{{if .Site.PostEnhanceEnabled}}
+{{$settings := .Site.PostEnhance}}{{$input := .TopicForm.Enhance}}{{$points := .Site.Points}}
+{{$bounty := and $settings.Bounty $points.Enabled}}{{$lottery := and $settings.Lottery $points.Enabled}}{{$redpacket := and $settings.Redpacket $points.Enabled}}
+<fieldset class="topic-modes">
+  <legend class="sr-only">发帖模式</legend>
+  <label class="topic-mode"><input class="sr-only" type="radio" name="enhance_kind" value=""{{if not $input.Kind}} checked{{end}}><span>{{template "icon-menu"}} 文字</span></label>
+  <label class="topic-mode"{{if not $bounty}} title="悬赏需在后台开启发帖增强的悬赏功能和积分"{{end}}><input class="sr-only" type="radio" name="enhance_kind" value="bounty"{{if not $bounty}} disabled{{else if eq $input.Kind "bounty"}} checked{{end}}><span>{{template "icon-hexagon"}} 悬赏</span></label>
+  <label class="topic-mode"{{if not $settings.Poll}} title="投票需在后台开启发帖增强的投票功能"{{end}}><input class="sr-only" type="radio" name="enhance_kind" value="poll"{{if not $settings.Poll}} disabled{{else if eq $input.Kind "poll"}} checked{{end}}><span>{{template "icon-pulse"}} 投票</span></label>
+  <label class="topic-mode"{{if not $lottery}} title="抽奖需在后台开启发帖增强的抽奖功能和积分"{{end}}><input class="sr-only" type="radio" name="enhance_kind" value="lottery"{{if not $lottery}} disabled{{else if eq $input.Kind "lottery"}} checked{{end}}><span>{{template "icon-cards"}} 抽奖</span></label>
+  <label class="topic-mode"{{if not $redpacket}} title="红包需在后台开启发帖增强的红包功能和积分"{{end}}><input class="sr-only" type="radio" name="enhance_kind" value="redpacket"{{if not $redpacket}} disabled{{else if eq $input.Kind "redpacket"}} checked{{end}}><span>{{template "icon-bookmark"}} 红包</span></label>
+</fieldset>
+{{end}}
+{{end}}
+
+{{define "post-enhance-fields"}}
+{{$settings := .Site.PostEnhance}}{{$input := .TopicForm.Enhance}}{{$points := .Site.Points}}
+{{$bounty := and $settings.Bounty $points.Enabled}}{{$lottery := and $settings.Lottery $points.Enabled}}{{$redpacket := and $settings.Redpacket $points.Enabled}}
+<p class="field-error" data-topic-error="enhancement" id="topic-enhancement-error" role="alert" tabindex="-1"{{if not (index .TopicForm.Errors "enhancement")}} hidden{{end}}>{{index .TopicForm.Errors "enhancement"}}</p>
+{{if .Site.PostEnhanceEnabled}}
+    {{if $settings.Poll}}<section class="topic-activity topic-poll" data-topic-activity="poll" data-poll-limit="{{$settings.MaxOptions}}" aria-labelledby="poll-options-label">
+      <div class="topic-poll-heading">
+        <h3 id="poll-options-label">投票选项</h3>
+        <span class="topic-poll-count" data-poll-count aria-live="polite" hidden></span>
+      </div>
+      <div class="form-field" data-poll-fallback>
+        <textarea id="poll-options" name="poll_options" rows="4" aria-labelledby="poll-options-label" aria-describedby="poll-options-help" placeholder="每行一个选项">
+{{$input.Options}}</textarea>
+        <p class="field-note" id="poll-options-help">每行一个选项，填写 2 至 {{$settings.MaxOptions}} 项。</p>
+      </div>
+      <div class="topic-poll-editor" data-poll-editor hidden>
+        <div class="topic-poll-rows" data-poll-rows></div>
+        <button class="btn-outline-sm topic-poll-add" type="button" data-poll-add>{{template "icon-plus"}} 添加选项</button>
+        <template data-poll-row>
+          <div class="form-field topic-poll-row">
+            <input type="text" autocomplete="off">
+            <button class="topic-poll-remove" type="button" data-poll-remove>{{template "icon-close"}}</button>
+          </div>
+        </template>
+      </div>
+      <div class="account-form">
+        <div class="form-field"><label for="poll-choices">最多可选项数</label><input id="poll-choices" name="poll_choices" type="number" min="1" max="{{$settings.MaxOptions}}" value="{{or $input.PollChoices "1"}}"></div>
+        <div class="form-field"><label for="poll-hours">投票时限（小时，0 为不限）</label><input id="poll-hours" name="poll_hours" type="number" min="0" max="2160" value="{{or $input.PollHours "0"}}"></div>
+        <div class="form-field"><label for="poll-results">结果可见性</label><select id="poll-results" name="poll_results"><option value="public">始终可见</option><option value="after-vote"{{if eq $input.PollResults "after-vote"}} selected{{end}}>投票后可见</option><option value="after-close"{{if eq $input.PollResults "after-close"}} selected{{end}}>截止后可见</option></select></div>
+      </div>
+    </section>{{end}}
+    {{if $bounty}}<section class="topic-activity" data-topic-activity="bounty" aria-label="悬赏设置">
+      <div class="form-field">
+        <label for="bounty-amount">悬赏{{$points.Name}}</label>
+        <p class="topic-bounty-hint" id="bounty-amount-hint">发布时冻结，采纳回复后发给回复者。当前可用 <strong>{{.User.PointBalance}}</strong> {{$points.Name}}，范围 {{$settings.BountyMin}}–{{$settings.BountyMax}}。</p>
+        <input id="bounty-amount" name="bounty_amount" type="number" min="{{$settings.BountyMin}}" max="{{$settings.BountyMax}}" value="{{or $input.BountyAmount $settings.BountyMin}}" aria-describedby="bounty-amount-hint">
+      </div>
+    </section>{{end}}
+    {{if $lottery}}<section class="topic-activity topic-lottery" data-topic-activity="lottery" data-lottery-prize-limit="{{$input.LotteryPrizeLimit}}" aria-labelledby="lottery-settings-title">
+      <div class="topic-poll-heading">
+        <h3 id="lottery-settings-title">抽奖设置</h3>
+        <p class="field-hint topic-lottery-fee">发起抽奖需支付 <strong>{{$settings.LotteryCost}} {{$points.Name}}</strong></p>
+      </div>
+      <div class="account-form">
+        <div class="topic-lottery-rules">
+          {{template "lottery-date-time" .}}
+          <fieldset class="topic-activity-choice topic-lottery-trust">
+            <legend>最低信任等级</legend>
+            <div class="topic-activity-options">
+              {{range $input.LotteryLevels}}<label><input class="sr-only" type="radio" name="lottery_min_trust" value="{{.}}"{{if eq . $input.LotteryLevel}} checked{{end}}><span>{{if .}}TL{{.}}{{else}}不限{{end}}</span></label>{{end}}
+            </div>
+          </fieldset>
+          <div class="form-field"><label for="lottery-min-people">最低参与人数</label><input id="lottery-min-people" name="lottery_min_people" type="number" min="1" max="{{$input.LotteryParticipantLimit}}" value="{{or $input.LotteryMinPeople "1"}}"></div>
+          <div class="form-field"><label for="lottery-max-people">最多参与人数</label><input id="lottery-max-people" name="lottery_max_people" type="number" min="1" max="{{$input.LotteryParticipantLimit}}" value="{{or $input.LotteryMaxPeople $input.LotteryParticipantLimit}}"></div>
+          <div class="form-field"><label for="lottery-min-tickets">每人最少买几张</label><input id="lottery-min-tickets" name="lottery_min_tickets" type="number" min="1" max="{{$input.LotteryTicketLimit}}" value="{{or $input.LotteryMinTickets "1"}}"></div>
+          <div class="form-field"><label for="lottery-max-tickets">每人最多买几张</label><input id="lottery-max-tickets" name="lottery_max_tickets" type="number" min="1" max="{{$input.LotteryTicketLimit}}" value="{{or $input.LotteryMaxTickets "10"}}"></div>
+        </div>
+        <fieldset class="topic-activity-choice topic-lottery-prizes">
+          <legend>奖项</legend>
+          <div class="topic-poll-rows" data-lottery-prizes>
+            {{range $input.PrizeRows}}{{template "lottery-prize-fields" .}}{{else}}{{template "lottery-prize-fields" ""}}{{end}}
+          </div>
+          <button class="btn-outline-sm topic-poll-add" type="button" data-lottery-add hidden>{{template "icon-plus"}} 添加奖项</button>
+          <template data-lottery-prize>{{template "lottery-prize-fields" ""}}</template>
+        </fieldset>
+      </div>
+    </section>{{end}}
+    {{if $redpacket}}<section class="topic-activity topic-packet" data-topic-activity="redpacket" aria-label="红包设置">
+      {{$random := or (not $input.PacketEntry) $input.PacketRandom}}
+      <div class="topic-packet-fields">
+        <div class="form-field">
+          <label for="packet-amount">红包总额（{{$points.Name}}）</label>
+          <p class="field-note" id="packet-amount-help">发布时全额冻结。当前可用 <strong>{{.User.PointBalance}}</strong> {{$points.Name}}。</p>
+          <input id="packet-amount" name="packet_amount" type="number" min="{{$settings.PacketMin}}" max="{{$settings.PacketMax}}" value="{{or $input.PacketAmount $settings.PacketMin}}" aria-describedby="packet-amount-help">
+        </div>
+        <div class="form-field">
+          <label for="packet-count">红包份数</label>
+          <p class="field-note" id="packet-count-help">每人限领 1 份，份数不能超过总额。</p>
+          <input id="packet-count" name="packet_count" type="number" min="1" max="{{$settings.PacketCountMax}}" value="{{or $input.PacketCount 1}}" aria-describedby="packet-count-help">
+        </div>
+        <fieldset class="topic-activity-choice" data-activity-choice aria-describedby="packet-entry-help">
+          <legend id="packet-entry-label">发放方式</legend>
+          {{template "activity-choice-trigger" "packet-entry"}}
+          <div class="topic-activity-options" id="packet-entry-options">
+            <label><input type="radio" name="packet_entry" value="reply"{{if and (ne $input.PacketEntry "draw") (ne $input.PacketEntry "click")}} checked{{end}}><span>回帖即领</span></label>
+            <label><input type="radio" name="packet_entry" value="draw"{{if eq $input.PacketEntry "draw"}} checked{{end}}><span>随机抽取</span></label>
+            {{if eq $input.PacketEntry "click"}}<label><input type="radio" name="packet_entry" value="click" checked><span>点击领取（旧草稿）</span></label>{{end}}
+          </div>
+          <p class="field-note" id="packet-entry-help">随机抽取在发布 {{$input.PacketDrawHours}} 小时后开奖。</p>
+        </fieldset>
+        <fieldset class="topic-activity-choice" data-activity-choice aria-describedby="packet-split-help">
+          <legend id="packet-split-label">金额分配</legend>
+          {{template "activity-choice-trigger" "packet-split"}}
+          <div class="topic-activity-options" id="packet-split-options">
+            <label><input type="radio" name="packet_split" value="random"{{if $random}} checked{{end}}><span>拼手气</span></label>
+            <label><input type="radio" name="packet_split" value="equal"{{if not $random}} checked{{end}}><span>平均分</span></label>
+          </div>
+          <p class="field-note" id="packet-split-help">拼手气红包发完后评选「手气最佳」。</p>
+        </fieldset>
+      </div>
+    </section>{{end}}
+{{end}}
+
+{{end}}
+
+{{define "lottery-prize-fields"}}
+<div class="topic-lottery-prize">
+  <label class="form-field"><span>奖项名称</span><input name="lottery_prize_name" placeholder="例如 一等奖" maxlength="120" value="{{with .}}{{.Name}}{{end}}"></label>
+  <label class="form-field"><span>奖品</span><input name="lottery_prize_reward" placeholder="填写奖品名称或说明" maxlength="120" value="{{with .}}{{.Reward}}{{end}}"></label>
+  <label class="form-field"><span>名额</span><input name="lottery_prize_quota" type="number" min="1" max="100" value="{{if .}}{{or .Quota "1"}}{{else}}1{{end}}"></label>
+  <button class="topic-poll-remove" type="button" data-lottery-remove aria-label="删除奖项" hidden>{{template "icon-close"}}</button>
+  <details class="topic-lottery-codes"{{if .}}{{if .Codes}} open{{end}}{{end}}>
+    <summary>添加兑奖码（选填）</summary>
+    <label class="form-field"><span class="sr-only">兑奖码</span><textarea name="lottery_prize_codes" rows="3" maxlength="20100" spellcheck="false" placeholder="每行一个兑奖码，数量须与名额一致">{{with .}}{{.Codes}}{{end}}</textarea></label>
+    <p class="field-hint">只有中奖者能在自己的中奖记录中查看分配给自己的码。</p>
+  </details>
+</div>
+{{end}}
+
+{{define "activity-choice-trigger"}}
+<button class="topic-activity-trigger" type="button" popovertarget="{{.}}-options" aria-controls="{{.}}-options" aria-expanded="false" aria-labelledby="{{.}}-label {{.}}-value" hidden><span id="{{.}}-value" data-activity-value></span>{{template "icon-chevron"}}</button>
+{{end}}
+
+{{define "post-enhancement"}}
+{{$kind := .Enhancement.Config.Kind}}
+{{if eq $kind "lottery"}}
+  {{template "lottery-detail" .}}
+{{else if eq $kind "redpacket"}}
+  {{template "redpacket-detail" .}}
+{{else if eq $kind "poll"}}
+  {{template "poll-detail" .}}
+{{else if eq $kind "bounty"}}
+  {{template "bounty-detail" .}}
+{{end}}
+{{end}}
+
+{{define "enhancement-wins"}}
+<section class="panel single-panel" aria-labelledby="enhancement-wins-title">
+  <h1 id="enhancement-wins-title">我的中奖记录</h1>
+  {{range .Enhancement.Wins}}<article><h2>{{.Name}}</h2><p>{{if .Title}}<a href="{{$.Site.Links.TopicPath .TopicID}}">{{.Title}}</a>{{else}}原主题当前不可访问{{end}}</p>{{with .Code}}<p class="post-body">兑奖码 <code>{{.}}</code></p>{{end}}</article>{{else}}<p class="field-hint">暂无中奖记录。</p>{{end}}
+  {{if .FeedPages}}<nav class="pagination" aria-label="中奖记录分页">{{range .FeedPages}}
+    {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+    {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+    {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}</nav>{{end}}
+</section>
+{{end}}
+
+{{define "enhancement-error"}}
+<section class="panel single-panel"><h1>{{.Title}}</h1>{{template "form-error" .Enhancement.Error}}<a class="btn-outline-sm" href="{{.Site.Links.TopicPath .Topic.ID}}">返回主题</a></section>
+{{end}}

@@ -1,0 +1,241 @@
+{{define "admin-user-list"}}
+{{$list := .AdminUsers}}
+<form class="filter-bar" method="get" action="{{.AdminUserPath}}" aria-label="筛选会员">
+  <div class="form-field filter-bar-search">
+    <label for="member-query">搜索会员</label>
+    <input id="member-query" type="search" name="q" value="{{$list.Query}}" maxlength="100" placeholder="UID、用户名或昵称">
+  </div>
+  <div class="form-field">
+    <label for="member-role">管理组</label>
+    <select id="member-role" name="role">
+      <option value="">全部管理组</option>
+      {{range $list.Roles}}<option value="{{.Value}}"{{if eq .Value $list.Role}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="member-trust">信任等级</label>
+    <select id="member-trust" name="trust">
+      <option value="">全部等级</option>
+      {{range $list.Levels}}<option value="{{.Value}}"{{if eq .Value $list.Trust}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="member-state">账号状态</label>
+    <select id="member-state" name="state">
+      <option value="">全部状态</option>
+      {{range $list.States}}<option value="{{.Value}}"{{if eq .Value $list.State}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="member-ip-field">IP 类型</label>
+    <select id="member-ip-field" name="ip_field">
+      {{range $list.IPFields}}<option value="{{.Value}}"{{if eq .Value $list.IPField}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="member-ip">IP 地址</label>
+    <input id="member-ip" name="ip" value="{{$list.IP}}" maxlength="45" placeholder="IPv4 或 IPv6" autocapitalize="off" spellcheck="false">
+  </div>
+  <div class="filter-bar-actions">
+    <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+    {{if or $list.Query $list.Role $list.Trust $list.State $list.IP}}<a class="btn-outline-sm" href="{{.AdminUserPath}}">重置</a>{{end}}
+  </div>
+</form>
+<p class="admin-topic-count">共 {{$list.Total}} 位会员</p>
+{{if $list.Items}}
+<div class="admin-node-table-wrap" role="region" aria-label="会员列表" tabindex="0">
+  <table class="admin-user-table">
+    <thead><tr>
+      <th scope="col">UID</th><th scope="col">会员</th><th scope="col">邮箱</th><th scope="col">管理组</th>
+      <th scope="col">信任等级</th><th scope="col">余额</th><th scope="col">状态</th><th scope="col">注册信息</th>
+      <th scope="col">最后登录</th><th scope="col">操作</th>
+    </tr></thead>
+    <tbody>
+      {{range $list.Items}}
+      <tr>
+        <th scope="row">{{template "member-uid" (memberUID .ID false)}}</th>
+        <td>
+          <div class="admin-user-identity">
+            {{template "member-avatar" (memberAvatar .Username .Name .Avatar 30 "" "")}}
+            <div><a href="{{$.Site.Links.UserPath .Username}}">{{.Name}}</a><div class="admin-topic-meta">@{{.Username}}</div></div>
+          </div>
+        </td>
+        <td class="admin-user-email">{{if .Email}}{{.Email}}{{else}}—{{end}}</td>
+        <td>{{template "admin-user-role" .}}</td>
+        <td>{{(index $list.Levels .Trust).Label}}{{if .TrustLocked}}<div class="admin-topic-meta">已锁定</div>{{end}}</td>
+        <td class="mono admin-user-balance">{{.Balance}} {{$.Site.Points.Name}}</td>
+        <td>{{template "admin-user-state" .}}</td>
+        <td class="admin-user-network">
+          <span class="mono">{{if .RegistrationIP}}{{.RegistrationIP}}{{else}}—{{end}}</span>
+          {{with .RegisteredAt}}<div class="admin-topic-meta"><time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time></div>{{end}}
+        </td>
+        <td class="admin-user-network">
+          <span class="mono">{{if .LastLoginIP}}{{.LastLoginIP}}{{else}}—{{end}}</span>
+          {{with .LastLoginAt}}<div class="admin-topic-meta"><time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time></div>{{end}}
+        </td>
+        <td><a class="btn-outline-sm" href="{{.EditPath}}{{$list.Back}}" aria-label="编辑会员 {{.Username}}">编辑</a></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}{{template "empty" "没有符合条件的会员"}}{{end}}
+{{if .FeedPages}}
+<nav class="pagination admin-topic-pages" aria-label="会员列表分页">
+  {{range .FeedPages}}
+    {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+    {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+    {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{define "admin-user-role"}}{{.GroupName}}{{end}}
+
+{{define "admin-user-state"}}
+<div class="admin-topic-state">
+  {{if .SuspendedUntil}}<span class="node-state">停权</span>{{end}}
+  {{if .SilencedUntil}}<span class="node-state">禁言</span>{{end}}
+  {{if not (or .SuspendedUntil .SilencedUntil)}}<span class="node-state" data-open="true">正常</span>{{end}}
+</div>
+{{end}}
+
+{{define "admin-user-edit"}}
+{{$form := .AdminUserEdit}}
+{{$member := $form.Member}}
+<div class="admin-user-edit-heading admin-user-identity">
+  {{template "member-avatar" (memberAvatar $member.Username $member.Name $member.Avatar 40 "" "")}}
+  <div><a href="{{.Site.Links.UserPath $member.Username}}">{{$member.Name}}</a>
+    <div class="admin-topic-meta">@{{$member.Username}} · {{template "member-uid" (memberUID $member.ID false)}} · {{template "admin-user-role" $member}}</div>
+  </div>
+</div>
+{{if $form.Saved}}<p class="settings-notice" role="status">会员资料已保存。</p>{{end}}
+{{with index $form.Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+<section class="settings-group admin-user-activity" aria-labelledby="member-activity-title">
+  <h2 id="member-activity-title">账号与阅读记录</h2>
+  <dl>
+    <div><dt>邮箱</dt><dd>{{if $member.Email}}{{$member.Email}}{{else}}—{{end}}</dd></div>
+    <div><dt>注册 IP</dt><dd class="mono">{{if $member.RegistrationIP}}{{$member.RegistrationIP}}{{else}}—{{end}}</dd></div>
+    <div><dt>注册时间</dt><dd>{{with $member.RegisteredAt}}<time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time>{{else}}—{{end}}</dd></div>
+    <div><dt>最后登录 IP</dt><dd class="mono">{{if $member.LastLoginIP}}{{$member.LastLoginIP}}{{else}}—{{end}}</dd></div>
+    <div><dt>最后登录时间</dt><dd>{{with $member.LastLoginAt}}<time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time>{{else}}—{{end}}</dd></div>
+    <div><dt>活跃天数</dt><dd>{{$member.VisitDays}} 天{{if $member.LastVisit}} · 最近 {{$member.LastVisit}}（UTC）{{end}}</dd></div>
+    <div><dt>访问主题</dt><dd>{{$member.TopicsRead}} 个</dd></div>
+    <div><dt>已读楼层</dt><dd>{{$member.PostsRead}} 层</dd></div>
+    <div><dt>阅读时长</dt><dd>{{$member.ReadingSecs}} 秒</dd></div>
+  </dl>
+</section>
+<form class="admin-settings admin-user-edit-form" method="post" action="{{$form.Action}}">
+  <input type="hidden" name="revision" value="{{$member.Revision}}">
+  <fieldset class="settings-group">
+    <legend>会员资料</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="member-name">昵称</label>
+        <input id="member-name" name="name" value="{{$form.Name}}" maxlength="60" aria-describedby="member-name-help{{if index $form.Errors `name`}} member-name-error{{end}}"{{if index $form.Errors `name`}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="member-name-help">留空时使用用户名。</p>
+        {{with index $form.Errors "name"}}<p class="form-error" id="member-name-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="member-title">公开头衔</label>
+        <input id="member-title" name="profile_title" value="{{$form.ProfileTitle}}" maxlength="40" placeholder="例如：创始会员" aria-describedby="member-title-help{{if index $form.Errors `profile_title`}} member-title-error{{end}}"{{if index $form.Errors `profile_title`}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="member-title-help">显示在个人主页和帖子详情页。清空并保存可移除头衔。</p>
+        {{with index $form.Errors "profile_title"}}<p class="form-error" id="member-title-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="member-edit-group">管理组</label>
+        <select id="member-edit-group" name="group_id"{{if not $form.CanChangeGroup}} disabled{{end}} aria-describedby="member-group-help{{if index $form.Errors `group_id`}} member-group-error{{end}}"{{if index $form.Errors `group_id`}} aria-invalid="true"{{end}}>
+          {{range $form.Groups}}<option value="{{.Value}}"{{if eq .Value $form.Group}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+        <p class="field-hint" id="member-group-help">{{if $form.CanChangeGroup}}改变管理组后，会员需要重新登录。{{else}}当前登录账号的管理组由其他超级管理员调整。{{end}}</p>
+        {{with index $form.Errors "group_id"}}<p class="form-error" id="member-group-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="member-edit-trust">信任等级</label>
+        <select id="member-edit-trust" name="trust"{{if index $form.Errors `trust`}} aria-invalid="true" aria-describedby="member-trust-error"{{end}}>
+          {{range $form.Levels}}<option value="{{.Value}}"{{if eq .Value $form.Trust}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+        {{with index $form.Errors "trust"}}<p class="form-error" id="member-trust-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="member-trust-mode">等级更新方式</label>
+        <select id="member-trust-mode" name="trust_mode" aria-describedby="member-trust-mode-help{{if index $form.Errors `trust_mode`}} member-trust-mode-error{{end}}"{{if index $form.Errors `trust_mode`}} aria-invalid="true"{{end}}>
+          <option value="automatic"{{if eq $form.TrustMode "automatic"}} selected{{end}}>自动评定</option>
+          <option value="locked"{{if eq $form.TrustMode "locked"}} selected{{end}}>锁定为所选等级</option>
+        </select>
+        <p class="field-hint" id="member-trust-mode-help">手动指定等级时请选择锁定。解除锁定会恢复最近一次自动获得的等级。</p>
+        {{with index $form.Errors "trust_mode"}}<p class="form-error" id="member-trust-mode-error">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>积分</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <h2 class="settings-row-title">当前余额</h2>
+        <p class="settings-static-value"><strong class="mono">{{$member.Balance}}</strong> {{.Site.Points.Name}}</p>
+      </div>
+      <div class="form-field">
+        <label for="member-point-delta">调整余额</label>
+        <input id="member-point-delta" name="point_delta" type="text" pattern="(?:\+|-)?[0-9]+" maxlength="20" value="{{$form.PointDelta}}" aria-describedby="member-point-help{{if index $form.Errors `point_delta`}} member-point-error{{end}}"{{if index $form.Errors `point_delta`}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="member-point-help">正数增加，负数扣减。最低余额为 0。</p>
+        {{with index $form.Errors "point_delta"}}<p class="form-error" id="member-point-error">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>账号与安全</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <h2 class="settings-row-title">当前状态</h2>
+        <div class="settings-static-value">
+          {{template "admin-user-state" $member}}
+          {{with $member.SilencedUntil}}<p class="field-hint">禁言至 {{$.Site.Time.Absolute .}}</p>{{end}}
+          {{with $member.SuspendedUntil}}<p class="field-hint">停权至 {{$.Site.Time.Absolute .}}</p>{{end}}
+        </div>
+      </div>
+      {{if $member.Admin}}<input type="hidden" name="penalty" value="keep">
+      {{else}}
+      <div class="form-field">
+        <label for="member-penalty">状态操作</label>
+        <select id="member-penalty" name="penalty" aria-describedby="member-penalty-help{{if index $form.Errors `penalty`}} member-penalty-error{{end}}"{{if index $form.Errors `penalty`}} aria-invalid="true"{{end}}>
+          <option value="keep"{{if eq $form.Penalty "keep"}} selected{{end}}>保持当前状态</option>
+          <option value="normal"{{if eq $form.Penalty "normal"}} selected{{end}}>恢复正常</option>
+          <option value="silence"{{if eq $form.Penalty "silence"}} selected{{end}}>禁言</option>
+          <option value="suspend"{{if eq $form.Penalty "suspend"}} selected{{end}}>停权</option>
+        </select>
+        <p class="field-hint" id="member-penalty-help">禁言限制发帖和回复。停权禁止登录，并立即结束已有会话。恢复正常会解除现行处罚。</p>
+        {{with index $form.Errors "penalty"}}<p class="form-error" id="member-penalty-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="member-penalty-days">处罚天数</label>
+        <input id="member-penalty-days" name="days" type="number" min="1" max="3650" step="1" value="{{$form.Days}}" aria-describedby="member-days-help{{if index $form.Errors `days`}} member-days-error{{end}}"{{if index $form.Errors `days`}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="member-days-help">执行新的禁言或停权时填写。进行中的同类处罚沿用原到期时间。</p>
+        {{with index $form.Errors "days"}}<p class="form-error" id="member-days-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="member-penalty-public-note">公示说明（选填）</label>
+        <input id="member-penalty-public-note" name="penalty_public_note" maxlength="200" value="{{$form.PenaltyPublicNote}}" aria-describedby="member-penalty-note-help{{if index $form.Errors `penalty_public_note`}} member-penalty-note-error{{end}}"{{if index $form.Errors `penalty_public_note`}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="member-penalty-note-help">仅在创建处罚时保存，最多 200 字。启用小黑屋后，能查看公示的用户也能看到此说明。</p>
+        {{with index $form.Errors "penalty_public_note"}}<p class="form-error" id="member-penalty-note-error">{{.}}</p>{{end}}
+      </div>
+      {{end}}
+      {{if $form.CanReset}}
+      <div class="form-field">
+        <label for="member-new-secret">重置登录密码</label>
+        <input id="member-new-secret" name="password" type="password" autocomplete="new-password" aria-describedby="member-secret-help{{if index $form.Errors `password`}} member-secret-error{{end}}"{{if index $form.Errors `password`}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="member-secret-help">留空可保持现有密码。新密码至少 12 个字符，保存后该账号需重新登录。</p>
+        {{with index $form.Errors "password"}}<p class="form-error" id="member-secret-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="member-confirm-secret">确认新密码</label>
+        <input id="member-confirm-secret" name="confirm_password" type="password" autocomplete="new-password"{{if index $form.Errors `confirm_password`}} aria-invalid="true" aria-describedby="member-confirm-secret-error"{{end}}>
+        {{with index $form.Errors "confirm_password"}}<p class="form-error" id="member-confirm-secret-error">{{.}}</p>{{end}}
+      </div>
+      {{end}}
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存会员修改</button></div>
+</form>
+{{end}}

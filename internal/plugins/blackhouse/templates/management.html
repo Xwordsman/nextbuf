@@ -1,0 +1,67 @@
+{{define "blackhouse-management-page"}}
+<section class="panel single-panel blackhouse-management-page" aria-labelledby="blackhouse-management-title">
+  <h1 id="blackhouse-management-title">小黑屋处罚</h1>
+  {{template "blackhouse-management-form" .}}
+</section>
+{{end}}
+
+{{define "blackhouse-management-dialog"}}
+<dialog class="member-account-dialog blackhouse-dialog" aria-labelledby="blackhouse-dialog-title" data-blackhouse-dialog>
+  <header class="thread-report-heading">
+    <h2 id="blackhouse-dialog-title">小黑屋处罚</h2>
+    <form method="dialog"><button class="reply-action" aria-label="关闭">{{template "icon-close"}}</button></form>
+  </header>
+  <p data-blackhouse-status role="status" hidden></p>
+  <div data-blackhouse-panel></div>
+</dialog>
+{{end}}
+
+{{define "blackhouse-management-form"}}
+{{$form := .BlackhouseManagement}}
+<div data-blackhouse-form>
+  <p class="blackhouse-member"><a href="{{$form.ProfileURL}}">{{$form.Name}} <span>@{{$form.Username}}</span></a></p>
+  {{if $form.Active}}
+  <section class="blackhouse-active" aria-label="当前处罚">
+    <ul>
+      {{range $form.Active}}
+      <li><strong>{{.Label}}</strong><span>{{if .Permanent}}永久{{else}}至 <time datetime="{{dateTime .Ends}}">{{$.Site.Time.Absolute .Ends}}</time>{{end}}</span>{{with .Note}}<span class="blackhouse-active-note">{{.}}</span>{{end}}</li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+  {{with $form.Error}}<p class="form-error" role="alert" tabindex="-1">{{.}}</p>{{end}}
+  <form class="blackhouse-action-form" method="post" action="{{$form.Action}}{{if $form.Dialog}}?dialog=1{{end}}">
+    <input type="hidden" name="request_key" value="{{$form.RequestKey}}">
+    <label class="form-field">处罚类型
+      <select name="kind" aria-describedby="blackhouse-scope-hint">
+        <option value="silence"{{if eq $form.Kind "silence"}} selected{{end}}>禁言</option>
+        <option value="suspend"{{if eq $form.Kind "suspend"}} selected{{end}}>禁止访问</option>
+      </select>
+    </label>
+    <p id="blackhouse-scope-hint" class="field-hint">禁言限制发帖和回复。禁止访问会结束该账号的现有会话，并阻止该账号登录。</p>
+    <fieldset class="blackhouse-duration">
+      <legend>处罚期限</legend>
+      <div class="blackhouse-duration-options">
+        <label><input type="radio" name="duration" value="days"{{if not (or (eq $form.Duration "deadline") (eq $form.Duration "forever"))}} checked{{end}}> 按天数</label>
+        <label><input type="radio" name="duration" value="deadline"{{if eq $form.Duration "deadline"}} checked{{end}}> 指定时间</label>
+        <label><input type="radio" name="duration" value="forever"{{if eq $form.Duration "forever"}} checked{{end}}> 永久</label>
+      </div>
+      <label class="form-field blackhouse-duration-days">天数 <input type="number" name="days" value="{{$form.Days}}" inputmode="numeric"></label>
+      <label class="form-field blackhouse-duration-deadline">截止时间（{{.Site.Time.Zone}}） <input type="datetime-local" name="deadline" value="{{$form.Deadline}}"></label>
+    </fieldset>
+    <label class="form-field">公示说明 <input name="note" maxlength="200" value="{{$form.Note}}" placeholder="{{or .Site.Blackhouse.DefaultNote "选填"}}"></label>
+    {{if $form.Active}}<p class="field-hint">执行新处罚会替换当前处罚。</p>{{end}}
+    <div class="blackhouse-actions">
+      {{if $form.Dialog}}<button type="button" class="button" data-blackhouse-close>取消</button>
+      {{else}}<a class="button" href="{{$form.ProfileURL}}">返回个人主页</a>{{end}}
+      <button class="button button-primary" type="submit" name="action" value="apply">{{if $form.Active}}更新处罚{{else}}执行处罚{{end}}</button>
+    </div>
+  </form>
+  {{if $form.Active}}
+  <form class="blackhouse-revoke-form" method="post" action="{{$form.Action}}{{if $form.Dialog}}?dialog=1{{end}}">
+    <label class="form-field">解除说明（仅后台可见） <input name="note" maxlength="200" value="{{$form.RevokeNote}}" placeholder="选填"></label>
+    <button class="button" type="submit" name="action" value="revoke">解除当前处罚</button>
+  </form>
+  {{end}}
+</div>
+{{end}}

@@ -1,0 +1,105 @@
+name: Build and release NextBuf
+
+on:
+  push:
+    branches: [main, 'release/**']
+    tags: ['v[0-9]*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    env:
+      NEXTBUF_IMAGE: nextbuf:ci
+      COMPOSE_PROJECT_NAME: nextbuf-ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test Go packages
+        run: go test ./...
+      - name: Build the container
+        run: docker build -t "$NEXTBUF_IMAGE" .
+      - name: Verify installation and container recreation
+        run: |
+          echo "NEXTBUF_DB_PASSWORD=$(openssl rand -hex 24)" > .env
+          docker compose up -d --wait --wait-timeout 120
+          docker compose exec -T nextbuf sh -ec 'test "$(id -u)" != 0 && touch /app/uploads/.ci-volume /app/data/.ci-volume'
+
+          site_url=http://127.0.0.1:8223
+          installer_status=$(curl --silent --show-error --output /tmp/nextbuf-setup.html \
+            --write-out '%{http_code}' --location "$site_url/")
+          test "$installer_status" = 200
+          grep -F '安装 NextBuf' /tmp/nextbuf-setup.html
+          setup_pass=$(openssl rand -hex 24)
+          setup_status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --data-urlencode 'site_name=NextBuf CI' --data-urlencode 'username=nextbuf_ci' \
+            --data-urlencode "password=$setup_pass" --data-urlencode "confirm_password=$setup_pass" \
+            "$site_url/setup")
+          test "$setup_status" = 303
+          docker compose up -d --no-deps --force-recreate --wait --wait-timeout 120 nextbuf
+          docker compose exec -T nextbuf sh -ec 'test -f /app/uploads/.ci-volume && test -f /app/data/.ci-volume'
+          curl --fail --silent --show-error "$site_url/" --output /tmp/nextbuf-home.html
+          grep -Fq 'NextBuf CI' /tmp/nextbuf-home.html
+          grep -Fq 'Powered by <a href="https://github.com/Xwordsman/nextbuf">NextBuf</a>' /tmp/nextbuf-home.html
+          curl --fail --silent --show-error "$site_url/go/general" --output /tmp/nextbuf-node.html
+          grep -Fq '综合讨论' /tmp/nextbuf-node.html
+      - name: Verify public reading and pagination without JavaScript
+        run: |
+          docker compose run --rm --no-deps nextbuf seed
+          site_url=http://127.0.0.1:8223
+          curl --fail --silent --show-error "$site_url/" --output /tmp/nextbuf-list.html
+          next_page=$(sed -nE 's/.*href="([^"]+)" rel="next">下一页<.*/\1/p' /tmp/nextbuf-list.html)
+          test -n "$next_page"
+          curl --fail --silent --show-error "$site_url$next_page" --output /tmp/nextbuf-page-two.html
+          grep -Fq 'aria-current="page" aria-label="第 2 页"' /tmp/nextbuf-page-two.html
+          topic_id=$(docker compose exec -T db psql -U nextbuf -d nextbuf -Atc \
+            "SELECT id FROM topics WHERE slug = 'start-a-forum'")
+          test -n "$topic_id"
+          curl --fail --silent --show-error "$site_url/t/$topic_id" --output /tmp/nextbuf-topic.html
+          grep -Fq '我正在从零做一个小型社区。' /tmp/nextbuf-topic.html
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Remove the test stack
+        if: always()
+        run: docker compose down --volumes
+
+  publish:
+    name: Publish to GHCR
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'Xwordsman/nextbuf'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and push the versioned image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo 'Expected a version tag such as v2.0.0 or v2.0.0-rc.1' >&2
+            exit 1
+          fi
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_REF_NAME"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use --driver docker-container
+          docker buildx build --platform linux/amd64,linux/arm64 --tag "$image" \
+            --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --push .
+          docker buildx imagetools inspect "$image"

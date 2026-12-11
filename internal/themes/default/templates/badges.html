@@ -1,0 +1,75 @@
+{{define "badge-emblem"}}
+<span class="badge-emblem" data-grade="{{.Grade}}" aria-hidden="true"><span class="icon ti-{{.Icon}}"></span></span>
+{{end}}
+
+{{define "badge-catalog"}}
+<section class="badge-page badge-catalog" aria-labelledby="badge-catalog-title">
+  <header class="badge-catalog-heading">
+    <div class="badge-catalog-title">
+      <span class="badge-page-icon" aria-hidden="true"><span class="icon ti-award"></span></span>
+      <h1 id="badge-catalog-title">社区徽章</h1>
+    </div>
+    {{if .User.ID}}<a class="btn-outline-sm" href="{{.Site.Links.UserPath .User.Username}}#profile-badges">我的徽章</a>{{end}}
+  </header>
+  {{range .BadgeCategories}}
+  <section class="badge-catalog-group" aria-labelledby="badge-category-{{.Name}}">
+    <h2 id="badge-category-{{.Name}}">{{.Name}}</h2>
+    <ul class="badge-grid" role="list">
+      {{range .Items}}
+      <li>
+        <a class="badge-card" href="{{$.Site.Links.BadgePath .ID}}">
+          {{template "badge-emblem" .}}
+          <span class="badge-card-text">
+            <strong>{{.Name}}</strong>
+            <span class="badge-description">{{.Description}}</span>
+            <small>{{.GradeLabel}} · {{.Holders}} 人获得</small>
+          </span>
+        </a>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{else}}<p class="badge-empty">暂无可获得的徽章。</p>{{end}}
+</section>
+{{end}}
+
+{{define "badge-detail"}}
+{{$b := .Badge}}
+<div class="badge-page badge-detail">
+  <section aria-labelledby="badge-detail-title">
+    <a class="badge-back-link" href="{{.Site.Links.BadgeCatalogPath}}">{{template "icon-prev"}} 社区徽章</a>
+    <header class="badge-detail-header">
+      {{template "badge-emblem" $b}}
+      <div class="badge-detail-text">
+        <p class="badge-detail-meta">{{$b.Category}} · {{$b.GradeLabel}}{{if $b.Repeatable}} · 可重复获得{{end}}</p>
+        <h1 id="badge-detail-title">{{$b.Name}}</h1>
+        {{with $b.Description}}<p class="badge-detail-description">{{.}}</p>{{end}}
+        {{if $b.TitleStyle}}<p class="badge-description">获得后可设为公开头衔。</p>{{end}}
+      </div>
+    </header>
+  </section>
+  <section class="badge-records" aria-labelledby="badge-records-title">
+    <header class="badge-records-heading">
+      <h2 id="badge-records-title">获得记录</h2>
+      <span class="badge-description">{{$b.Holders}} 人获得 · 共 {{$b.AwardCount}} 次</span>
+    </header>
+    {{if .BadgeGrants}}
+    <ul class="badge-profile-list" role="list">
+      {{range .BadgeGrants}}
+      <li class="badge-profile-row">
+        <a class="badge-profile-link" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+          {{template "member-avatar" (memberAvatar .Username .Name .Avatar 36 "" "")}}
+          <span><strong>{{.Name}}</strong><span class="badge-description">@{{.Username}}</span></span>
+        </a>
+        <div class="badge-award-meta">
+          <time datetime="{{dateTime .GrantedAt}}" title="{{$.Site.Time.Absolute .GrantedAt}}">{{$.Site.Time.Display .GrantedAt}}</time>
+          {{if .TopicID}}<a href="{{$.Site.Links.ReplyLocation .TopicID .Position}}">查看获奖帖子</a>{{end}}
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}<p class="badge-empty">{{if .Links.First}}此页暂无记录。{{else}}暂无获得记录。{{end}}</p>{{end}}
+    {{template "pagination" .Links}}
+  </section>
+</div>
+{{end}}

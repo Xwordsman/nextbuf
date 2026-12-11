@@ -1,0 +1,106 @@
+{{define "admin-badge-list"}}
+{{$badgeCategory := .AdminBadge.Category}}
+{{with .AdminBadge}}
+{{if eq .Notice "review"}}<p class="settings-notice" role="status">已安排全站补发检查。</p>{{else if eq .Notice "deleted"}}<p class="settings-notice" role="status">徽章已删除。</p>{{end}}
+<div class="admin-badge-toolbar">
+  <form class="filter-bar" method="get" action="/admin/users/badges" aria-label="筛选徽章">
+    <div class="form-field filter-bar-search"><label for="badge-search">搜索</label><input id="badge-search" type="search" name="q" maxlength="64" placeholder="徽章名称或说明" value="{{.Query}}"></div>
+    <div class="form-field"><label for="badge-category-filter">分类</label><select id="badge-category-filter" name="category"><option value="">全部分类</option>{{range .Categories}}<option value="{{.}}"{{if eq . $badgeCategory}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+    <div class="form-field"><label for="badge-status-filter">状态</label><select id="badge-status-filter" name="status">
+      <option value="">全部状态</option><option value="enabled"{{if eq .Status "enabled"}} selected{{end}}>已启用</option><option value="disabled"{{if eq .Status "disabled"}} selected{{end}}>已停用</option><option value="unavailable"{{if eq .Status "unavailable"}} selected{{end}}>旧站规则待接入</option>
+    </select></div>
+    <div class="filter-bar-actions">
+      <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+      {{if or .Query .Status .Category}}<a class="btn-outline-sm" href="/admin/users/badges">重置</a>{{end}}
+    </div>
+  </form>
+  <form class="admin-badge-review" method="post" action="/admin/users/badges/review">
+    <a class="btn-outline-sm" href="{{$.Site.Links.BadgeCatalogPath}}">查看前台</a><button class="btn-outline-sm" type="submit"{{if .ScanRunning}} disabled{{end}}>{{if .ScanRunning}}正在检查{{else}}补发检查{{end}}</button>
+  </form>
+</div>
+{{if .Items}}
+<div class="admin-node-table-wrap" role="region" aria-label="徽章列表" tabindex="0">
+  <table class="admin-user-table admin-badge-table">
+    <thead><tr><th scope="col">徽章</th><th scope="col">分类 / 级别</th><th scope="col">授予规则</th><th scope="col">状态</th><th scope="col">获得人数</th><th scope="col">操作</th></tr></thead>
+    <tbody>
+      {{range .Items}}
+      <tr>
+        <th scope="row"><a href="{{.AdminURL}}" class="badge-profile-link">{{template "badge-emblem" .}}<span>{{.Name}}<span class="admin-topic-meta">{{.Description}}</span></span></a></th>
+        <td>{{.Category}}<span class="admin-topic-meta">{{.GradeLabel}}</span></td>
+        <td>{{.RuleLabel}}{{if .Repeatable}}<span class="admin-topic-meta">可重复获得</span>{{end}}</td>
+        <td><span class="node-state" data-open="{{.Enabled}}">{{if .Enabled}}已启用{{else}}已停用{{end}}</span></td>
+        <td class="mono">{{.Holders}} 人{{if ne .Holders .AwardCount}}<span class="admin-topic-meta">{{.AwardCount}} 次</span>{{end}}</td>
+        <td><div class="admin-node-row-actions"><a class="btn-outline-sm" href="{{.AdminBase}}/edit" aria-label="编辑 {{.Name}}">编辑</a><a class="btn-outline-sm" href="{{.AdminURL}}" aria-label="查看 {{.Name}} 的授予记录">记录</a></div></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}{{template "empty" "没有符合条件的徽章"}}{{end}}
+{{end}}
+
+{{end}}
+
+{{define "admin-badge-form"}}
+{{$b := .Badge}}
+{{template "form-error" .Error}}
+<form class="admin-settings" method="post" action="{{if $b.ID}}{{$b.AdminBase}}/edit{{else}}/admin/users/badges/new{{end}}">
+  <input type="hidden" name="revision" value="{{$b.Revision}}">
+  <fieldset class="settings-group" aria-labelledby="admin-page-title">
+    <div class="settings-fields">
+      <div class="form-field"><label for="badge-name">徽章名称</label><input id="badge-name" name="name" value="{{$b.Name}}" maxlength="64" required></div>
+      <div class="form-field"><label for="badge-description">获得条件说明</label><textarea id="badge-description" name="description" rows="3" maxlength="255" required>{{$b.Description}}</textarea></div>
+      <div class="form-field"><label for="badge-category">分类</label><select id="badge-category" name="category">{{range .Categories}}<option{{if eq . $b.Category}} selected{{end}}>{{.}}</option>{{end}}</select></div>
+      <div class="form-field"><label for="badge-grade">级别</label><select id="badge-grade" name="grade">{{range .Grades}}<option value="{{.Value}}"{{if eq .Value $b.Grade}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+      <div class="form-field"><label for="badge-icon">图标</label><select id="badge-icon" name="icon">{{range .Icons}}<option value="{{.Value}}"{{if eq .Value $b.Icon}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+      <div class="form-field"><label for="badge-title-style">公开头衔</label><select id="badge-title-style" name="title_style">{{range .Styles}}<option value="{{.Value}}"{{if eq .Value $b.TitleStyle}} selected{{end}}>{{.Label}}</option>{{end}}</select><p class="field-hint">允许作为头衔时，获得者可在个人主页选用。</p></div>
+      <div class="form-field"><label for="badge-rule">授予规则</label><select id="badge-rule" name="rule">
+        {{if eq $b.Rule "unavailable"}}<option value="unavailable" selected>旧站规则待接入</option>{{end}}
+        {{range .Rules}}<option value="{{.Key}}"{{if eq .Key $b.Rule}} selected{{end}}>{{.Label}}{{if .Threshold}}（{{.Threshold}}{{if .Secondary}} / {{.Secondary}}{{end}}）{{end}}</option>{{end}}
+      </select><p class="field-hint">启用自动规则后，系统会按新规则检查已有会员及新活动。</p></div>
+      <div class="form-field"><label for="badge-threshold">主要阈值</label><input id="badge-threshold" type="number" name="threshold" min="0" max="1000000" value="{{$b.Threshold}}"><p class="field-hint">填写规则括号中的第一项数值。规则无阈值时可填 0。</p></div>
+      <div class="form-field"><label for="badge-secondary">第二阈值</label><input id="badge-secondary" type="number" name="secondary_threshold" min="0" max="1000000" value="{{$b.SecondaryThreshold}}"><p class="field-hint">规则括号中有第二项时填写。</p></div>
+      <div class="form-field"><label for="badge-repeat">可重复获得</label><select id="badge-repeat" name="repeatable"><option value="0">每位会员一次</option><option value="1"{{if $b.Repeatable}} selected{{end}}>允许重复获得</option></select><p class="field-hint">适用于人工授予、单篇获赞、社区精选和周年规则。</p></div>
+      <div class="form-field"><label for="badge-order">显示顺序</label><input id="badge-order" type="number" name="sort_order" min="0" max="9999" required value="{{$b.SortOrder}}"><p class="field-hint">数字越小越靠前。</p></div>
+      <div class="form-field"><label for="badge-enabled">状态</label><select id="badge-enabled" name="enabled"><option value="1"{{if $b.Enabled}} selected{{end}}>启用</option><option value="0"{{if not $b.Enabled}} selected{{end}}>停用</option></select><p class="field-hint">停用后暂停授予，并从前台隐藏。授予历史保留。</p></div>
+    </div>
+  </fieldset>
+  <div class="settings-actions admin-node-form-actions"><a class="btn-outline-sm" href="{{if $b.ID}}{{$b.AdminURL}}{{else}}/admin/users/badges{{end}}">取消</a><button class="button button-primary" type="submit">保存徽章</button></div>
+</form>
+{{end}}
+
+{{define "admin-badge-awards"}}
+{{$data := .AdminBadge}}{{$b := $data.Badge}}
+{{if eq $data.Notice "saved"}}<p class="settings-notice" role="status">徽章已保存。</p>{{else if eq $data.Notice "granted"}}<p class="settings-notice" role="status">徽章已授予。</p>{{else if eq $data.Notice "revoked"}}<p class="settings-notice" role="status">徽章已撤销。</p>{{else if eq $data.Notice "retained"}}<p class="settings-notice" role="status">内置徽章和有授予历史的徽章可停用。</p>{{end}}
+{{template "form-error" $data.Error}}
+<header class="badge-detail-heading">{{template "badge-emblem" $b}}<div><p>{{$b.Description}}</p><p class="badge-description">{{$b.Category}} · {{$b.GradeLabel}} · {{$b.RuleLabel}} · {{$b.Holders}} 人获得，共 {{$b.AwardCount}} 次</p></div></header>
+<div class="admin-node-row-actions badge-admin-actions"><a class="btn-outline-sm" href="{{$b.AdminBase}}/edit">编辑徽章</a>{{if $b.Enabled}}<a class="btn-outline-sm" href="{{.Site.Links.BadgePath $b.ID}}">查看前台</a>{{end}}</div>
+{{if $b.Enabled}}
+<details class="badge-admin-disclosure"{{if $data.Error}} open{{end}}>
+  <summary>人工授予</summary>
+  <form class="admin-badge-grant" method="post" action="{{$b.AdminBase}}/grant">
+    <input type="hidden" name="request_key" value="{{$data.Key}}">
+    <div class="form-field"><label for="badge-recipient">用户名</label><input id="badge-recipient" name="username" maxlength="50" required value="{{$data.Username}}" placeholder="输入会员的 @ 用户名，不含 @"></div>
+    <div class="form-field"><label for="badge-grant-reason">授予说明（选填）</label><input id="badge-grant-reason" name="reason" maxlength="250" value="{{$data.Reason}}"></div>
+    <button class="button button-primary" type="submit">授予徽章</button>
+  </form>
+</details>
+{{end}}
+<h2 class="badge-awards-heading">授予历史</h2>
+{{if .BadgeGrants}}
+<div class="admin-node-table-wrap" role="region" aria-label="徽章授予历史" tabindex="0"><table class="admin-user-table admin-badge-table">
+  <thead><tr><th scope="col">会员</th><th scope="col">授予时间</th><th scope="col">来源</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+  <tbody>{{range .BadgeGrants}}
+  <tr><th scope="row"><a class="badge-profile-link" href="{{$.Site.Links.UserPath .Username}}">{{template "member-avatar" (memberAvatar .Username .Name .Avatar 32 "" "")}}<span>{{.Name}}<span class="admin-topic-meta">@{{.Username}}</span></span></a></th>
+    <td><time datetime="{{dateTime .GrantedAt}}">{{$.Site.Time.Absolute .GrantedAt}}</time></td>
+    <td>{{if .Automatic}}自动授予{{else}}人工授予{{with .Operator}} · @{{.}}{{end}}{{end}}{{with .Reason}}<span class="admin-topic-meta">{{.}}</span>{{end}}{{if .TopicID}}<a class="point-settings-link" href="{{$.Site.Links.ReplyLocation .TopicID .Position}}">查看获奖帖子</a>{{end}}</td>
+    <td>{{if .RevokedAt}}已撤销{{with .Revoker}} · @{{.}}{{end}}<span class="admin-topic-meta">{{$.Site.Time.Absolute .RevokedAt}}</span><span class="admin-topic-meta">{{.RevokeReason}}</span>{{else}}有效{{end}}</td>
+    <td>{{if not .RevokedAt}}<details class="badge-revoke"><summary>撤销</summary><form method="post" action="{{$b.AdminBase}}/revoke"><input type="hidden" name="grant_id" value="{{.ID}}"><div class="form-field"><label for="revoke-{{.ID}}">撤销原因</label><input id="revoke-{{.ID}}" name="reason" maxlength="250" required></div><button type="submit" class="btn-outline-sm">确认撤销</button></form></details>{{else}}—{{end}}</td>
+  </tr>{{end}}</tbody>
+</table></div>
+{{else}}<p class="badge-description">暂无授予记录。</p>{{end}}
+{{template "pagination" .Links}}
+{{if and (not $b.Builtin) (not $b.AwardCount) (not .BadgeGrants) (not .Links.First)}}
+<details class="badge-admin-disclosure"><summary>删除徽章</summary><form method="post" action="{{$b.AdminBase}}/delete"><p class="field-hint">删除后无法恢复。</p><button type="submit" name="confirm" value="1" class="btn-outline-sm">确认删除</button></form></details>
+{{end}}
+{{end}}

@@ -1,0 +1,112 @@
+{{define "tip-action"}}
+<a class="reply-action" href="{{.}}" aria-label="打赏" title="打赏" data-tip-open>{{template "icon-coin"}}</a>
+{{end}}
+
+{{define "tip-total"}}
+<span class="tip-total" data-tip-total="{{.Position}}"{{if not .Amount}} hidden{{end}}>{{if .Amount}}{{template "icon-coin"}}<span>获打赏 {{.Amount}} {{.Currency}}</span>{{end}}</span>
+{{end}}
+
+{{define "tip"}}
+<section class="panel single-panel" aria-labelledby="tip-title">
+  <h1 id="tip-title">打赏 {{.Tip.Target.Recipient}}</h1>
+  <p><a href="{{.Tip.PostURL}}">{{.Tip.Target.Title}} · #{{.Tip.Target.Position}}</a></p>
+  {{template "tip-form" .}}
+</section>
+{{end}}
+
+{{define "tip-dialog"}}
+<dialog class="member-account-dialog tip-dialog" id="tip-dialog" aria-labelledby="tip-dialog-title">
+  <header class="thread-report-heading">
+    <h2 id="tip-dialog-title">打赏</h2>
+    <button class="reply-action" type="button" aria-label="关闭" data-tip-close autofocus>{{template "icon-close"}}</button>
+  </header>
+  <p class="tip-status" role="status" data-tip-status></p>
+  <div data-tip-outlet></div>
+</dialog>
+{{end}}
+
+{{define "tip-fragment"}}
+{{with .Tip.Notice}}<div data-tip-result data-balance="{{$.User.PointBalance}}">{{.}}</div>
+{{template "tip-total" ($.Tip.Badge $.Tip.Target.Position $.Site.Points.Name)}}
+{{else}}{{template "tip-form" .}}{{end}}
+{{end}}
+
+{{define "tip-form"}}
+{{$tip := .Tip}}
+<form method="post" action="{{$tip.ActionURL}}" class="{{if $tip.Dialog}}tip-form{{else}}admin-settings{{end}}" data-tip-form>
+    {{if $tip.Dialog}}<p class="tip-recipient">打赏给 <strong>{{$tip.Target.Recipient}}</strong> · #{{$tip.Target.Position}}</p>{{end}}
+    {{with $tip.Error}}<p class="form-error" role="alert" tabindex="-1" data-tip-error>{{.}}</p>{{end}}
+    <input type="hidden" name="request_key" value="{{$tip.Input.Key}}">
+    <input type="hidden" name="fee_percent" value="{{$tip.Input.FeePercent}}">
+    <fieldset class="tip-fields">
+    <div class="form-field">
+      <label for="tip-amount">金额（{{.Site.Points.Name}}）</label>
+      <input type="number" id="tip-amount" name="amount" inputmode="numeric" min="{{$tip.Settings.Minimum}}" max="{{$tip.Settings.Maximum}}" {{with $tip.Input.Amount}}value="{{.}}"{{end}} required aria-describedby="tip-amount-hint"{{if and $tip.Settings.Presets (not $tip.Dialog)}} list="tip-presets"{{end}}>
+      {{with $tip.Settings.Presets}}
+      {{if $tip.Dialog}}<div class="tip-presets" role="group" aria-label="快捷金额">{{range .}}<button class="btn-outline-sm" type="button" data-tip-amount="{{.}}" aria-pressed="{{eq . $tip.Input.Amount}}">{{.}}</button>{{end}}</div>
+      {{else}}<datalist id="tip-presets">{{range .}}<option value="{{.}}"></option>{{end}}</datalist>{{end}}
+      {{end}}
+      <p id="tip-amount-hint" class="field-hint">余额 {{.User.PointBalance}} {{.Site.Points.Name}}。{{if $tip.Settings.FeePercent}}平台从打赏金额中扣除 {{$tip.Settings.FeePercent}}%（向下取整）。{{end}}</p>
+    </div>
+    <div class="form-field"><label for="tip-note">给收款人的留言</label><textarea id="tip-note" name="note" rows="3" maxlength="300">{{$tip.Input.Note}}</textarea></div>
+    {{with $tip.Settings.QuickMessages}}<div class="form-field"><label for="tip-quick-message">快捷留言</label><select id="tip-quick-message" name="quick_message"><option value="">请选择</option>{{range .}}<option>{{.}}</option>{{end}}</select><p class="field-hint">留言为空时使用选中的快捷留言。</p></div>{{end}}
+    {{if not $tip.Settings.DisableAnonymous}}<label class="settings-check"><input type="checkbox" name="anonymous"{{if $tip.Input.Anonymous}} checked{{end}}> 向收款人隐去用户名</label>{{end}}
+    <div class="settings-actions">{{if $tip.Dialog}}<button class="button tip-cancel" type="button" data-tip-close>取消</button>{{end}}<button class="button button-primary" type="submit">确认打赏</button></div>
+    </fieldset>
+</form>
+{{end}}
+
+{{define "tip-receipt"}}
+{{$record := .Tip.Record}}
+<section class="panel single-panel" aria-labelledby="tip-receipt-title">
+  <h1 id="tip-receipt-title">收到打赏</h1>
+  <p>{{if $record.Anonymous}}匿名会员{{else if $record.Sender}}{{$record.Sender}}{{else}}已注销会员{{end}}打赏了 {{$record.Gross}} {{.Site.Points.Name}}。{{if $record.Fee}}实收 {{$record.Net}}，平台抽成 {{$record.Fee}}。{{end}}</p>
+  {{with $record.Note}}<p class="post-body">{{.}}</p>{{end}}
+  <p class="field-hint"><time datetime="{{dateTime $record.CreatedAt}}">{{.Site.Time.Absolute $record.CreatedAt}}</time></p>
+  <div class="content-actions"><a class="btn-outline-sm" href="/notifications">返回通知</a>{{with .Tip.PostURL}}<a class="btn-outline-sm" href="{{.}}">查看原帖</a>{{end}}</div>
+</section>
+{{end}}
+
+{{define "admin-tip"}}
+{{$tip := .Tip}}
+{{with $tip.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{template "form-error" $tip.Error}}
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/tip">
+  <fieldset class="settings-group"><div class="settings-row">
+    <h2 class="settings-row-title">打赏规则</h2>
+    <div class="settings-fields">
+      <label class="settings-check"><input type="checkbox" name="enabled"{{if $tip.Settings.Enabled}} checked{{end}}> 启用帖子打赏</label>
+      <label class="settings-check"><input type="checkbox" name="allow_topic"{{if not $tip.Settings.DisableTopic}} checked{{end}}> 允许打赏主帖</label>
+      <label class="settings-check"><input type="checkbox" name="allow_reply"{{if not $tip.Settings.DisableReply}} checked{{end}}> 允许打赏回复</label>
+      <label class="settings-check"><input type="checkbox" name="allow_anonymous"{{if not $tip.Settings.DisableAnonymous}} checked{{end}}> 允许匿名打赏</label>
+      <div class="form-field"><label for="tip-quick-messages">快捷留言（每行一条）</label><textarea id="tip-quick-messages" name="quick_messages" rows="4">{{range $i, $message := $tip.Settings.QuickMessages}}{{if $i}}{{printf "\n"}}{{end}}{{$message}}{{end}}</textarea></div>
+      {{if not .Site.Points.Enabled}}<p class="field-hint">会员打赏需要启用积分功能。</p>{{end}}
+      <div class="form-field"><label for="tip-minimum">最低金额（{{.Site.Points.Name}}）</label><input id="tip-minimum" name="minimum" type="number" min="1" max="1000000" value="{{$tip.Settings.Minimum}}" required></div>
+      <div class="form-field"><label for="tip-maximum">最高金额（{{.Site.Points.Name}}）</label><input id="tip-maximum" name="maximum" type="number" min="1" max="1000000" value="{{$tip.Settings.Maximum}}" required></div>
+      <div class="form-field"><label for="tip-presets">快捷金额</label><input id="tip-presets" name="presets" value="{{$tip.Presets}}" aria-describedby="tip-presets-hint"><p id="tip-presets-hint" class="field-hint">用逗号分隔金额。留空时由会员直接输入金额。</p></div>
+      <div class="form-field"><label for="tip-fee">平台抽成（%）</label><input id="tip-fee" name="fee_percent" type="number" min="0" max="99" value="{{$tip.Settings.FeePercent}}" required></div>
+    </div>
+  </div></fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+<section aria-labelledby="tip-history-title">
+  <h2 id="tip-history-title">打赏记录</h2>
+  {{if $tip.Records}}
+  <div class="admin-node-table-wrap" role="region" aria-label="打赏记录列表" tabindex="0">
+    <table class="admin-user-table admin-plugin-table">
+      <thead><tr><th scope="col">发送人</th><th scope="col">收款人</th><th scope="col">帖子</th><th scope="col">金额</th><th scope="col">抽成</th><th scope="col">留言</th><th scope="col">时间</th></tr></thead>
+      <tbody>{{range $tip.Records}}<tr>
+        <td>{{if .Sender}}{{.Sender}}{{else}}已注销{{end}}{{if .Anonymous}}（匿名）{{end}}</td><td>{{if .Recipient}}{{.Recipient}}{{else}}已注销{{end}}</td>
+        <td>{{if .Public}}<a href="{{$.Site.Links.ReplyLocation .TopicID .Position}}">主题 {{.TopicID}} · #{{.Position}}</a>{{else}}主题 {{.TopicID}} · #{{.Position}}{{end}}</td>
+        <td>{{.Gross}}</td><td>{{.Fee}}</td><td>{{.Note}}</td><td><time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Absolute .CreatedAt}}</time></td>
+      </tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{if .FeedPages}}<nav class="pagination" aria-label="打赏记录分页">{{range .FeedPages}}
+    {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+    {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+    {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}</nav>{{end}}
+  {{else}}<p class="field-hint">暂无打赏记录。</p>{{end}}
+</section>
+{{end}}

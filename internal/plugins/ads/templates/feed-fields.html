@@ -1,0 +1,44 @@
+{{define "ads-feed-fields"}}
+{{$creative := .}}
+<div class="ads-feed-fields" data-ad-feed-fields>
+  <fieldset class="form-field ads-variant-field" data-ad-feed-titles aria-describedby="ads-feed-title-note">
+    <legend>广告标题</legend>
+    <p id="ads-feed-title-note" class="field-note">每次展示随机选一条。最多 10 条，每条最多 80 字。</p>
+    <div class="ads-variant-list" data-ad-title-rows>
+      {{range $index, $title := .FeedTitleFields}}
+      <div class="ads-variant-row"><input name="feed_title" value="{{$title}}" maxlength="80" aria-label="{{if eq $index 0}}第一条广告标题{{else}}备选广告标题{{end}}" placeholder="{{if eq $index 0}}例如：给独立开发者的轻量记账工具{{else}}再写一个标题{{end}}"><button class="ads-variant-remove" type="button" data-ad-remove-title aria-label="移除这条标题" hidden>{{template "icon-close"}}</button></div>
+      {{end}}
+    </div>
+    <div class="ads-variant-controls" data-ad-title-controls hidden><button class="btn-outline-sm" type="button" data-ad-add-title>{{template "icon-plus"}} 再加一条</button><output data-ad-title-count aria-label="标题数量"></output></div>
+  </fieldset>
+  <fieldset class="form-field ads-variant-field" data-ad-feed-images aria-describedby="ads-feed-image-note">
+    <legend>广告图片 <small>选填</small></legend>
+    <p id="ads-feed-image-note" class="field-note">每次随机选一张与标题搭配。支持 PNG、JPEG、GIF 和 WebP，最多 10 张，每张不超过 2 MB 和 800 万像素。</p>
+    {{with .DisplayImageSlots}}
+    <ul class="ads-variant-images">
+      {{range $slot := .}}
+      <li><img src="{{$creative.ImageURLAt $slot}}" alt="" loading="lazy"><label><input type="checkbox" name="keep_image" value="{{$slot}}" aria-label="保留已上传图片 {{if eq $slot 0}}（原图）{{else}}{{$slot}}{{end}}"{{if $creative.KeepImage $slot}} checked{{end}}> 保留</label></li>
+      {{end}}
+    </ul>
+    {{end}}
+    <div class="ads-upload" data-ad-feed-upload>
+      <input id="ads-feed-image" type="file" name="feed_image" accept="image/png,image/jpeg,image/gif,image/webp" multiple aria-label="选择广告图片" aria-describedby="ads-feed-image-note">
+      <span class="ads-upload-choice" data-ad-feed-upload-choice hidden aria-hidden="true">{{template "icon-plus"}} 选择图片</span>
+      <output class="ads-variant-count" data-ad-image-count aria-label="图片数量" hidden></output>
+    </div>
+    <p class="field-note ads-variant-error" data-ad-image-error role="status" hidden></p>
+    <ul class="ads-variant-images" data-ad-new-images hidden></ul>
+  </fieldset>
+</div>
+{{end}}
+
+{{define "ads-feed-review"}}
+<strong>广告标题</strong>
+<ul class="ads-review-titles">{{range .DisplayTitles}}<li>{{.}}</li>{{end}}</ul>
+{{with .DisplayImageSlots}}<div class="ads-review-images">{{range .}}<a href="{{$.ImageURLAt .}}" target="_blank" rel="noopener" aria-label="查看广告原图{{if .}} {{.}}{{end}}"><img src="{{$.ImageURLAt .}}" alt="" loading="lazy"></a>{{end}}</div>{{end}}
+{{end}}
+
+{{define "ads-creative-preview-content"}}
+  {{with .Description}}<p>{{.}}</p>{{end}}
+  <a href="{{.Destination}}" target="_blank" rel="sponsored nofollow noopener noreferrer">{{.Destination}}</a>
+{{end}}

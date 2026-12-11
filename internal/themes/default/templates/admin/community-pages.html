@@ -1,0 +1,37 @@
+{{define "admin-community-pages"}}
+<form class="admin-settings" method="post" action="/admin/settings/community-pages">
+  {{if .Saved}}<p class="settings-notice" role="status">社区页面已保存。</p>{{end}}
+  {{with index .Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+  <fieldset class="settings-group">
+    <legend>社区资料</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="community-summary">社区简介</label>
+        <input id="community-summary" name="summary" value="{{.Summary}}" maxlength="200" aria-describedby="community-summary-hint{{if index .Errors "summary"}} community-summary-error{{end}}"{{if index .Errors "summary"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="community-summary-hint">同时显示在首页右侧和「关于」页。</p>
+        {{with index .Errors "summary"}}<p class="form-error" id="community-summary-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="community-contact-email">公开联系邮箱</label>
+        <input id="community-contact-email" name="contact_email" type="email" value="{{.ContactEmail}}" maxlength="254" aria-describedby="community-contact-hint{{if index .Errors "contact_email"}} community-contact-error{{end}}"{{if index .Errors "contact_email"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="community-contact-hint">填写后在「关于」页公开，访客也可以看到。</p>
+        {{with index .Errors "contact_email"}}<p class="form-error" id="community-contact-error">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  {{range .Documents}}
+  <fieldset class="settings-group">
+    <legend>{{.Title}}</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="community-{{.Key}}">{{.Title}}正文</label>
+        <textarea id="community-{{.Key}}" name="{{.Key}}" rows="8" maxlength="20000" aria-describedby="community-{{.Key}}-hint{{if .Error}} community-{{.Key}}-error{{end}}"{{if .Error}} aria-invalid="true"{{end}}>{{.Body}}</textarea>
+        <p class="field-hint" id="community-{{.Key}}-hint">{{if eq .Key "about"}}支持 Markdown。站务团队和社区统计自动显示。{{else}}支持 Markdown，二级和三级标题会生成页内目录。清空正文并保存后，页面和导航入口一并下架。{{end}}</p>
+        {{if .Error}}<p class="form-error" id="community-{{.Key}}-error">{{.Error}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  {{end}}
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存社区页面</button></div>
+</form>
+{{end}}

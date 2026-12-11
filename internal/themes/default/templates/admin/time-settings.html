@@ -1,0 +1,45 @@
+{{define "time-settings"}}
+<form class="admin-settings" method="post" action="/admin/settings/time">
+  {{if .Saved}}<p class="settings-notice" role="status">时间设置已保存。</p>{{end}}
+  {{template "form-error" (index .Errors "form")}}
+
+  <fieldset class="settings-group">
+    <legend>日期与时间显示</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="site-time-zone">系统默认时区</label>
+        <select id="site-time-zone" name="zone" aria-describedby="site-time-zone-help{{if index .Errors "zone"}} site-time-zone-error{{end}}"{{if index .Errors "zone"}} aria-invalid="true"{{end}}>
+          {{range .Zones}}<option value="{{.}}"{{if eq . $.Values.Zone}} selected{{end}}>{{.}}</option>{{end}}
+        </select>
+        {{with index .Errors "zone"}}<p class="form-error" id="site-time-zone-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="site-time-zone-help">用于前台时间显示以及社区发帖统计的日期分界。</p>
+      </div>
+      <div class="form-field">
+        <label for="site-date-format">常规日期格式</label>
+        <select id="site-date-format" name="date_format"{{if index .Errors "date_format"}} aria-invalid="true" aria-describedby="site-date-format-error"{{end}}>
+          {{range .DateFormats}}<option value="{{.Key}}"{{if eq .Key $.Values.DateFormat}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+        {{with index .Errors "date_format"}}<p class="form-error" id="site-date-format-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="site-clock-format">常规时间格式</label>
+        <select id="site-clock-format" name="clock_format"{{if index .Errors "clock_format"}} aria-invalid="true" aria-describedby="site-clock-format-error"{{end}}>
+          {{range .ClockFormats}}<option value="{{.Key}}"{{if eq .Key $.Values.ClockFormat}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+        {{with index .Errors "clock_format"}}<p class="form-error" id="site-clock-format-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="site-relative-time">相对时间</label>
+        <select id="site-relative-time" name="relative" aria-describedby="site-relative-time-help{{if index .Errors "relative"}} site-relative-time-error{{end}}"{{if index .Errors "relative"}} aria-invalid="true"{{end}}>
+          <option value="on"{{if .Values.Relative}} selected{{end}}>开启 · 优先显示相对时间</option>
+          <option value="off"{{if not .Values.Relative}} selected{{end}}>关闭 · 显示完整日期和时间</option>
+        </select>
+        {{with index .Errors "relative"}}<p class="form-error" id="site-relative-time-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="site-relative-time-help">近期内容显示为「刚刚」「5 分钟前」或「昨天」，时间提示始终显示完整日期和时间。</p>
+      </div>
+    </div>
+  </fieldset>
+
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存时间设置</button></div>
+</form>
+{{end}}

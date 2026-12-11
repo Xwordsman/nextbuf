@@ -1,0 +1,174 @@
+{{define "admin-topic-list"}}
+{{$list := .AdminTopics}}
+<form class="filter-bar" method="get" action="{{.AdminForumPath}}" aria-label="筛选主题">
+  <div class="form-field filter-bar-search">
+    <label for="topic-filter-query">标题关键词</label>
+    <input id="topic-filter-query" type="search" name="q" value="{{$list.Query}}" maxlength="100" placeholder="搜索主题标题">
+  </div>
+  <div class="form-field">
+    <label for="topic-filter-node">节点</label>
+    <select id="topic-filter-node" name="node">
+      <option value="">全部节点</option>
+      {{range $list.Nodes}}<option value="{{.Value}}"{{if eq .Value $list.Node}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="topic-filter-state">状态</label>
+    <select id="topic-filter-state" name="state">
+      <option value="">全部状态</option>
+      {{range $list.States}}<option value="{{.Value}}"{{if eq .Value $list.State}} selected{{end}}>{{.Label}}</option>{{end}}
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="topic-filter-author">作者用户名</label>
+    <input id="topic-filter-author" name="author" value="{{$list.Author}}" maxlength="100" autocapitalize="off" spellcheck="false">
+  </div>
+  <div class="form-field">
+    <label for="topic-filter-id">主题 ID</label>
+    <input id="topic-filter-id" name="id" value="{{$list.ID}}" maxlength="19" pattern="[0-9]+" inputmode="numeric">
+  </div>
+  <div class="filter-bar-actions">
+    <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+    {{if or $list.Query $list.Node $list.State $list.Author $list.ID}}<a class="btn-outline-sm" href="{{.AdminForumPath}}">重置</a>{{end}}
+  </div>
+</form>
+{{with $list.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+<p class="admin-topic-count">共 {{$list.Total}} 篇主题</p>
+{{if $list.Items}}
+<div class="admin-node-table-wrap" role="region" aria-label="主题列表" tabindex="0">
+  <table class="admin-topic-table">
+    <thead>
+      <tr><th scope="col">ID</th><th scope="col">标题</th><th scope="col">节点</th><th scope="col">状态</th><th scope="col">回复</th><th scope="col">浏览</th><th scope="col">最后回复</th><th scope="col">操作</th></tr>
+    </thead>
+    <tbody>
+    {{range $list.Items}}
+      {{$path := .Path}}
+      <tr>
+        <td>{{.ID}}</td>
+        <th scope="row">
+          <a href="{{$path}}{{$list.Back}}">{{.Title}}</a>
+          <div class="admin-topic-meta">
+            <span title="@{{.Username}}">{{.Author}}</span>
+            <time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time>
+          </div>
+        </th>
+        <td>{{.Node}}</td>
+        <td>{{template "admin-topic-state" .}}</td>
+        <td>{{.Replies}}</td>
+        <td>{{.Views}}</td>
+        <td>{{$author := .LastReplyAuthor}}{{with .LastReplyAt}}<time datetime="{{dateTime .}}" title="{{$.Site.Time.Absolute .}}">{{$.Site.Time.Display .}}</time><div class="admin-topic-meta">{{$author}}</div>{{else}}—{{end}}</td>
+        <td class="admin-topic-actions-cell">
+          <div class="admin-topic-row-actions">
+            <a class="btn-outline-sm" href="{{$path}}{{$list.Back}}" aria-label="查看主题 {{.Title}}">查看</a>
+            <a class="btn-outline-sm" href="{{$path}}/edit{{$list.Back}}" aria-label="编辑主题 {{.Title}}">编辑</a>
+            <button class="btn-outline-sm" type="button" popovertarget="topic-actions-{{.ID}}" aria-label="更多操作 {{.Title}}">更多 {{template "icon-chevron"}}</button>
+            <form id="topic-actions-{{.ID}}" class="admin-topic-menu menu-list" popover method="post" action="{{$path}}/action{{$list.Back}}">
+              {{template "admin-topic-actions" .}}
+              <hr>
+              {{if .Deleted}}
+                <button class="menu-item" name="action" value="restore-trash" type="submit">从回收站恢复</button>
+              {{else}}
+                <button class="menu-item danger" name="action" value="trash" type="submit">移入回收站</button>
+              {{end}}
+              <a class="menu-item danger" href="{{$path}}/destroy{{$list.Back}}">彻底销毁</a>
+            </form>
+          </div>
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}
+  {{template "empty" "没有符合条件的主题"}}
+{{end}}
+{{if .FeedPages}}
+<nav class="pagination admin-topic-pages" aria-label="主题管理分页">
+  {{range .FeedPages}}
+    {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+    {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+    {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+  {{end}}
+</nav>
+{{end}}
+{{end}}
+
+{{define "admin-topic-state"}}
+<div class="admin-topic-state">
+  {{if .Deleted}}<span class="node-state">回收站</span>{{end}}
+  {{if .Hidden}}<span class="node-state">已隐藏</span>{{end}}
+  {{if not .NodeOpen}}<span class="node-state">节点已关闭</span>{{end}}
+  {{if and .NodeOpen (not .Hidden) (not .Deleted)}}<span class="node-state" data-open="true">可见</span>{{end}}
+  {{if .Pinned}}<span class="node-state">已置顶</span>{{end}}
+  {{if .NodePinned}}<span class="node-state">节点置顶</span>{{end}}
+  {{if .Featured}}<span class="node-state">精华</span>{{end}}
+  {{if .Locked}}<span class="node-state">已锁定</span>{{end}}
+  {{if .Promoted}}<span class="node-state">已提升</span>{{end}}
+  {{if .Demoted}}<span class="node-state">已下沉</span>{{end}}
+</div>
+{{end}}
+
+{{define "admin-topic-actions"}}
+<button class="menu-item" name="action" value="{{if .Pinned}}unpin{{else}}pin{{end}}" type="submit">{{if .Pinned}}取消置顶{{else}}置顶{{end}}</button>
+<button class="menu-item" name="action" value="{{if .NodePinned}}node-unpin{{else}}node-pin{{end}}" type="submit">{{if .NodePinned}}取消节点内置顶{{else}}节点内置顶{{end}}</button>
+<button class="menu-item" name="action" value="{{if .Featured}}unfeature{{else}}feature{{end}}" type="submit">{{if .Featured}}取消精华{{else}}设为精华{{end}}</button>
+<button class="menu-item" name="action" value="{{if .Locked}}unlock{{else}}lock{{end}}" type="submit">{{if .Locked}}解锁{{else}}锁定{{end}}</button>
+<button class="menu-item" name="action" value="{{if .Hidden}}restore{{else}}hide{{end}}" type="submit">{{if .Hidden}}恢复可见{{else}}隐藏{{end}}</button>
+<button class="menu-item" name="action" value="promote" type="submit">提升</button>
+{{if not .Demoted}}<button class="menu-item" name="action" value="demote" type="submit">下沉</button>{{end}}
+{{if or .Promoted .Demoted}}<button class="menu-item" name="action" value="reset-rank" type="submit">恢复默认排序</button>{{end}}
+{{end}}
+
+{{define "admin-topic-preview"}}
+{{$topic := .AdminTopics.Topic}}
+<div class="admin-topic-preview-bar">
+  <a class="btn-outline-sm" href="{{.AdminTopics.Back}}">{{template "icon-prev"}} {{if eq .AdminForumPath "/admin/forum/reports"}}返回举报列表{{else if eq .AdminForumPath "/admin/forum/attachments"}}返回附件列表{{else if eq .AdminForumPath "/admin/forum/replies"}}返回回帖列表{{else}}返回主题列表{{end}}</a>
+  {{if and $topic.NodeOpen (not $topic.Hidden) (not $topic.Deleted)}}<a class="btn-outline-sm" href="{{.Site.Links.TopicPath $topic.ID}}">前台查看</a>{{end}}
+</div>
+<div class="admin-topic-preview-bar">
+  <p class="admin-topic-meta">#{{$topic.ID}} · {{$topic.Node}} · 回复 {{$topic.Replies}} · 浏览 {{$topic.Views}}</p>
+  {{template "admin-topic-state" $topic}}
+</div>
+{{range .Posts}}
+<article class="admin-topic-post" id="post-{{.Position}}" aria-label="第 {{.Position}} 楼">
+  {{if .Destroyed}}
+  <p class="post-status">#{{.Position}} 该回复已删除。</p>
+  {{else}}
+  <header class="admin-topic-preview-bar">
+    <strong><a href="{{$.Site.Links.UserPath .Username}}">{{.Author}}</a></strong>
+    <time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time>
+    <span class="post-position">#{{.Position}}</span>
+    {{if .Deleted}}<span class="node-state">回复在回收站</span>{{else if .Hidden}}<span class="node-state">回复已隐藏</span>{{end}}
+    {{if .Target}}<span class="admin-topic-meta">回复 #{{.Target}}</span>{{end}}
+  </header>
+  <div class="post-body{{if .Markdown}} markdown-body{{end}}">{{renderPostBody .Body .Markdown}}</div>
+  {{with .Uploads}}
+  <ul class="post-uploads" aria-label="图片和附件">
+    {{range .}}
+    {{$url := printf "%s/files/%s" $topic.Path .Key}}
+    <li>{{if .IsImage}}<a href="{{$url}}"><img src="{{$url}}" alt="{{.Name}}" loading="lazy" decoding="async"></a>{{else}}<a href="{{$url}}" download>{{.Name}}</a>{{end}}</li>
+    {{end}}
+  </ul>
+  {{end}}
+  {{end}}
+</article>
+{{else}}
+  {{template "empty" "这一页暂无内容"}}
+{{end}}
+{{template "pagination" .Links}}
+{{end}}
+
+{{define "admin-topic-destroy"}}
+<form class="admin-settings admin-topic-destroy" method="post">
+  <p>将永久删除「{{.Topic.Title}}」（#{{.Topic.ID}}）及其所有楼层、附件和相关记录。相关积分奖励会撤回，销毁后无法恢复。</p>
+  <div class="form-field">
+    <label for="topic-confirmation">输入主题 ID {{.Topic.ID}} 确认</label>
+    <input id="topic-confirmation" name="confirmation" inputmode="numeric" pattern="[0-9]+" maxlength="19" required autocomplete="off"{{if .Error}} aria-invalid="true" aria-describedby="topic-confirmation-error"{{end}}>
+    {{if .Error}}<p class="field-error" id="topic-confirmation-error" role="alert">{{.Error}}</p>{{end}}
+  </div>
+  <div class="settings-actions admin-node-form-actions">
+    <a class="btn-outline-sm" href="{{.Back}}">取消</a>
+    <button class="btn-outline-sm node-delete-link" type="submit">永久销毁主题</button>
+  </div>
+</form>
+{{end}}

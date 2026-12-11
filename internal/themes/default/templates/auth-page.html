@@ -1,0 +1,38 @@
+{{define "auth-page"}}
+<main id="main" class="auth-page" tabindex="-1">
+  <div class="auth-page-content">
+    <a class="brand auth-page-brand" href="/" aria-label="返回 {{.SiteName}} 首页">
+      {{template "brand-image" .}}
+      <span class="brand-name">{{.SiteName}}</span>
+    </a>
+    <section class="auth-page-form" aria-labelledby="auth-page-title">
+      <h1 id="auth-page-title">{{.Title}}</h1>
+      {{if eq .Kind "login"}}
+        {{if not .Site.Open}}<p class="panel-description">维护期间仅限有后台权限的账号登录。</p>{{end}}
+        {{template "login-form" .Form}}
+        {{if .Form.RegisterAvailable}}<p class="auth-switch">还没有账号？<a href="{{authURL "/register" .AuthReturnURL}}">立即注册</a></p>{{end}}
+      {{else if eq .Kind "register"}}
+        {{if and (not .Registration.Closed) (not .Registration.MailSent) .Registration.Policy.Verify}}
+        <p class="panel-description">填写用户名和邮箱，通过邮件验证后设置密码。</p>
+        {{end}}
+        {{template "register-form" .Registration}}
+        <p class="auth-switch">已有账号？<a href="{{authURL "/login" .AuthReturnURL}}">立即登录</a></p>
+      {{else}}
+        {{template "register-verify-form" .Registration}}
+      {{end}}
+    </section>
+  </div>
+  {{if .Site.Open}}
+  <aside class="auth-page-visual" aria-label="关于社区">
+    <picture class="auth-page-cover">
+      <source media="(min-width: 860px)" srcset="{{.Site.ProfileCoverURL}}">
+      <img alt="" decoding="async">
+    </picture>
+    <div class="auth-page-caption">
+      <p class="auth-page-site-name">{{.SiteName}}</p>
+      {{with .Site.CommunitySummary}}<p class="auth-page-summary">{{.}}</p>{{end}}
+    </div>
+  </aside>
+  {{end}}
+</main>
+{{end}}

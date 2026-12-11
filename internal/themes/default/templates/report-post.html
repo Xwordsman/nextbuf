@@ -1,0 +1,75 @@
+{{define "report-post"}}
+<section class="panel single-panel topic-editor" aria-labelledby="report-title">
+  <h1 id="report-title">{{if .Node}}举报节点{{else if .Review}}审核举报{{else if eq .Position 1}}举报主题{{else}}举报回复{{end}}</h1>
+  <div class="report-target">
+    <a href="{{.Back}}">{{.Title}}{{if gt .Position 1}} · 回复{{end}}</a>
+    {{if .Preview}}<p>{{topicSnippet .Preview}}</p>{{end}}
+  </div>
+  {{if .Review}}
+    {{range .Pending}}
+    <form class="account-form" method="post">
+      <input type="hidden" name="report_id" value="{{.ID}}">
+      <div class="form-field">
+        <strong>{{.Category}} · {{.Reporter}}</strong>
+        <p class="post-body">{{.Reason}}</p>
+      </div>
+      <div class="content-actions">
+        <button class="btn-outline-sm" name="resolution" value="confirmed">确认并保留</button>
+        <button class="btn-outline-sm" name="resolution" value="hidden">确认并隐藏</button>
+        <button class="btn-outline-sm" name="resolution" value="dismissed">驳回举报</button>
+      </div>
+    </form>
+    {{else}}
+    <p class="panel-description" role="status">没有待审核的举报。</p>
+    {{end}}
+    <a class="btn-outline-sm" href="{{.Back}}">返回讨论</a>
+  {{else if .Submitted}}
+  <p class="panel-description" role="status">举报已提交。</p>
+  <a class="button button-primary" href="{{.Back}}">{{if .Node}}返回节点{{else}}返回讨论{{end}}</a>
+  {{else}}
+  <form class="account-form" method="post">
+    {{template "report-member-fields" .}}
+    <div class="content-actions">
+      <button class="button button-primary" type="submit">提交举报</button>
+      <a class="btn-outline-sm" href="{{.Back}}">取消</a>
+    </div>
+  </form>
+  {{end}}
+</section>
+{{end}}
+
+{{define "thread-report-dialog"}}
+<dialog class="member-account-dialog thread-report-dialog" id="thread-report" aria-labelledby="thread-report-title" aria-describedby="thread-report-description">
+  <header class="thread-report-heading">
+    <h2 id="thread-report-title">{{if .Node}}举报节点{{else}}举报这条内容{{end}}</h2>
+    <button class="reply-action" type="button" aria-label="关闭" data-report-close>{{template "icon-close"}}</button>
+  </header>
+  <p id="thread-report-description">请选择最接近的原因，管理员会查看你的举报。</p>
+  <form class="thread-report-form" method="post">
+    {{template "report-member-fields" .}}
+    <div class="thread-report-actions">
+      <button class="button report-cancel" type="button" data-report-close>取消</button>
+      <button class="button button-primary" type="submit" disabled>提交举报</button>
+    </div>
+  </form>
+</dialog>
+{{end}}
+
+{{define "report-member-fields"}}
+<fieldset class="report-categories">
+  <legend class="sr-only">举报原因</legend>
+  {{range .Categories}}
+  <label class="report-category">
+    <input type="radio" name="category" value="{{.Value}}" required{{if eq .Value $.Category}} checked{{end}}>
+    <span>{{.Label}}</span>
+  </label>
+  {{end}}
+</fieldset>
+<div class="form-field">
+  <label for="report-reason">补充说明 <span class="report-reason-meta" data-report-reason-meta>（可选）</span></label>
+  <textarea id="report-reason" name="reason" rows="3" maxlength="500" aria-describedby="report-reason-note">
+{{.Reason}}</textarea>
+  <p class="field-note" id="report-reason-note">选择「其他」时必填，最多 500 个字符。</p>
+</div>
+<p class="form-error report-form-error" role="alert" data-report-error>{{.Error}}</p>
+{{end}}

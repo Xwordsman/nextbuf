@@ -1,0 +1,201 @@
+{{define "oauth-consent"}}
+<section class="panel single-panel">
+  <h1>授权给 {{.OAuth.Client.Name}}</h1>
+  {{with .OAuth.Client.Description}}<p>{{.}}</p>{{end}}
+  <p class="panel-description">你正在使用 {{.User.Username}} 登录此应用。</p>
+  <ul>{{range .OAuth.Scopes}}<li>{{template "oauth-scope" .}}</li>{{end}}</ul>
+  <p>授权后将返回 <b>{{.OAuth.Request.Redirect}}</b></p>
+  <form method="post" action="{{.OAuth.Request.URL}}" class="settings-actions">
+    <input type="hidden" name="consent" value="{{.OAuth.Consent}}">
+    <button class="btn-outline-sm" type="submit" name="decision" value="deny">取消</button>
+    <button class="button button-primary" type="submit" name="decision" value="approve">同意授权</button>
+  </form>
+</section>
+{{end}}
+
+{{define "oauth-portal"}}
+<div class="oauth-portal" data-oauth-portal>
+  {{if .OAuth.DocsTab}}
+    <header class="oauth-hero">
+      <div class="oauth-hero-text">
+        <span class="oauth-hero-icon icon ti-book" aria-hidden="true"></span>
+        <div><h1>开发者接入文档</h1><p>用 OAuth 2.0 授权码流程和 OpenID Connect 接入社区账号登录。</p></div>
+      </div>
+    </header>
+  {{else if .OAuth.GrantsTab}}
+    <header class="oauth-hero">
+      <div class="oauth-hero-text">
+        <span class="oauth-hero-icon icon ti-link" aria-hidden="true"></span>
+        <div><h1>授权记录</h1><p>查看第三方应用获取的权限和最近使用情况。</p></div>
+      </div>
+      <a class="btn-outline-sm oauth-hero-action" href="/oauth">返回应用管理</a>
+    </header>
+  {{else}}
+    <header class="oauth-hero">
+      <div class="oauth-hero-text">
+        <span class="oauth-hero-icon icon ti-code" aria-hidden="true"></span>
+        <div><h1>开放登录</h1><p>让第三方网站和工具接入社区账号登录。你可以在这里管理应用和授权记录。</p></div>
+      </div>
+      {{with .OAuth.ApplyIssue}}
+      <p class="oauth-apply-issue">{{.}}</p>
+      {{else}}
+      <a class="button button-primary oauth-hero-action" href="/oauth?apply=1#oauth-apply" aria-haspopup="dialog" data-oauth-apply><span class="icon ti-plus" aria-hidden="true"></span>新建应用</a>
+      {{end}}
+    </header>
+  {{end}}
+  <nav class="oauth-tabs" aria-label="开放登录导航">
+    <a href="/oauth"{{if not .OAuth.DocsTab}} aria-current="{{if .OAuth.GrantsTab}}true{{else}}page{{end}}"{{end}}><span class="icon ti-layout-grid" aria-hidden="true"></span>应用管理</a>
+    <a href="{{oauthDocsPath}}"{{if .OAuth.DocsTab}} aria-current="page"{{end}}><span class="icon ti-book" aria-hidden="true"></span>开发者文档</a>
+  </nav>
+  {{if .OAuth.DocsTab}}
+    {{template "oauth-developer-docs" .}}
+  {{else if .OAuth.GrantsTab}}
+    {{template "oauth-portal-result" .OAuth}}
+    {{template "oauth-grants" .}}
+  {{else}}
+    {{if or (not .OAuth.ApplyIssue) .OAuth.ApplyOpen}}{{template "oauth-apply-dialog" .}}{{end}}
+    {{template "oauth-portal-result" .OAuth}}
+    <section class="oauth-panel" aria-labelledby="oauth-apps-heading">
+      <header class="oauth-section-heading">
+        <div><h2 id="oauth-apps-heading">我的应用</h2><p>{{if .Site.OAuthApplications.AutoApprove}}新建应用后即可开始接入。{{else}}应用通过审核后即可用于社区账号登录。{{end}}</p></div>
+      </header>
+      {{range .OAuth.Clients}}
+        {{template "oauth-app-card" ($.OAuthApp .)}}
+      {{else}}
+        <div class="oauth-empty"><span class="icon ti-layout-grid" aria-hidden="true"></span><p>你还没有创建应用</p></div>
+      {{end}}
+      {{template "plugin-pages" .FeedPages}}
+    </section>
+    {{template "oauth-grants" .}}
+  {{end}}
+  <p class="sr-only" role="status" data-oauth-copy-status></p>
+</div>
+{{end}}
+
+{{define "oauth-app-card"}}
+{{$client := .Client}}
+<article class="oauth-app" aria-labelledby="oauth-name-{{$client.ID}}">
+  <header class="oauth-app-header">
+    <div>
+      <div class="oauth-app-title"><h3 id="oauth-name-{{$client.ID}}">{{$client.Name}}</h3><span class="oauth-status" data-status="{{$client.Status}}">{{template "oauth-status" $client.Status}}</span></div>
+      {{with $client.Description}}<p>{{.}}</p>{{end}}
+      {{with $client.RejectReason}}<p class="oauth-rejection">驳回原因：{{.}}</p>{{end}}
+    </div>
+    <form class="oauth-row-actions" method="post" action="/oauth">
+      <input type="hidden" name="id" value="{{$client.ID}}">
+      {{if ne $client.Status "disabled"}}<button class="btn-outline-sm" type="submit" name="action" value="rotate" data-oauth-confirm="重置后原密钥将立即失效。确定重置客户端密钥吗？">重置密钥</button>{{end}}
+      <button class="btn-outline-sm oauth-danger" type="submit" name="action" value="withdraw" data-oauth-confirm="注销应用会同时撤销该应用获得的授权。确定注销吗？">注销应用</button>
+    </form>
+  </header>
+  <dl class="oauth-metadata">
+    <div><dt>Client ID</dt><dd>{{template "oauth-copy-value" $client.ID}}</dd></div>
+    <div><dt>回调地址</dt><dd>{{range $client.Redirects}}<code>{{.}}</code>{{end}}</dd></div>
+    <div><dt>授权范围</dt><dd class="oauth-scope-tags">{{range $client.Scopes}}<span>{{template "oauth-scope-label" .}}</span>{{end}}</dd></div>
+    <div><dt>授权所需最低信任等级</dt><dd>{{$client.MinTrust}}级</dd></div>
+    <div><dt>创建时间</dt><dd><time datetime="{{dateTime $client.CreatedAt}}">{{.Site.Time.Absolute $client.CreatedAt}}</time></dd></div>
+  </dl>
+  {{if ne $client.Status "disabled"}}
+  <details class="oauth-edit"{{if .Form.Issue}} open{{end}}>
+    <summary><span class="icon ti-pencil" aria-hidden="true"></span> 编辑应用</summary>
+    {{template "oauth-client-form" .Form}}
+  </details>
+  {{end}}
+</article>
+{{end}}
+
+{{define "oauth-grants"}}
+<section class="oauth-panel" aria-labelledby="oauth-grants-heading">
+  {{if not .OAuth.GrantsTab}}
+  <header class="oauth-section-heading">
+    <div><h2 id="oauth-grants-heading">授权记录</h2><p>查看并撤销第三方应用对你社区账号的授权。</p></div>
+    {{if .OAuth.Grants}}<a class="oauth-text-link" href="/oauth/grants">查看全部 {{template "icon-next"}}</a>{{end}}
+  </header>
+  {{else}}<h2 id="oauth-grants-heading" class="sr-only">第三方应用授权</h2>{{end}}
+  {{range .OAuth.Grants}}
+  <article class="oauth-grant">
+    <div>
+      <div class="oauth-app-title"><h3>{{.Name}}</h3>{{if .Revoked}}<span class="oauth-status" data-status="disabled">已撤销</span>{{else if .Available}}<span class="oauth-status" data-status="active">已授权</span>{{else}}<span class="oauth-status" data-status="disabled">应用不可用</span>{{end}}</div>
+      <div class="oauth-scope-tags">{{$grant := .}}{{range .Scopes}}<span>{{if and (eq . "openid") (not $grant.AccountIdentity)}}用户 ID{{else}}{{template "oauth-scope-label" .}}{{end}}</span>{{end}}</div>
+    </div>
+    <dl class="oauth-grant-times">
+      <div><dt>授权时间</dt><dd>{{with .CreatedAt}}<time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time>{{else}}未记录{{end}}</dd></div>
+      <div><dt>最后使用</dt><dd>{{with .LastUsed}}<time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time>{{else}}尚未使用{{end}}</dd></div>
+    </dl>
+    {{if not .Revoked}}
+    <form method="post" action="/oauth">
+      <input type="hidden" name="id" value="{{.ClientID}}">
+      {{if not $.OAuth.GrantsTab}}<input type="hidden" name="from" value="overview">{{end}}
+      <button class="btn-outline-sm oauth-danger" type="submit" name="action" value="revoke" data-oauth-confirm="撤销授权后，此应用需要重新获得你的许可。确定撤销吗？">撤销授权</button>
+    </form>
+    {{end}}
+  </article>
+  {{else}}
+  <div class="oauth-empty"><span class="icon ti-link" aria-hidden="true"></span><p>暂无第三方应用授权记录</p></div>
+  {{end}}
+  {{if .OAuth.GrantsTab}}{{template "plugin-pages" .FeedPages}}{{end}}
+</section>
+{{end}}
+
+{{define "oauth-apply-dialog"}}
+<dialog class="oauth-apply-dialog" id="oauth-apply" aria-labelledby="oauth-apply-title" aria-describedby="oauth-apply-description"{{if .OAuth.ApplyOpen}} open{{end}}>
+  <header class="oauth-dialog-heading">
+    <div><h2 id="oauth-apply-title">新建应用</h2><p id="oauth-apply-description">{{if .Site.OAuthApplications.AutoApprove}}填写应用信息并创建客户端。{{else}}填写应用信息，提交后等待管理员审核。{{end}}</p></div>
+    <a class="btn-outline-sm oauth-dialog-close" href="/oauth" aria-label="关闭申请" data-oauth-close><span class="icon ti-x" aria-hidden="true"></span></a>
+  </header>
+  {{template "oauth-client-form" .OAuthApplicationForm}}
+</dialog>
+{{end}}
+
+{{define "oauth-client-form"}}
+{{$client := .Client}}
+{{$trustHelp := printf "oauth-trust-help-%s" $client.ID}}
+{{$emailSelectable := or .Email .EmailConfigured}}
+<form class="oauth-form" action="/oauth" method="post">
+  <input type="hidden" name="id" value="{{$client.ID}}">
+  {{with .Issue}}<p class="oauth-feedback" data-state="error" role="alert" tabindex="-1">{{.}}</p>{{end}}
+  <label class="form-field"><span>应用名称 <span class="oauth-required" aria-hidden="true">*</span></span><input name="name" value="{{$client.Name}}" placeholder="例如：我的工具" required maxlength="80"{{if not $client.ID}} autofocus{{end}}></label>
+  <label class="form-field"><span>应用简介 <small>选填</small></span><textarea name="description" rows="2" maxlength="255" placeholder="简要说明应用用途">{{$client.Description}}</textarea></label>
+  <label class="form-field"><span>回调地址 <span class="oauth-required" aria-hidden="true">*</span></span><textarea name="redirects" rows="2" placeholder="https://example.com/oauth/callback" required>{{$client.RedirectText}}</textarea><small>每行一个，最多 10 个。外部地址请使用 HTTPS。</small></label>
+  <fieldset class="oauth-trust-field" aria-describedby="{{$trustHelp}}">
+    <legend>授权所需最低信任等级</legend>
+    <div class="oauth-trust-options">
+      {{range .TrustLevels}}<label><input class="sr-only" type="radio" name="client_min_trust" value="{{.}}"{{if eq . $client.MinTrust}} checked{{end}} required><span>{{.}}级</span></label>{{end}}
+    </div>
+    <small id="{{$trustHelp}}">会员须同时达到此处和社区设置的最低授权等级。</small>
+  </fieldset>
+  <fieldset class="oauth-scope-field">
+    <legend>授权范围</legend>
+    <div class="oauth-scope-options">
+      <label><input type="checkbox" value="openid" checked disabled><span>{{template "oauth-scope-label" "openid"}} <small>必选</small></span></label>
+      <label><input type="checkbox" name="scope" value="email"{{if and $emailSelectable ($client.Allows "email")}} checked{{end}}{{if not $emailSelectable}} disabled{{end}}><span>{{template "oauth-scope-label" "email"}}{{if not .Email}} <small>站点暂未开放</small>{{end}}</span></label>
+      <label><input type="checkbox" name="scope" value="profile"{{if $client.Allows "profile"}} checked{{end}}><span>{{template "oauth-scope-label" "profile"}}</span></label>
+    </div>
+  </fieldset>
+  <div class="oauth-form-actions">
+    {{if not $client.ID}}<a class="btn-outline-sm" href="/oauth" data-oauth-close>取消</a>{{end}}
+    <button class="button button-primary" type="submit" name="action" value="save">{{if $client.ID}}保存修改{{else if .AutoApprove}}创建应用{{else}}提交审核{{end}}</button>
+  </div>
+</form>
+{{end}}
+
+{{define "oauth-copy-value"}}
+<div class="oauth-copy-value"><code>{{.}}</code><button type="button" class="btn-outline-sm" data-oauth-copy hidden><span class="icon ti-copy" aria-hidden="true"></span> 复制</button></div>
+{{end}}
+
+{{define "oauth-portal-result"}}
+{{with .Issue}}<p class="oauth-feedback" data-state="error" role="alert">{{.}}</p>{{end}}
+{{if .Secret}}
+<section class="oauth-panel oauth-credentials" aria-labelledby="oauth-credentials-heading">
+  <h2 id="oauth-credentials-heading">{{.Notice}}</h2>
+  <p role="status">请立即保存 Client Secret，离开此页后将无法再次查看。</p>
+  <dl class="oauth-metadata">
+    <div><dt>Client ID</dt><dd>{{template "oauth-copy-value" .ClientID}}</dd></div>
+    <div><dt>Client Secret</dt><dd>{{template "oauth-copy-value" .Secret}}</dd></div>
+  </dl>
+</section>
+{{else}}
+{{with .Notice}}<p class="oauth-feedback" data-state="success" role="status">{{.}}</p>{{end}}
+{{end}}
+{{end}}
+
+{{define "oauth-scope-label"}}{{if eq . "openid"}}用户 ID / 用户名{{else if eq . "email"}}邮箱地址{{else if eq . "profile"}}头像及个人资料{{else}}{{.}}{{end}}{{end}}

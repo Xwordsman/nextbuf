@@ -1,0 +1,18 @@
+<svg viewBox="0 0 800 450" xmlns="http://www.w3.org/2000/svg">
+          <rect width="800" height="450" fill="#0B1017"/>
+          <rect x="0" y="0" width="800" height="38" fill="#161D29"/>
+          <circle cx="24" cy="19" r="5" fill="#EF4444"/>
+          <circle cx="42" cy="19" r="5" fill="#F59E0B"/>
+          <circle cx="60" cy="19" r="5" fill="#22C55E"/>
+          <text x="92" y="23" fill="#94A3B8" font-family="monospace" font-size="12">zsh — ~/workspace/nextbuf</text>
+          <text x="36" y="84" fill="#38BDF8" font-family="monospace" font-size="15">$ rg -n "last_activity_at" internal/ | fzf --preview 'bat -n {}'</text>
+          <text x="36" y="122" fill="#94A3B8" font-family="monospace" font-size="14">internal/forum/repo.go:84:  ORDER BY last_activity_at DESC, id DESC</text>
+          <text x="36" y="150" fill="#94A3B8" font-family="monospace" font-size="14">internal/forum/repo.go:91:  WHERE (last_activity_at, id) &lt; ($1, $2)</text>
+          <text x="36" y="178" fill="#34D399" font-family="monospace" font-size="14">internal/database/migrations/001_forum.sql:42:  INDEX idx_topics_activity</text>
+          <line x1="36" y1="212" x2="764" y2="212" stroke="#1E293B" stroke-width="1"/>
+          <text x="36" y="250" fill="#38BDF8" font-family="monospace" font-size="15">$ tail -f app.jsonl | jq -c 'select(.status >= 500) | {req_id, path, ms}'</text>
+          <text x="36" y="286" fill="#FBBF24" font-family="monospace" font-size="14">{"req_id":"9f2a1c","path":"/t/postgres-pagination","ms":12.4}</text>
+          <text x="36" y="314" fill="#FBBF24" font-family="monospace" font-size="14">{"req_id":"9f2a8e","path":"/nodes/engineering","ms":8.9}</text>
+          <rect x="36" y="360" width="728" height="44" rx="4" fill="#131B26" stroke="#243044"/>
+          <text x="54" y="387" fill="#CBD5E1" font-family="monospace" font-size="13">3 matches in 4.2ms · ripgrep 14.1 + jq 1.7 + fzf 0.56</text>
+        </svg>

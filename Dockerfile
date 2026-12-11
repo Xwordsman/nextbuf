@@ -1,60 +1,46 @@
-# syntax=docker/dockerfile:1.7
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
 
-FROM node:24-bookworm-slim AS base
-ENV PNPM_HOME=/pnpm
-ENV PATH=$PNPM_HOME:$PATH
-RUN corepack enable
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY cmd ./cmd
+COPY examples ./examples
+COPY internal ./internal
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags='-s -w' -o /out/nextbuf ./cmd/nextbuf
+RUN mkdir -p /out/state/data /out/state/uploads
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    set -eu; \
+    mkdir -p /out/notices/go/stdlib /out/notices/assets; \
+    cp /usr/local/go/LICENSE /usr/local/go/PATENTS /out/notices/go/stdlib/; \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/nextbuf > /tmp/nextbuf-modules; \
+    sort -u /tmp/nextbuf-modules | while read -r module directory; do \
+      [ -n "$module" ] || continue; \
+      mkdir -p "/out/notices/go/$module"; \
+      cp "$directory/LICENSE" "/out/notices/go/$module/"; \
+      if [ -f "$directory/PATENTS" ]; then cp "$directory/PATENTS" "/out/notices/go/$module/"; fi; \
+    done; \
+    cp internal/forum/avatars/LICENSE /out/notices/assets/wave-avatars.LICENSE; \
+    cp internal/themes/default/static/avatars/ATTRIBUTION.md /out/notices/assets/dicebear-avatars.md; \
+    cp internal/forum/media/fonts/*OFL*.txt internal/themes/default/static/fonts/*OFL*.txt \
+      internal/themes/default/static/tabler-icons.LICENSE.txt /out/notices/assets/
+
+FROM alpine:3.23
+LABEL org.opencontainers.image.source="https://github.com/Xwordsman/nextbuf" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
+RUN apk add --no-cache ca-certificates
 WORKDIR /app
+COPY --from=build /out/nextbuf /usr/local/bin/nextbuf
+COPY --from=build --chown=65532:65532 /out/state/ /app/
+COPY --from=build /out/notices/ /usr/share/doc/nextbuf/third-party/
+COPY LICENSE NOTICE /usr/share/doc/nextbuf/
 
-FROM base AS dependencies
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY prisma.config.ts ./
-COPY prisma/schema.prisma ./prisma/schema.prisma
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
-
-FROM dependencies AS build
-ARG NEXTBUF_VERSION=1.0.2
-ARG NEXTBUF_COMMIT=unknown
-ARG NEXTBUF_BUILD_TIME=unknown
-ENV NEXTBUF_VERSION=$NEXTBUF_VERSION
-ENV NEXTBUF_COMMIT=$NEXTBUF_COMMIT
-ENV NEXTBUF_BUILD_TIME=$NEXTBUF_BUILD_TIME
-COPY . .
-RUN pnpm build
-
-FROM base AS production-dependencies
-COPY deploy/runtime-package /runtime-deps
-RUN --mount=type=cache,id=pnpm-runtime,target=/pnpm/store \
-  pnpm --dir /runtime-deps install --prod --frozen-lockfile
-
-FROM node:24-bookworm-slim AS runtime
-ARG NEXTBUF_VERSION=1.0.2
-ARG NEXTBUF_COMMIT=unknown
-ARG NEXTBUF_BUILD_TIME=unknown
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV NEXTBUF_VERSION=$NEXTBUF_VERSION
-ENV NEXTBUF_COMMIT=$NEXTBUF_COMMIT
-ENV NEXTBUF_BUILD_TIME=$NEXTBUF_BUILD_TIME
-ENV HOSTNAME=0.0.0.0
-ENV PORT=3000
-WORKDIR /app
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates tini \
-  && rm -rf /var/lib/apt/lists/* \
-  && mkdir -p /app/data/uploads \
-  && chown -R node:node /app
-COPY --from=production-dependencies --chown=node:node /runtime-deps/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/.next/standalone ./.next/standalone
-COPY --from=build --chown=node:node /app/dist ./dist
-COPY --from=build --chown=node:node /app/prisma ./prisma
-COPY --from=build --chown=node:node /app/prisma.config.ts ./prisma.config.ts
-COPY --from=build --chown=node:node /app/src/generated/prisma ./src/generated/prisma
-COPY --from=build --chown=node:node /app/scripts ./scripts
-COPY --from=build --chown=node:node /app/deploy/docker ./deploy/docker
-COPY --from=build --chown=node:node /app/package.json ./package.json
-RUN chmod 0755 /app/deploy/docker/entrypoint.sh
-USER node
-EXPOSE 3000
-ENTRYPOINT ["/usr/bin/tini", "--", "/app/deploy/docker/entrypoint.sh"]
-CMD ["web"]
+USER 65532:65532
+ENV NEXTBUF_ADDR=0.0.0.0:8223
+EXPOSE 8223
+ENTRYPOINT ["/usr/local/bin/nextbuf"]
+CMD ["serve"]

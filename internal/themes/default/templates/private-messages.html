@@ -1,0 +1,131 @@
+{{define "private-inbox"}}
+{{$box := .Messages}}
+<section class="panel single-panel private-panel" aria-labelledby="private-inbox-title">
+  <header class="private-heading">
+    <div><h1 id="private-inbox-title">私信</h1><p class="panel-description">与社区会员一对一交流。</p></div>
+    <div class="private-tabs">
+      <form method="post" action="{{privateInboxPath}}/read-all"><button class="btn-outline-sm" type="submit">{{template "icon-check"}} 全部标为已读</button></form>
+      <a class="btn-outline-sm" href="/preferences/privacy">{{template "icon-settings"}}接收设置</a>
+    </div>
+  </header>
+  <form class="private-start" method="get" action="{{privateInboxPath}}/new">
+    <div class="form-field"><label for="private-recipient">收件人用户名</label><input id="private-recipient" name="to" required minlength="3" maxlength="32" autocapitalize="none" autocomplete="off"></div>
+    <button class="button button-primary" type="submit">{{template "icon-plus"}} 新私信</button>
+  </form>
+  <nav class="private-tabs" aria-label="私信文件夹">
+    <a class="btn-outline-sm" href="{{privateInboxPath}}"{{if not $box.Archived}} aria-current="page"{{end}}>收件箱{{if .User.UnreadConversations}} <span class="private-menu-count">{{if ge .User.UnreadConversations 100}}99+{{else}}{{.User.UnreadConversations}}{{end}}<span class="sr-only"> 个未读会话</span></span>{{end}}</a>
+    <a class="btn-outline-sm" href="{{privateInboxPath}}?box=archived"{{if $box.Archived}} aria-current="page"{{end}}>已归档</a>
+  </nav>
+  {{if $box.Items}}
+  <ul class="private-inbox-list" role="list">
+    {{range $box.Items}}
+    <li><a class="private-inbox-item{{if .Unread}} is-unread{{end}}" href="{{.Path}}">
+      {{template "member-avatar" (memberAvatar .Username .Name .Avatar 40 "post-avatar" "")}}
+      <span class="private-inbox-summary"><strong{{if and $.Site.UserCardEnabled .Username}} data-user-card="{{.Username}}" data-user-card-profile="{{$.Site.Links.UserPath .Username}}"{{end}}>{{.Name}}{{if .Muted}} <span class="icon ti-bell-off" role="img" aria-label="免打扰" title="免打扰"></span>{{end}}</strong><span>{{.Preview}}</span></span>
+      <span class="private-inbox-meta"><time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time>{{if .Unread}}<span class="sr-only">未读</span><span class="notification-dot" aria-hidden="true"></span>{{end}}</span>
+    </a></li>
+    {{end}}
+  </ul>
+  {{else}}<p class="private-empty">{{if $box.Archived}}暂无已归档的会话。{{else}}暂无私信。输入用户名即可开始交流。{{end}}</p>{{end}}
+  {{template "pagination" .Links}}
+</section>
+{{end}}
+
+{{define "private-conversation"}}
+{{$data := .Messages}}
+{{$peer := $data.Peer}}
+<section class="panel single-panel private-panel" aria-labelledby="private-conversation-title">
+  <a class="btn-outline-sm private-back" href="{{privateInboxPath}}{{if $peer.Archived}}?box=archived{{end}}">{{template "icon-prev"}} {{if $peer.Archived}}已归档{{else}}收件箱{{end}}</a>
+  <header class="private-heading private-conversation-heading">
+    <div class="private-peer">
+      {{$profileURL := .Site.Links.UserPath $peer.Username}}
+      <a href="{{$profileURL}}"{{if .Site.UserCardEnabled}} data-user-card="{{$peer.Username}}"{{end}} aria-label="{{$peer.Name}}的个人主页">{{template "member-avatar" (memberAvatar $peer.Username $peer.Name $peer.Avatar 40 "post-avatar" "")}}</a>
+      <div><h1 id="private-conversation-title">{{if eq .Kind "private-compose"}}新私信{{else}}<a href="{{$profileURL}}"{{if .Site.UserCardEnabled}} data-user-card="{{$peer.Username}}"{{end}}>{{$peer.Name}}</a>{{end}}</h1><a class="private-handle" href="{{$profileURL}}"{{if .Site.UserCardEnabled}} data-user-card="{{$peer.Username}}"{{end}}>{{if eq .Kind "private-compose"}}{{$peer.Name}} · {{end}}@{{$peer.Username}}</a></div>
+    </div>
+    {{if $peer.ConversationID}}
+    <details class="private-options">
+      <summary class="btn-outline-sm">{{template "icon-more"}} 会话选项</summary>
+      <form method="post" action="{{$peer.Path}}/preferences">
+        <input type="hidden" name="kind" value="mute">
+        <button class="btn-outline-sm" name="enabled" value="{{not $peer.Muted}}" type="submit"><span class="icon ti-bell-off" aria-hidden="true"></span> {{if $peer.Muted}}关闭免打扰{{else}}开启免打扰{{end}}</button>
+      </form>
+      <form method="post" action="{{$peer.Path}}/preferences">
+        <input type="hidden" name="kind" value="archive">
+        <button class="btn-outline-sm" name="enabled" value="{{not $peer.Archived}}" type="submit">{{if $peer.Archived}}移回收件箱{{else}}归档会话{{end}}</button>
+      </form>
+      <form method="post" action="{{$peer.Path}}/preferences">
+        <input type="hidden" name="kind" value="block">
+        <button class="btn-outline-sm" name="enabled" value="{{not $peer.Blocked}}" type="submit">{{template "icon-block"}} {{if $peer.Blocked}}解除屏蔽{{else}}屏蔽对方{{end}}</button>
+      </form>
+    </details>
+    {{end}}
+  </header>
+  {{with .Links}}
+  {{if or .Previous .Next .First}}
+  <nav class="pagination private-message-pages" aria-label="会话消息分页">
+    {{with .Previous}}<a class="btn-outline-sm" href="{{.}}">{{template "icon-prev"}} 更早的消息</a>{{end}}
+    {{with .Next}}<a class="btn-outline-sm" href="{{.}}">更新的消息 {{template "icon-next"}}</a>{{end}}
+    {{with .First}}<a class="btn-outline-sm" href="{{.}}">返回最新消息</a>{{end}}
+  </nav>
+  {{end}}
+  {{end}}
+  {{if $data.Messages}}
+  <ol class="private-message-list" role="list">
+    {{range $data.Messages}}
+    <li class="private-message{{if .Mine}} is-mine{{end}}" id="message-{{.ID}}">
+      {{template "member-avatar" (memberAvatar .Username .Name .Avatar 34 "post-avatar" "")}}
+      <div class="private-message-content">
+        <div class="private-message-meta"><strong>{{if .Mine}}我{{else if and .Username (not .Deleted) (not .Hidden)}}<a href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>{{.Name}}</a>{{else}}{{.Name}}{{end}}</strong><time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time></div>
+        {{if or .Deleted .Hidden}}<p class="private-message-body is-hidden">{{if .Deleted}}此消息已删除。{{else}}此消息已被管理团队隐藏。{{end}}</p>
+        {{else}}
+          {{with .Quote}}{{if .ID}}<blockquote class="private-message-quote">{{if .Name}}<a href="{{$peer.Path}}?at={{.ID}}#message-{{.ID}}">{{.Name}}</a>{{end}}<span>{{.Preview}}</span></blockquote>{{end}}{{end}}
+          {{if .Body}}<p class="private-message-body">{{.Body}}</p>{{end}}
+          {{if .ImageWidth}}{{template "private-message-image" (.ImagePath $peer.ConversationID)}}{{end}}
+          <div class="private-message-actions">
+            {{if $data.CanSend}}<a class="private-message-report" href="{{$peer.Path}}?quote={{.ID}}#private-body">{{template "icon-quote"}} 引用</a>{{end}}
+            {{if .Mine}}<details class="private-message-report"><summary>删除</summary><form method="post" action="{{$peer.Path}}/delete/{{.ID}}"><p>双方的会话中都会显示「此消息已删除」。</p><button class="btn-outline-sm" type="submit">确认删除</button></form></details>
+            {{else if .Reported}}<span class="private-message-report">已举报</span>{{else}}<a class="private-message-report" href="{{$peer.Path}}/report/{{.ID}}" aria-label="举报此条私信">{{template "icon-flag"}} 举报</a>{{end}}
+          </div>
+        {{end}}
+      </div>
+    </li>
+    {{end}}
+  </ol>
+  {{end}}
+  {{with $data.Error}}<p class="form-error" id="private-message-error" role="alert">{{.}}</p>{{end}}
+  {{if $data.CanSend}}
+  <form class="private-compose" method="post" enctype="multipart/form-data" action="{{if eq .Kind "private-compose"}}{{$peer.ComposePath}}{{else}}{{$peer.Path}}/send{{end}}">
+    <input type="hidden" name="submission" value="{{$data.Submission}}">
+    {{with $data.Quote}}{{if .ID}}<input type="hidden" name="quote" value="{{.ID}}"><blockquote class="private-message-quote"><strong>引用 {{.Name}}</strong><span>{{.Preview}}</span><a class="private-message-report" href="{{$peer.Path}}#private-body">取消引用</a></blockquote>{{end}}{{end}}
+    <div class="form-field"><label for="private-body">消息正文</label><textarea id="private-body" name="body" rows="4" maxlength="4000"{{if $data.Error}} aria-describedby="private-message-error"{{end}}>{{$data.Body}}</textarea></div>
+    <div class="form-field"><label for="private-image">图片</label><input id="private-image" type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp" aria-describedby="private-image-note"><p id="private-image-note" class="field-note">每条私信可附一张 5 MB 以内的图片。</p></div>
+    <button class="button button-primary" type="submit">发送私信</button>
+  </form>
+  {{else}}
+    {{if and $data.SendHint (ne $data.Error $data.SendHint)}}<p class="private-disabled" role="status">{{$data.SendHint}}</p>{{end}}
+    {{with $data.Body}}<div class="form-field"><label for="private-unsent">未发送的正文</label><textarea id="private-unsent" rows="4" readonly>{{.}}</textarea></div>{{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{define "private-report"}}
+{{$data := .Messages}}
+<section class="panel single-panel private-panel" aria-labelledby="private-report-title">
+  <a class="btn-outline-sm private-back" href="{{$data.Peer.Path}}">{{template "icon-prev"}} 返回会话</a>
+  <h1 id="private-report-title">举报私信</h1>
+  <p class="panel-description">来自 {{$data.Report.Name}} 的消息</p>
+  {{with $data.Report.Body}}<blockquote class="private-message-body">{{.}}</blockquote>{{end}}
+  {{if $data.Report.ImageWidth}}{{template "private-message-image" ($data.Report.ImagePath $data.Peer.ConversationID)}}{{end}}
+  {{if $data.Report.Reported}}<p role="status" class="settings-notice">这条私信已提交审核。</p>
+  {{else}}
+  <form class="private-compose" method="post" action="{{$data.Peer.Path}}/report/{{$data.Report.ID}}">
+    <div class="form-field"><label for="private-report-reason">举报理由</label><textarea id="private-report-reason" name="reason" rows="4" required maxlength="500" aria-describedby="private-report-note{{if $data.Error}} private-report-error{{end}}">{{$data.Reason}}</textarea>
+    <p id="private-report-note" class="field-note">超级管理员可查看这条私信及附近的消息，作为处理依据。</p>
+    {{with $data.Error}}<p id="private-report-error" class="field-error" role="alert">{{.}}</p>{{end}}</div>
+    <button class="button button-primary" type="submit">提交举报</button>
+  </form>
+  {{end}}
+</section>
+{{end}}
+
+{{define "private-message-image"}}<a class="private-message-image" href="{{.}}" target="_blank" rel="noopener noreferrer" aria-label="在新标签页查看私信原图"><img src="{{.}}" loading="lazy" decoding="async" alt="私信图片"></a>{{end}}

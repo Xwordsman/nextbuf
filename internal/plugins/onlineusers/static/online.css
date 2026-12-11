@@ -1,0 +1,14 @@
+#online-users { scroll-margin-top: calc(var(--header-h) + 12px); }
+
+.online-users-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.online-users-heading .stats-members-heading,
+.online-users-empty { margin: 0; }
+
+.online-users-empty a { color: var(--accent-ink); }

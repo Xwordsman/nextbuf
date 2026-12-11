@@ -1,0 +1,109 @@
+{{define "member-privacy"}}
+{{$privacy := .MemberSettings.Privacy}}
+<div class="member-account member-privacy" data-account-dialog="{{$privacy.Dialog}}">
+  {{if not $privacy.Dialog}}{{with $privacy.Notice}}<p class="member-account-notice" role="status" data-setting-notice>{{.}}</p>{{end}}{{end}}
+
+  <section class="member-account-section" aria-labelledby="privacy-interaction">
+    <h2 id="privacy-interaction">互动</h2>
+    {{template "privacy-switch" $privacy.Follow}}
+    {{range $privacy.Audiences}}
+    <details class="privacy-choice" name="privacy-audience" data-account-choice>
+      <summary class="member-account-row">
+        <span class="member-account-label member-account-summary">
+          <span>{{.Label}}</span>{{if eq .Key "mention"}}<small>限制谁能通过 @用户名 向你发送提及通知。</small>{{end}}
+        </span>
+        <span class="member-account-value"><span class="btn-outline-sm">{{.Current}}{{template "icon-chevron"}}</span></span>
+      </summary>
+      <form method="post" action="/preferences/privacy" class="privacy-choice-options" aria-label="{{.Label}}" data-save-setting="{{.Key}}">
+        <input type="hidden" name="field" value="{{.Key}}">
+        {{$current := .Value}}
+        {{range .Options}}
+        <button type="submit" name="value" value="{{.Value}}" class="privacy-choice-option"{{if eq .Value $current}} aria-current="true"{{end}}>{{.Label}}</button>
+        {{end}}
+      </form>
+    </details>
+    {{end}}
+  </section>
+
+  <section class="member-account-section" aria-labelledby="privacy-visibility">
+    <h2 id="privacy-visibility">可见性</h2>
+    {{range $privacy.Visibility}}{{template "privacy-switch" .}}{{end}}
+  </section>
+
+  <section class="member-account-section privacy-block-section" aria-labelledby="privacy-blocking">
+    <h2 id="privacy-blocking">屏蔽</h2>
+    <a class="member-account-row" href="/preferences/privacy?blocks=users" data-block-tab="users" aria-haspopup="dialog">
+      <span class="member-account-label">已屏蔽的用户</span><span class="member-account-value">管理{{template "icon-next"}}</span>
+    </a>
+    <a class="member-account-row" href="/preferences/privacy?blocks=nodes" data-block-tab="nodes" aria-haspopup="dialog">
+      <span class="member-account-label member-account-summary"><span>已屏蔽的节点</span><small>从全站主题列表和热门内容中隐藏这些节点的帖子。</small></span>
+      <span class="member-account-value">管理{{template "icon-next"}}</span>
+    </a>
+  </section>
+
+  <section class="member-account-section" aria-labelledby="privacy-external">
+    <h2 id="privacy-external">外部连接</h2>
+    <div class="member-account-row privacy-placeholder"><span class="member-account-label">不再提醒的网站</span><span class="member-account-value">暂未开放</span></div>
+  </section>
+
+  {{if $privacy.Dialog}}
+  <dialog id="member-account-privacy-blocks" class="member-account-dialog privacy-block-dialog" data-block-tab="{{$privacy.Tab}}" aria-labelledby="privacy-block-title">
+    <header class="privacy-dialog-heading">
+      <h2 id="privacy-block-title">屏蔽管理</h2>
+      <button type="button" class="btn-outline-sm" data-close-account aria-label="关闭">{{template "icon-close"}}</button>
+    </header>
+    <nav class="feed-tabs privacy-block-tabs" aria-label="屏蔽类型">
+      <a class="feed-tab{{if eq $privacy.Tab "users"}} active{{end}}" href="/preferences/privacy?blocks=users"{{if eq $privacy.Tab "users"}} aria-current="page"{{end}}>已屏蔽的用户</a>
+      <a class="feed-tab{{if eq $privacy.Tab "nodes"}} active{{end}}" href="/preferences/privacy?blocks=nodes"{{if eq $privacy.Tab "nodes"}} aria-current="page"{{end}}>已屏蔽的节点</a>
+    </nav>
+    <form method="get" action="/preferences/privacy" class="account-form privacy-block-search">
+      <input type="hidden" name="blocks" value="{{$privacy.Tab}}">
+      <div class="form-field">
+        <label class="sr-only" for="privacy-block-search">{{if eq $privacy.Tab "users"}}搜索用户{{else}}搜索节点{{end}}</label>
+        <input id="privacy-block-search" type="search" name="q" value="{{$privacy.Search}}" maxlength="100" autocomplete="off" placeholder="{{if eq $privacy.Tab "users"}}搜索昵称或用户名{{else}}搜索节点名称或标识{{end}}" autofocus>
+      </div>
+      <button class="btn-outline-sm" type="submit">{{template "icon-search"}}搜索</button>
+      {{if $privacy.Search}}<a class="btn-outline-sm" href="/preferences/privacy?blocks={{$privacy.Tab}}">清除</a>{{end}}
+    </form>
+    {{with $privacy.Notice}}<p class="member-account-notice" role="status">{{.}}</p>{{end}}
+    {{if $privacy.Blocks}}
+    <ul class="privacy-block-list" aria-label="{{if $privacy.Search}}搜索结果{{else}}已屏蔽名单{{end}}" role="list">
+      {{range $privacy.Blocks}}
+      <li>
+        <span class="privacy-block-identity">
+          {{if eq $privacy.Tab "users"}}{{template "member-avatar" (memberAvatar .Key .Name .Avatar 32 "" "")}}{{else}}{{template "node-dot" .Key}}{{end}}
+          <span><strong>{{.Name}}</strong><small>{{if eq $privacy.Tab "users"}}@{{end}}{{.Key}}</small></span>
+        </span>
+        <form method="post" action="/preferences/privacy">
+          <input type="hidden" name="field" value="{{$privacy.Tab}}">
+          <input type="hidden" name="target" value="{{.ID}}">
+          <input type="hidden" name="q" value="{{$privacy.Search}}">
+          <button class="btn-outline-sm" type="submit" name="value" value="{{not .Blocked}}">{{if .Blocked}}解除屏蔽{{else}}屏蔽{{end}}</button>
+        </form>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="privacy-block-empty">{{if $privacy.Search}}没有找到匹配的结果。{{else if eq $privacy.Tab "users"}}还没有屏蔽用户。{{else}}还没有屏蔽节点。{{end}}</p>
+    {{end}}
+    {{if or $privacy.Previous $privacy.Next}}<nav class="privacy-block-pages" aria-label="屏蔽列表分页">
+      {{with $privacy.Previous}}<a class="btn-outline-sm" href="{{.}}">上一页</a>{{end}}
+      {{with $privacy.Next}}<a class="btn-outline-sm" href="{{.}}">下一页</a>{{end}}
+    </nav>{{end}}
+  </dialog>
+  {{end}}
+</div>
+{{end}}
+
+{{define "privacy-switch"}}
+<form method="post" action="/preferences/privacy" class="profile-switch-row" data-save-setting="{{.Key}}">
+  <input type="hidden" name="field" value="{{.Key}}">
+  <button class="member-account-row" type="submit" name="value" value="{{not .Enabled}}" role="switch" aria-checked="{{.Enabled}}"
+    aria-labelledby="privacy-switch-{{.Key}}" aria-describedby="privacy-hint-{{.Key}}">
+    <span class="member-account-label member-account-summary">
+      <span id="privacy-switch-{{.Key}}">{{.Label}}</span><small id="privacy-hint-{{.Key}}">{{.Hint}}</small>
+    </span>
+    <span class="member-account-value"><span class="profile-setting-switch" aria-hidden="true"></span></span>
+  </button>
+</form>
+{{end}}

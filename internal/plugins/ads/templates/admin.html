@@ -1,0 +1,103 @@
+{{define "admin-ads"}}
+<div class="ads-page">
+  <nav class="ads-tabs" aria-label="广告推广管理">
+    <a href="/admin/extensions/plugins/ads"{{if not (eq .Ads.Filter "settings" "new" "payments")}} aria-current="page"{{end}}>投放订单</a>
+    {{if .Site.Ads.Enabled}}<a href="/admin/extensions/plugins/ads/payments"{{if eq .Ads.Filter "payments"}} aria-current="page"{{end}}>核对收款</a>{{end}}
+    <a href="/admin/extensions/plugins/ads/settings"{{if eq .Ads.Filter "settings"}} aria-current="page"{{end}}>投放设置</a>
+    {{if .Site.Ads.Enabled}}<a href="/admin/extensions/plugins/ads/new"{{if eq .Ads.Filter "new"}} aria-current="page"{{end}}>新建排期</a>{{end}}
+  </nav>
+  {{template "ads-feedback" .Ads}}
+  {{if not .Site.Ads.Enabled}}<p class="ads-message">广告推广目前停用。可在<a href="/admin/extensions/plugins">插件管理</a>启用。</p>{{end}}
+  {{if eq .Ads.Filter "new"}}
+    <p>直接为指定会员或当前账号安排展示。后台排期免费。</p>
+    {{template "ads-admin-application-form" .}}
+  {{else if eq .Ads.Filter "settings"}}
+    {{template "admin-ads-settings" .}}
+  {{else if eq .Ads.Filter "payments"}}
+    {{template "ad-payments" .}}
+  {{else if eq .Ads.Filter "order"}}
+    {{template "ads-order-detail" .}}
+    {{$c := .Ads.Campaign}}
+    {{if and .Site.Ads.Enabled (ne $c.State "已到期") (or $c.Reviewable (eq $c.Status "live" "paused" "refund_pending") (and (eq $c.Status "awaiting_payment") $c.ManualPayment))}}
+    <form class="ads-panel ads-form" method="post" action="/admin/extensions/plugins/ads/order/{{$c.ID}}">
+      <input type="hidden" name="creative" value="{{$c.Current.ID}}">
+      {{if eq $c.Status "awaiting_payment"}}<p class="field-note">核对实际到账金额 {{$c.Amount .Site.Points.Name}} 后确认收款。订单随后进入审核队列。</p>{{end}}
+      {{if eq $c.Status "refund_pending"}}<p class="field-note">请向申请人全额退回 {{$c.Amount .Site.Points.Name}}，再确认退款。</p>{{end}}
+      <label class="form-field"><span>处理备注</span><textarea name="note" rows="2" maxlength="240"></textarea></label>
+      <div class="ads-actions">
+        {{if eq $c.Status "awaiting_payment"}}<button class="button button-primary" name="action" value="confirm_payment">确认收款</button>{{end}}
+        {{if eq $c.Status "refund_pending"}}<button class="button button-primary" name="action" value="confirm_refund">确认已退款</button>{{end}}
+        {{if $c.Reviewable}}<button class="button button-primary" name="action" value="approve">通过审核</button><button class="btn-outline-sm" name="action" value="reject">拒绝素材{{if and (not $c.Starts) $c.Price}}并{{if $c.UsesPoints}}退款{{else}}转待退款{{end}}{{end}}</button>{{end}}
+        {{if eq $c.Status "live"}}<button class="btn-outline-sm" name="action" value="pause">暂停投放</button>{{end}}
+        {{if eq $c.Status "paused"}}<button class="btn-outline-sm" name="action" value="resume">恢复投放</button>{{end}}
+      </div>
+    </form>
+    {{end}}
+  {{else}}
+    <form class="filter-bar" method="get" action="/admin/extensions/plugins/ads">
+      <label class="form-field"><span>订单状态</span><select name="status">
+        <option value="">全部</option>
+        <option value="awaiting_payment"{{if eq .Ads.Filter "awaiting_payment"}} selected{{end}}>历史待付款</option>
+        <option value="review"{{if eq .Ads.Filter "review"}} selected{{end}}>待审核</option>
+        <option value="live"{{if eq .Ads.Filter "live"}} selected{{end}}>已排期或投放</option>
+        <option value="paused"{{if eq .Ads.Filter "paused"}} selected{{end}}>已暂停</option>
+        <option value="refund_pending"{{if eq .Ads.Filter "refund_pending"}} selected{{end}}>待退款</option>
+        <option value="refunded"{{if eq .Ads.Filter "refunded"}} selected{{end}}>已退款</option>
+        <option value="rejected"{{if eq .Ads.Filter "rejected"}} selected{{end}}>未通过</option>
+        <option value="retired"{{if eq .Ads.Filter "retired"}} selected{{end}}>已停止受理</option>
+      </select></label>
+      <button class="btn-outline-sm" type="submit">筛选</button>
+    </form>
+    {{template "ads-order-list" .}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "admin-ads-settings"}}
+{{with .Ads.Settings}}
+<form class="ads-panel ads-form" method="post" action="/admin/extensions/plugins/ads/settings">
+  <fieldset><legend>自助申请与展示位置</legend><div class="ads-settings-options">
+    <label><input type="checkbox" name="self_serve" value="1"{{if .SelfServe}} checked{{end}}> 允许会员自助申请</label>
+    <label><input type="checkbox" name="home_sidebar" value="1"{{if .HomeSidebar}} checked{{end}}> 首页右侧栏</label>
+    <label><input type="checkbox" name="node_sidebar" value="1"{{if .NodeSidebar}} checked{{end}}> 节点右侧栏</label>
+    <label><input type="checkbox" name="topic_sidebar" value="1"{{if .TopicSidebar}} checked{{end}}> 主题右侧栏</label>
+    <label><input type="checkbox" name="home_feed" value="1"{{if .HomeFeed}} checked{{end}}> 首页信息流</label>
+    <label><input type="checkbox" name="node_feed" value="1"{{if .NodeFeed}} checked{{end}}> 节点信息流</label>
+    <label><input type="checkbox" name="topic_post" value="1"{{if .TopicPost}} checked{{end}}> 帖子内「加入讨论」下方</label>
+  </div></fieldset>
+  <fieldset><legend>展示方式和频率</legend><div class="ads-form-grid">
+    <label class="form-field"><span>侧栏横幅展示方式</span><select name="rotate"><option value="0"{{if not .Rotate}} selected{{end}}>平铺展示</option><option value="1"{{if .Rotate}} selected{{end}}>轮播展示</option></select></label>
+    <label class="form-field"><span>横幅数量上限</span><input type="number" name="banner_limit" min="1" max="6" value="{{.BannerLimit}}" required></label>
+    <label class="form-field"><span>文字数量上限</span><input type="number" name="text_limit" min="0" max="10" value="{{.TextLimit}}" required></label>
+    <label class="form-field"><span>每隔多少条主题插入广告</span><input type="number" name="feed_every" min="5" max="100" value="{{.FeedEvery}}" required></label>
+    <label class="form-field"><span>每页信息流广告上限</span><input type="number" name="feed_limit" min="1" max="5" value="{{.FeedLimit}}" required></label>
+    <label class="form-field"><span>信息流广告标题后的简介</span><select name="show_feed_description"><option value="1"{{if .ShowFeedDescription}} selected{{end}}>有简介时显示</option><option value="0"{{if not .ShowFeedDescription}} selected{{end}}>隐藏</option></select><span class="field-note">适用于首页和节点页的主题列表及卡片。</span></label>
+    <label class="form-field"><span>广告链接方式</span><select name="direct_links"><option value="0"{{if not .DirectLinks}} selected{{end}}>站内跳转</option><option value="1"{{if .DirectLinks}} selected{{end}}>直接打开原链接</option></select><span class="field-note">适用于侧栏、列表信息流和帖子内的广告。直链的点击统计依赖浏览器脚本。</span></label>
+  </div></fieldset>
+  <fieldset><legend>支付方式</legend>
+    <label class="form-field"><span>新订单的支付方式</span><select name="payment_mode" required><option value="cny"{{if eq .PaymentMode "cny"}} selected{{end}}>真实支付（人民币）</option><option value="points"{{if eq .PaymentMode "points"}} selected{{end}}>论坛金币（{{$.Site.Points.Name}}）</option></select></label>
+    <p class="field-note">付款后进入素材审核。切换支付方式和调整价格均适用于新订单，填 0 表示免费。</p>
+    {{if not $.Site.Points.Enabled}}<p class="field-note">站点的金币功能当前关闭，开启后会员才可支付金币订单。</p>{{end}}
+  </fieldset>
+  <fieldset><legend>真实支付价格</legend><div class="ads-form-grid">
+    <label class="form-field"><span>合作伙伴（元 / 年）</span><input type="number" name="partner_price" min="0" max="999999999.99" step="0.01" value="{{.PartnerPriceInput}}" required></label>
+    <label class="form-field"><span>图片广告（元 / 月）</span><input type="number" name="banner_price" min="0" max="999999999.99" step="0.01" value="{{.BannerPriceInput}}" required></label>
+    <label class="form-field"><span>文字广告（元 / 月）</span><input type="number" name="text_price" min="0" max="999999999.99" step="0.01" value="{{.TextPriceInput}}" required></label>
+    <label class="form-field"><span>信息流广告（元 / 月）</span><input type="number" name="feed_price" min="0" max="999999999.99" step="0.01" value="{{.FeedPriceInput}}" required></label>
+  </div></fieldset>
+  <fieldset><legend>论坛金币价格</legend><div class="ads-form-grid">
+    <label class="form-field"><span>合作伙伴（{{$.Site.Points.Name}} / 年）</span><input type="number" name="partner_points" min="0" max="99999999999" step="1" value="{{.PartnerPoints}}" required></label>
+    <label class="form-field"><span>图片广告（{{$.Site.Points.Name}} / 月）</span><input type="number" name="banner_points" min="0" max="99999999999" step="1" value="{{.BannerPoints}}" required></label>
+    <label class="form-field"><span>文字广告（{{$.Site.Points.Name}} / 月）</span><input type="number" name="text_points" min="0" max="99999999999" step="1" value="{{.TextPoints}}" required></label>
+    <label class="form-field"><span>信息流广告（{{$.Site.Points.Name}} / 月）</span><input type="number" name="feed_points" min="0" max="99999999999" step="1" value="{{.FeedPoints}}" required></label>
+  </div></fieldset>
+  <fieldset><legend>广告周期折扣</legend><p class="field-note">填写折数，10 为原价，9 为九折，0 为免费。适用于图片、文字和信息流广告。</p><div class="ads-form-grid">
+    <label class="form-field"><span>季度（折）</span><input type="number" name="quarter_discount" min="0" max="10" step="0.01" value="{{.QuarterDiscountInput}}" required></label>
+    <label class="form-field"><span>半年（折）</span><input type="number" name="half_year_discount" min="0" max="10" step="0.01" value="{{.HalfYearDiscountInput}}" required></label>
+    <label class="form-field"><span>一年（折）</span><input type="number" name="year_discount" min="0" max="10" step="0.01" value="{{.YearDiscountInput}}" required></label>
+  </div></fieldset>
+  <fieldset><legend>人民币收款</legend><label class="form-field"><span>付款说明</span><textarea name="payment_instructions" rows="3" maxlength="500" required>{{.PaymentInstructions}}</textarea><span class="field-note">说明显示在付款页。会员转账后提交流水号，站务在「核对收款」中确认实际到账。</span></label></fieldset>
+  <button type="submit" class="button button-primary">保存投放设置</button>
+</form>
+{{end}}
+{{end}}

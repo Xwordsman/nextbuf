@@ -1,0 +1,34 @@
+{{define "member-settings"}}
+<header class="feed-heading">
+  <h1>我的设置</h1>
+</header>
+
+{{$active := .MemberSettings.Active}}
+<div class="feed-toolbar member-settings-toolbar">
+  <nav class="feed-tabs" aria-label="设置栏目">
+    {{range .MemberSettings.Tabs}}
+    {{$current := eq .Path $active.Path}}
+    <a class="feed-tab{{if $current}} active{{end}}" href="{{.Path}}"{{if $current}} aria-current="page"{{end}}>{{.Label}}</a>
+    {{end}}
+  </nav>
+</div>
+
+{{if eq .Kind "avatar-settings"}}
+  {{template "avatar-settings" .}}
+{{else if eq $active.Path "/preferences"}}
+  {{template "member-account" .}}
+{{else if eq $active.Path "/preferences/profile"}}
+  {{template "member-profile-settings" .}}
+{{else if eq $active.Path "/preferences/privacy"}}
+  {{template "member-privacy" .}}
+{{else if eq $active.Path "/preferences/general"}}
+  {{template "member-preferences" .}}
+{{else if eq $active.Path "/preferences/notifications"}}
+  {{template "member-notifications" .}}
+{{else}}
+  <section class="member-settings-section" aria-labelledby="member-settings-section-title">
+    <h2 id="member-settings-section-title">{{$active.Label}}</h2>
+    <p class="member-settings-empty">此栏目暂未开放。</p>
+  </section>
+{{end}}
+{{end}}

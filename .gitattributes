@@ -8,3 +8,4 @@
 *.webp binary
 *.woff binary
 *.woff2 binary
+internal/plugins/markdown/static/rich-editor.js whitespace=-blank-at-eol

@@ -1,0 +1,153 @@
+{{define "site-settings"}}
+<form class="site-settings admin-settings" method="post" action="/admin/settings/site" enctype="multipart/form-data">
+  {{if .Saved}}<p class="settings-notice" role="status">站点设置已保存。</p>{{end}}
+  {{with index .Errors "form"}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+  <fieldset class="settings-group">
+    <legend>站点标识</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="site-name">社区名称</label>
+        <input id="site-name" name="site_name" value="{{.Values.Name}}" maxlength="60" required{{if index .Errors "site_name"}} aria-invalid="true" aria-describedby="site-name-error"{{end}}>
+        {{with index .Errors "site_name"}}<p class="form-error" id="site-name-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="site-origin">网站域名</label>
+        <input id="site-origin" name="site_origin" value="{{.Values.Origin}}" maxlength="253" placeholder="forum.example.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="site-origin-help{{if index .Errors "site_origin"}} site-origin-error{{end}}"{{if index .Errors "site_origin"}} aria-invalid="true"{{end}}>
+        {{with index .Errors "site_origin"}}<p class="form-error" id="site-origin-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="site-origin-help">用于规范网址、邮件链接和 Turnstile 校验。只填写域名时使用 HTTPS，本地开发可填写 http://localhost:8223。换域名时，先关闭 Turnstile，再更新 Cloudflare 中的小组件域名。</p>
+      </div>
+      <div class="form-field">
+        <label for="logo-url">网站 Logo</label>
+        <input id="logo-url" name="logo_url" value="{{.Values.LogoURL}}" maxlength="2048" placeholder="/assets/logo.png" autocapitalize="none" spellcheck="false" aria-describedby="image-url-help{{if index .Errors "logo_url"}} logo-url-error{{end}}"{{if index .Errors "logo_url"}} aria-invalid="true"{{end}}>
+        <input name="logo_file" type="file" accept="image/png" aria-label="上传网站 Logo" aria-describedby="image-url-help">
+        {{with .Values.LogoURL}}<img class="settings-image-preview" src="{{.}}" alt="已保存的 Logo">{{end}}
+        {{with index .Errors "logo_url"}}<p class="form-error" id="logo-url-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="favicon-url">网站 Favicon</label>
+        <input id="favicon-url" name="favicon_url" value="{{.Values.FaviconURL}}" maxlength="2048" placeholder="/assets/favicon.ico" autocapitalize="none" spellcheck="false" aria-describedby="image-url-help{{if index .Errors "favicon_url"}} favicon-url-error{{end}}"{{if index .Errors "favicon_url"}} aria-invalid="true"{{end}}>
+        <input name="favicon_file" type="file" accept="image/png" aria-label="上传网站 Favicon" aria-describedby="image-url-help">
+        {{with .Values.FaviconURL}}<img class="settings-image-preview favicon-preview" src="{{.}}" alt="已保存的 Favicon">{{end}}
+        {{with index .Errors "favicon_url"}}<p class="form-error" id="favicon-url-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="image-url-help">可填写图片地址，或上传 2 MB 以内的静态 PNG。保存后显示预览。清空地址并保存即可移除图片。</p>
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>浏览体验</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="default-theme">默认主题配色</label>
+        <select id="default-theme" name="default_theme" aria-describedby="default-theme-help{{if index .Errors "default_theme"}} default-theme-error{{end}}"{{if index .Errors "default_theme"}} aria-invalid="true"{{end}}>
+          <option value="light"{{if eq .Values.DefaultTheme "light"}} selected{{end}}>白天模式</option>
+          <option value="dark"{{if eq .Values.DefaultTheme "dark"}} selected{{end}}>暗黑模式</option>
+        </select>
+        {{with index .Errors "default_theme"}}<p class="form-error" id="default-theme-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="default-theme-help">访客在顶栏手动切换主题后，优先使用其选择。</p>
+      </div>
+      <div class="form-field">
+        <label for="avatar-shape">头像形状</label>
+        <select id="avatar-shape" name="avatar_shape"{{if index .Errors "avatar_shape"}} aria-invalid="true" aria-describedby="avatar-shape-error"{{end}}>
+          <option value="circle"{{if eq .Values.AvatarShape "circle"}} selected{{end}}>圆形</option>
+          <option value="square"{{if eq .Values.AvatarShape "square"}} selected{{end}}>方形</option>
+        </select>
+        {{with index .Errors "avatar_shape"}}<p class="form-error" id="avatar-shape-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="feed-mode">列表翻页加载模式</label>
+        <select id="feed-mode" name="feed_mode" aria-describedby="feed-mode-help{{if index .Errors "feed_mode"}} feed-mode-error{{end}}"{{if index .Errors "feed_mode"}} aria-invalid="true"{{end}}>
+          <option value="pages"{{if eq .Values.FeedMode "pages"}} selected{{end}}>传统数字翻页</option>
+          <option value="scroll"{{if eq .Values.FeedMode "scroll"}} selected{{end}}>下拉滚动加载</option>
+        </select>
+        {{with index .Errors "feed_mode"}}<p class="form-error" id="feed-mode-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="feed-mode-help">适用于主题列表和帖子内的回复。会员可以在个人偏好中选择加载方式。</p>
+      </div>
+      <div class="form-field">
+        <label for="default-reply-layout">默认回复视图</label>
+        <select id="default-reply-layout" name="default_reply_layout" aria-describedby="default-reply-layout-help{{if index .Errors "default_reply_layout"}} default-reply-layout-error{{end}}"{{if index .Errors "default_reply_layout"}} aria-invalid="true"{{end}}>
+          <option value="nested"{{if eq .Values.DefaultReplyLayout "nested"}} selected{{end}}>嵌套</option>
+          <option value="flat"{{if eq .Values.DefaultReplyLayout "flat"}} selected{{end}}>平铺</option>
+        </select>
+        {{with index .Errors "default_reply_layout"}}<p class="form-error" id="default-reply-layout-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="default-reply-layout-help">读者手动选择后，优先使用其选择。</p>
+      </div>
+      <div class="form-field">
+        <label for="nodes-expanded">左侧节点导航</label>
+        <select id="nodes-expanded" name="nodes_expanded"{{if index .Errors "nodes_expanded"}} aria-invalid="true" aria-describedby="nodes-expanded-error"{{end}}>
+          <option value="expanded"{{if .Values.NodesExpanded}} selected{{end}}>展开</option>
+          <option value="collapsed"{{if not .Values.NodesExpanded}} selected{{end}}>折叠</option>
+        </select>
+        {{with index .Errors "nodes_expanded"}}<p class="form-error" id="nodes-expanded-error">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>页脚信息</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="icp-number">网站 ICP 备案号</label>
+        <input id="icp-number" name="icp_number" value="{{.Values.ICPNumber}}" maxlength="80"{{if index .Errors "icp_number"}} aria-invalid="true" aria-describedby="icp-number-error"{{end}}>
+        {{with index .Errors "icp_number"}}<p class="form-error" id="icp-number-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="police-number">公安联网备案号</label>
+        <input id="police-number" name="police_number" value="{{.Values.PoliceNumber}}" maxlength="80"{{if index .Errors "police_number"}} aria-invalid="true" aria-describedby="police-number-error"{{end}}>
+        {{with index .Errors "police_number"}}<p class="form-error" id="police-number-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="copyright">页脚版权声明</label>
+        <input id="copyright" name="copyright" value="{{.Values.Copyright}}" maxlength="200"{{if index .Errors "copyright"}} aria-invalid="true" aria-describedby="copyright-error"{{end}}>
+        {{with index .Errors "copyright"}}<p class="form-error" id="copyright-error">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>运营与维护</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="site-open">站点运营状态</label>
+        <select id="site-open" name="site_open" aria-describedby="site-open-help{{if index .Errors "site_open"}} site-open-error{{end}}"{{if index .Errors "site_open"}} aria-invalid="true"{{end}}>
+          <option value="open"{{if .Values.Open}} selected{{end}}>开启</option>
+          <option value="closed"{{if not .Values.Open}} selected{{end}}>关闭</option>
+        </select>
+        {{with index .Errors "site_open"}}<p class="form-error" id="site-open-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="site-open-help">关闭后访客看到维护页，管理员仍可登录并恢复站点。</p>
+      </div>
+      <div class="form-field">
+        <label for="maintenance-message">站点维护提示</label>
+        <textarea id="maintenance-message" name="maintenance_message" rows="3" maxlength="500"{{if index .Errors "maintenance_message"}} aria-invalid="true" aria-describedby="maintenance-message-error"{{end}}>{{.Values.MaintenanceMessage}}</textarea>
+        {{with index .Errors "maintenance_message"}}<p class="form-error" id="maintenance-message-error">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="custom-code">统计 / 自定义代码</label>
+        <textarea class="mono" id="custom-code" name="custom_code" rows="5" maxlength="20000" spellcheck="false" aria-describedby="custom-code-help{{if index .Errors "custom_code"}} custom-code-error{{end}}"{{if index .Errors "custom_code"}} aria-invalid="true"{{end}}>{{.Values.CustomCode}}</textarea>
+        {{with index .Errors "custom_code"}}<p class="form-error" id="custom-code-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="custom-code-help">粘贴含 &lt;script&gt; 标签的代码。代码在公开主题列表和详情页的隔离框架中运行。统计脚本可从 <code>meta[name="nextbuf-page-url"]</code> 读取当前页面网址。</p>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存站点设置</button></div>
+</form>
+<section class="admin-settings profile-cover-settings" id="site-profile-cover" aria-labelledby="site-profile-cover-title">
+  <div class="settings-group">
+    <h2 id="site-profile-cover-title">个人主页默认封面</h2>
+    {{if .CoverSaved}}<p class="settings-notice" role="status">个人主页默认封面已保存。</p>{{end}}
+    {{with .CoverError}}<p class="form-error" role="alert">{{.}}</p>{{end}}
+    {{template "profile-cover" .Values.ProfileCoverURL}}
+    <form class="profile-cover-form" method="post" action="/admin/settings/site/profile-cover" enctype="multipart/form-data">
+      <input type="hidden" name="action" value="upload">
+      <div class="form-field">
+        <label for="site-cover-file">上传默认封面</label>
+        <input id="site-cover-file" name="cover_file" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="site-cover-hint" required>
+        <p class="field-hint" id="site-cover-hint">用于未自设封面的会员主页。静态 JPG、PNG 或 WebP，最大 2 MB。</p>
+      </div>
+      <button class="button button-primary" type="submit">保存默认封面</button>
+    </form>
+    {{if .Values.HasProfileCover}}
+    <form method="post" action="/admin/settings/site/profile-cover">
+      <button class="button" type="submit" name="action" value="reset">恢复内置封面</button>
+    </form>
+    {{end}}
+  </div>
+</section>
+{{end}}

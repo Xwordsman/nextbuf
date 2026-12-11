@@ -1,0 +1,13 @@
+<div class="paper-card">
+  <div class="paper-card-copy">
+    <a class="paper-node" href="{{.NodeURL}}">{{.Node}}</a>
+    <h2><a href="{{.TopicURL}}">{{.Title}}</a></h2>
+    {{if .Excerpt}}<p class="paper-excerpt">{{.Excerpt}}</p>{{end}}
+  </div>
+  <div class="paper-byline">
+    <img src="{{.AvatarURL}}" width="28" height="28" loading="lazy" decoding="async" alt="">
+    <a href="{{.AuthorURL}}">{{.Author}}</a>
+    <time datetime="{{.CreatedISO}}">{{.Created}}</time>
+    <a class="paper-replies" href="{{.TopicURL}}">{{.Replies}} 条回复</a>
+  </div>
+</div>

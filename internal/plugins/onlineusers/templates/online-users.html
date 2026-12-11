@@ -1,0 +1,21 @@
+{{define "online-users"}}
+<section class="stats-members" id="online-users" aria-labelledby="online-users-title">
+  <div class="online-users-heading">
+    <h3 class="stats-members-heading" id="online-users-title">{{template "icon-user"}} 在线用户</h3>
+    <span class="widget-meta mono">{{.OnlineTotal}} 人</span>
+  </div>
+  {{if .OnlineMembers}}
+  <ul class="stats-members-grid" role="list" aria-labelledby="online-users-title">
+    {{range .OnlineMembers}}
+    {{$name := or .Name .Username}}
+    <li><a class="stats-member-link" href="{{$.Site.Links.UserPath .Username}}" title="{{$name}} @{{.Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+      {{template "member-avatar" (memberAvatar .Username $name .AvatarKey 36 "" "" $.Site.OnlineUsers.ShowDot)}}
+      <span class="stats-member-name">{{$name}}</span>
+    </a></li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="online-users-empty widget-meta">暂无公开在线状态的活跃会员。{{if and .User.ID (not .OnlineHeartbeat)}} <a href="/preferences/profile#profile-switch-online">在线状态设置</a>{{end}}</p>
+  {{end}}
+</section>
+{{end}}

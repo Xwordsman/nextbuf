@@ -1,0 +1,93 @@
+{{define "private-panel"}}
+<section id="private-panel" class="private-window" role="dialog" aria-labelledby="private-window-title" data-private-panel="{{privatePanelPath}}" data-inbox="{{privateInboxPath}}"{{if and .Site.UserCardEnabled (not .AdminPage)}} data-private-user-cards{{end}} hidden>
+  <header class="private-window-header">
+    <h2 id="private-window-title" tabindex="-1">私信</h2>
+    <div class="private-window-controls">
+      <button class="icon-btn private-window-size" type="button" aria-label="放大私信窗口" title="放大私信窗口" aria-pressed="false" data-private-size><span data-size-expand>{{template "icon-maximize"}}</span><span data-size-restore hidden>{{template "icon-minimize"}}</span></button>
+      <button class="icon-btn" type="button" aria-label="折叠私信窗口" title="折叠私信窗口" data-private-fold>{{template "icon-chevron"}}</button>
+      <button class="icon-btn" type="button" aria-label="关闭私信窗口" title="关闭私信窗口" data-private-close>{{template "icon-close"}}</button>
+    </div>
+  </header>
+  <div class="private-window-body">
+    <section class="private-window-sidebar" aria-labelledby="private-window-inbox-title">
+      <header class="private-window-sidebar-header">
+        <h3 id="private-window-inbox-title" tabindex="-1">会话</h3>
+        <div class="private-window-controls">
+          <button class="icon-btn" type="button" aria-label="发起聊天" title="发起聊天" data-private-start>{{template "icon-plus"}}</button>
+          <details class="private-window-popover">
+            <summary class="icon-btn" aria-label="更多私信操作" title="更多私信操作">{{template "icon-more"}}</summary>
+            <div class="private-window-menu"><button class="menu-item" type="button" data-private-read-all>{{template "icon-check"}} 全部标为已读</button></div>
+          </details>
+        </div>
+      </header>
+      <div class="private-window-inbox">
+        <p class="private-window-note" data-private-inbox-note role="status"></p>
+        <ul class="private-window-list" data-private-list role="list"></ul>
+        <button class="btn-outline-sm private-window-page" type="button" data-private-more hidden>更多会话</button>
+      </div>
+      <a class="private-window-archive" href="{{privateInboxPath}}?box=archived">已归档的会话</a>
+    </section>
+    <section class="private-window-main" aria-label="聊天" data-private-main>
+      <div class="private-window-welcome" data-private-welcome>
+        <span class="private-window-illustration" aria-hidden="true">{{template "icon-message"}}</span>
+        <button class="btn-primary-sm" type="button" data-private-start>发起聊天</button>
+      </div>
+      <section class="private-window-finder" data-private-finder hidden>
+        <header class="private-window-chat-header">
+          <button class="icon-btn" type="button" aria-label="返回会话列表" title="返回会话列表" data-private-back>{{template "icon-prev"}}</button>
+          <h3>发起聊天</h3>
+        </header>
+        <div class="private-window-find-body">
+          <label class="private-window-search">{{template "icon-search"}}<input type="search" placeholder="搜索用户名或昵称" aria-label="用户名或昵称" maxlength="64" autocomplete="off" autocapitalize="none" data-private-search></label>
+          <p class="private-window-note" data-private-search-note role="status"></p>
+          <ul class="private-window-list" data-private-results role="list"></ul>
+        </div>
+      </section>
+      <section class="private-window-chat" data-private-chat hidden>
+        <header class="private-window-chat-header">
+          <button class="icon-btn private-window-mobile-back" type="button" aria-label="返回会话列表" title="返回会话列表" data-private-back>{{template "icon-prev"}}</button>
+          <a class="private-window-peer" data-private-peer></a>
+          <span class="private-window-muted icon ti-bell-off" role="img" aria-label="免打扰已开启" title="免打扰已开启" data-private-muted hidden></span>
+          <details class="private-window-popover" data-private-chat-menu hidden>
+            <summary class="icon-btn" aria-label="更多会话操作" title="更多会话操作">{{template "icon-more"}}</summary>
+            <div class="private-window-menu">
+              <button class="menu-item" type="button" data-private-mute><span class="icon ti-bell-off" aria-hidden="true"></span><span data-private-mute-label>开启免打扰</span></button>
+              <a class="menu-item" href="{{privateInboxPath}}" data-private-page>{{template "icon-link"}} 完整会话</a>
+            </div>
+          </details>
+        </header>
+        <div class="private-window-stream" tabindex="0" role="region" aria-label="消息记录" data-private-stream>
+          <button class="btn-outline-sm private-window-page" type="button" data-private-older hidden>更早的消息</button>
+          <p class="private-window-note" data-private-chat-note role="status"></p>
+          <button class="btn-outline-sm private-window-page" type="button" data-private-retry hidden>重新加载</button>
+          <ol class="private-window-messages" data-private-messages role="list"></ol>
+        </div>
+        <button class="btn-outline-sm private-window-latest" type="button" data-private-latest hidden>跳到最新</button>
+        <form class="private-window-compose" data-private-compose hidden>
+          <div class="private-window-draft" data-private-draft-quote hidden><div class="private-window-draft-text"><strong data-private-quote-name></strong><span data-private-quote-preview></span></div><button class="icon-btn" type="button" aria-label="移除引用" title="移除引用" data-private-remove-quote>{{template "icon-close"}}</button></div>
+          <div class="private-window-draft" data-private-draft-image hidden>{{template "icon-photo"}}<div class="private-window-draft-text" data-private-image-name></div><button class="icon-btn" type="button" aria-label="移除图片" title="移除图片" data-private-remove-image>{{template "icon-close"}}</button></div>
+          <textarea aria-label="消息正文" name="body" placeholder="输入消息" rows="2" maxlength="4000" data-private-body></textarea>
+          <div class="private-window-compose-tools">
+            <label class="icon-btn private-window-image-picker" title="选择图片">{{template "icon-photo"}}<span class="sr-only">选择图片</span><input class="sr-only" type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp" data-private-image></label>
+            <details class="private-window-popover private-window-emoji" data-private-emoji>
+              <summary class="icon-btn" aria-label="插入表情" title="插入表情">{{template "icon-smile"}}</summary>
+              <div class="private-window-menu private-window-emoji-grid" data-private-emojis></div>
+            </details>
+            <button class="btn-primary-sm" type="submit" data-private-send>发送</button>
+          </div>
+        </form>
+        <p class="private-window-note private-window-feedback" data-private-feedback role="status"></p>
+      </section>
+    </section>
+  </div>
+  <dialog class="private-window-delete" aria-labelledby="private-window-delete-title" data-private-delete-dialog>
+    <form method="dialog">
+      <h3 id="private-window-delete-title">删除这条私信？</h3>
+      <p>双方的会话中都会显示「此消息已删除」。</p>
+      <div class="private-window-delete-actions"><button class="btn-outline-sm" value="cancel" autofocus>取消</button><button class="btn-primary-sm" value="delete">删除</button></div>
+    </form>
+  </dialog>
+  <p class="sr-only" role="status" data-private-announcement></p>
+</section>
+<button class="private-window private-window-tab" type="button" aria-controls="private-panel" aria-expanded="false" data-private-reopen hidden>{{template "icon-message"}}<span>私信</span><span class="private-window-tab-count" data-private-tab-count hidden></span>{{template "icon-maximize"}}</button>
+{{end}}

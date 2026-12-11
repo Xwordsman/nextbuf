@@ -1,0 +1,92 @@
+{{define "markdown-format"}}
+<input type="hidden" name="body_format" value="{{if .}}markdown{{else}}text{{end}}">
+<div class="markdown-format" role="radiogroup" aria-label="正文编辑模式" data-markdown-format hidden>
+  <label title="Markdown">
+    <input type="radio" name="editor_mode" value="markdown" aria-label="Markdown" checked>
+    <span class="icon ti-markdown" aria-hidden="true"></span>
+  </label>
+  <label title="富文本">
+    <input type="radio" name="editor_mode" value="rich" aria-label="富文本">
+    <span class="icon ti-letter-a" aria-hidden="true"></span>
+  </label>
+</div>
+{{end}}
+
+{{define "markdown-toolbar"}}
+<div class="markdown-toolbar" role="group" aria-label="Markdown 工具栏" hidden>
+  <button type="button" data-markdown-command="bold" title="粗体" aria-label="粗体">{{template "icon-bold"}}</button>
+  <button type="button" data-markdown-command="italic" title="斜体" aria-label="斜体">{{template "icon-italic"}}</button>
+  <button type="button" data-markdown-command="strike" title="删除线" aria-label="删除线">{{template "icon-strikethrough"}}</button>
+  <button type="button" data-markdown-command="inlineCode" title="行内代码" aria-label="行内代码">{{template "icon-code"}}</button>
+  <button type="button" data-markdown-command="link" title="链接" aria-label="链接">{{template "icon-link"}}</button>
+  <button type="button" data-markdown-command="heading" title="标题" aria-label="标题">{{template "icon-heading"}}</button>
+  <button type="button" data-markdown-command="list" title="无序列表" aria-label="无序列表">{{template "icon-list"}}</button>
+  <button type="button" data-markdown-command="orderedList" title="有序列表" aria-label="有序列表">{{template "icon-list-numbers"}}</button>
+  <button type="button" data-markdown-command="quote" title="引用" aria-label="引用">{{template "icon-quote"}}</button>
+  <button type="button" data-markdown-command="code" title="代码块" aria-label="代码块">{{template "icon-terminal"}}</button>
+  <button type="button" data-markdown-command="table" title="表格" aria-label="表格">{{template "icon-table"}}</button>
+  <button type="button" data-markdown-command="rule" title="分隔线" aria-label="分隔线">{{template "icon-separator"}}</button>
+  <button type="button" data-markdown-command="image" title="图片链接" aria-label="图片链接">{{template "icon-photo"}}</button>
+  {{if and (ne .Kind "new-topic") .Site.Markdown.Attachments .Site.Uploads.PostFileLimit (not .EditForm.Stale)}}<button type="button" data-markdown-attach title="添加附件" aria-label="添加附件">{{template "icon-paperclip"}}</button>{{end}}
+  <button type="button" data-markdown-command="mention" title="提及用户" aria-label="提及用户" hidden>{{template "icon-at"}}</button>
+  {{with .Site.Markdown.Groups}}
+    <button type="button" data-markdown-emoji title="表情" aria-label="表情" hidden>{{template "icon-smile"}}</button>
+    <div class="markdown-emoji-menu" popover="auto" role="group" aria-label="选择表情">
+      <div class="markdown-emoji-header">点一下插入到正文</div>
+      <div class="markdown-emoji-body">
+        {{range .}}<template data-emoji-items="{{.Key}}">
+          <div class="markdown-emoji-items" data-emoji-layout="{{.Type}}">{{range .Items}}<button type="button" title="{{.}}">{{.}}</button>{{end}}</div>
+        </template>{{end}}
+        <div data-emoji-content></div>
+      </div>
+      <div class="markdown-emoji-tabs" role="group" aria-label="表情分类">
+        {{range .}}<button type="button" data-emoji-group="{{.Key}}" aria-pressed="false">{{.Name}}</button>{{end}}
+      </div>
+    </div>
+  {{end}}
+  <button type="button" data-markdown-command="reply" title="回复可见" aria-label="回复可见"><span class="icon ti-message-reply" aria-hidden="true"></span></button>
+  <button type="button" data-markdown-command="like" title="点赞可见" aria-label="点赞可见">{{template "icon-like"}}</button>
+  <button type="button" data-markdown-command="login" title="登录可见" aria-label="登录可见"><span class="icon ti-lock" aria-hidden="true"></span></button>
+</div>
+{{end}}
+
+{{define "markdown-view-actions"}}
+{{if or .Site.Markdown.Preview .Site.Markdown.Fullscreen}}
+<div class="markdown-view-actions" hidden>
+  {{if .Site.Markdown.Preview}}<button type="button" data-markdown-preview="{{markdownPreviewPath}}" aria-pressed="false" title="预览" aria-label="预览">{{template "icon-columns"}}</button>{{end}}
+  {{if .Site.Markdown.Fullscreen}}<button type="button" data-markdown-fullscreen aria-pressed="false" title="全屏" aria-label="全屏">{{template "icon-maximize"}}{{template "icon-minimize"}}</button>{{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "markdown-rich"}}
+<div class="markdown-rich" data-markdown-rich="{{markdownRichScript}}" data-markdown-editable="{{markdownEditablePath}}" hidden></div>
+<p class="field-note markdown-status" role="status" data-markdown-status hidden></p>
+{{end}}
+
+{{define "markdown-mentions"}}
+<div class="markdown-mentions" popover="manual" data-markdown-mentions="{{markdownMentionsPath}}"{{if eq .Kind "thread"}} data-mention-topic="{{.Topic.ID}}"{{else if eq .Kind "edit-post"}} data-mention-topic="{{.EditForm.TopicID}}"{{end}}>
+  <div class="markdown-mentions-header">提到某人</div>
+  <div class="markdown-mentions-list" role="listbox" aria-label="可提及的用户"></div>
+  <p class="markdown-mentions-status" role="status" hidden></p>
+  <div class="markdown-mentions-hints" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>Enter</kbd> 确认 <kbd>Esc</kbd> 关闭</div>
+  <template>
+    <div class="markdown-mention-option" role="option" aria-selected="false">
+      <img alt="" width="32" height="32">
+      <div class="markdown-mention-identity">
+        <div><strong></strong><span class="markdown-mention-author" hidden>楼主</span></div>
+        <span class="markdown-mention-username"></span>
+      </div>
+    </div>
+  </template>
+</div>
+{{end}}
+
+{{define "markdown-preview"}}
+{{if .Site.Markdown.Preview}}
+<section class="markdown-preview" aria-label="正文预览" hidden>
+  <p class="field-note" role="status" data-preview-status></p>
+  <div class="post-body markdown-body" data-preview-content></div>
+</section>
+{{end}}
+{{end}}

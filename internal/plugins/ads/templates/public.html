@@ -1,0 +1,231 @@
+{{define "ads-public"}}
+{{if eq .Kind "ads-mine" "ads-order" "ads-payments"}}
+  {{template "ads-member-dashboard" .}}
+{{else if eq .Kind "ads-partners"}}
+  {{template "ads-partner-directory" .}}
+{{else}}
+<div class="ads-page">
+  {{template "ads-public-tabs" .}}
+  {{if ne .Kind "ads-apply"}}{{template "ads-feedback" .Ads}}{{end}}
+  {{if eq .Kind "ads"}}
+    {{template "ads-catalog" .}}
+  {{else if eq .Kind "ads-apply"}}
+    {{if eq .Ads.Product.Kind "partner"}}{{template "ads-partner-application" .}}{{else}}{{template "ads-application" .}}{{end}}
+  {{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "ads-public-tabs"}}
+<nav class="ads-tabs" aria-label="广告推广导航">
+  <a href="/ads"{{if eq .Kind "ads" "ads-apply"}} aria-current="page"{{end}}>投放推广</a>
+  {{if .User.ID}}<a href="/ads/mine"{{if eq .Kind "ads-mine" "ads-order" "ads-payments"}} aria-current="page"{{end}}>我的推广</a>{{end}}
+</nav>
+{{end}}
+
+{{define "ads-feedback"}}
+{{with .Issue}}<p class="ads-message ads-error" role="alert">{{.}}</p>{{end}}
+{{with .Notice}}<p class="ads-message" role="status">{{.}}</p>{{end}}
+{{end}}
+
+{{define "ads-admin-application-form"}}
+<form class="ads-panel ads-form" method="post" enctype="multipart/form-data" action="/admin/extensions/plugins/ads/new">
+  <label class="form-field"><span>归属会员</span><input name="owner" maxlength="32" value="{{.Ads.Owner}}" placeholder="用户名，留空使用当前账号"></label>
+  <div class="ads-form-grid">
+    <label class="form-field"><span>推广类型</span><select name="kind" required data-ad-kind>
+      <option value=""{{if not .Ads.Product.Kind}} selected{{end}} disabled>请选择</option>
+      {{range .Ads.Products}}<option value="{{.Kind}}"{{if eq $.Ads.Product.Kind .Kind}} selected{{end}}>{{.Name}} · {{.Spec}}</option>{{end}}
+    </select></label>
+    <label class="form-field"><span>投放周期</span><select name="months" data-ad-months>
+      <option value="1"{{if eq .Ads.Months 1}} selected{{end}}>1 个月</option>
+      <option value="3"{{if eq .Ads.Months 3}} selected{{end}}>3 个月</option>
+      <option value="6"{{if eq .Ads.Months 6}} selected{{end}}>6 个月</option>
+      <option value="12"{{if eq .Ads.Months 12}} selected{{end}}>1 年</option>
+    </select></label>
+  </div>
+  <p class="field-note">合作伙伴按 1 年排期。</p>
+  <label class="form-field"><span data-ad-admin-title>广告名称 / 展示标题</span><input name="title" value="{{.Ads.Creative.Title}}" maxlength="80" required></label>
+  <div data-ad-partner-category>{{template "ads-partner-category-field" .Ads.Creative}}</div>
+  {{template "ads-creative-copy-fields" .Ads.Creative}}
+  <div class="ads-admin-text" data-ad-admin-text>{{template "ads-text-color-fields" .Ads.Creative}}{{template "ads-text-edit-preview" .Ads.Creative}}</div>
+  <div data-ad-single-image>{{template "ads-single-image-field" .Ads}}</div>
+  {{template "ads-feed-fields" .Ads.Creative}}
+  <label class="form-field"><span>期望开始时间（{{.Site.Time.Zone}}）</span><input type="datetime-local" name="start" value="{{.Ads.Start}}"><span class="field-note">留空将在排期后立即开始。</span></label>
+  <div class="ads-actions"><button class="button button-primary" type="submit">确认排期</button><a class="btn-outline-sm" href="/admin/extensions/plugins/ads">取消</a></div>
+</form>
+{{end}}
+
+{{define "ads-creative-fields"}}
+{{$kind := .Campaign.Kind}}
+<label class="form-field"><span>{{if eq $kind "feed"}}广告名称{{else if eq $kind "partner"}}品牌名称{{else}}展示标题{{end}}</span><input name="title" value="{{.Creative.Title}}" maxlength="80" required></label>
+{{if eq $kind "partner"}}{{template "ads-partner-category-field" .Creative}}{{end}}
+{{template "ads-creative-copy-fields" .Creative}}
+{{if eq $kind "text"}}
+  {{template "ads-text-color-fields" .Creative}}
+  {{template "ads-text-edit-preview" .Creative}}
+{{else if eq $kind "feed"}}
+  {{template "ads-feed-fields" .Creative}}{{if .Issue}}<p class="field-note">请重新选择本次上传的图片。</p>{{end}}
+{{else}}
+  {{template "ads-single-image-field" .}}
+{{end}}
+{{end}}
+
+{{define "ads-creative-copy-fields"}}
+<label class="form-field"><span>展示简介</span><textarea name="description" rows="3" maxlength="240">{{.Description}}</textarea></label>
+<label class="form-field"><span>目标链接</span><input type="url" name="destination" value="{{.Destination}}" placeholder="https://" maxlength="2048" required></label>
+{{end}}
+
+{{define "ads-single-image-field"}}
+<label class="form-field"><span>图片素材</span><input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp"><span class="field-note">支持 PNG、JPEG、GIF 和 WebP，最大 2 MB。{{if eq .Campaign.Kind "square"}}当前方图约 1∶1。{{else if eq .Campaign.Kind "partner"}}Logo 建议用正方形图片。{{else}}侧栏横幅约 4∶1，推荐 800 × 200 像素。{{end}}{{if .Creative.HasImage}}留空沿用当前图片。{{end}}</span></label>
+{{end}}
+
+{{define "ads-order-list"}}
+<div class="ads-order-list">
+  {{range .Ads.Campaigns}}{{$creative := .Current}}
+  <article class="ads-panel ads-order-summary">
+    <div><p class="ads-order-meta">第 {{.ID}} 号订单 · {{.Label}}{{if $.AdminPage}} · @{{.Username}}{{end}}</p><h2><a href="{{if $.AdminPage}}/admin/extensions/plugins/ads{{else}}/ads/mine{{end}}/order/{{.ID}}">{{$creative.Title}}</a></h2></div>
+    <span class="ads-status">{{.State}}{{if and .Pending.ID .Starts}} · 新素材待审核{{end}}</span>
+    <div class="ads-order-metrics"><span>{{.Impressions}} 曝光</span><span>{{.Clicks}} 点击</span><span>{{.CTR}} 点击率</span></div>
+  </article>
+  {{else}}<p class="ads-message">暂无推广订单。</p>{{end}}
+</div>
+{{template "numbered-pagination" .}}
+{{end}}
+
+{{define "ads-order-detail"}}
+{{$c := .Ads.Campaign}}{{$creative := $c.Current}}
+<section class="ads-panel ads-order-detail">
+  <p class="ads-order-meta">第 {{$c.ID}} 号订单 · {{$c.Label}}{{if .AdminPage}} · @{{$c.Username}}{{end}}</p>
+  <h2>{{$creative.Title}}</h2><span class="ads-status">{{$c.State}}</span>
+  <dl class="ads-details">
+    <div><dt>费用</dt><dd>{{$c.Amount .Site.Points.Name}}</dd></div>
+    <div><dt>投放周期</dt><dd>{{$c.TermLabel}}</dd></div>
+    {{with $c.Paid}}<div><dt>付款时间</dt><dd>{{$.Site.Time.Absolute .}}</dd></div>{{end}}
+    {{with $c.Refunded}}<div><dt>退款时间</dt><dd>{{$.Site.Time.Absolute .}}</dd></div>{{end}}
+    {{with $c.RequestedStart}}<div><dt>期望开始</dt><dd>{{$.Site.Time.Absolute .}}</dd></div>{{end}}
+    {{with $c.Starts}}<div><dt>投放开始</dt><dd>{{$.Site.Time.Absolute .}}</dd></div>{{end}}
+    {{with $c.Ends}}<div><dt>投放结束</dt><dd>{{$.Site.Time.Absolute .}}</dd></div>{{end}}
+    {{if and (not .AdminPage) $c.UsesPoints (eq $c.Status "awaiting_payment")}}<div><dt>可用余额</dt><dd>{{.User.PointBalance}} {{.Site.Points.Name}}</dd></div>{{end}}
+  </dl>
+  {{with $c.Note}}<p class="ads-message">审核备注 · {{.}}</p>{{end}}
+  {{with $c.PaymentNote}}<p class="ads-message">收款备注 · {{.}}</p>{{end}}
+  {{with $c.RefundNote}}<p class="ads-message">退款备注 · {{.}}</p>{{end}}
+  {{if eq $c.Status "retired"}}<p class="ads-message">方图规格已下架。可重新申请侧栏横幅。</p>{{end}}
+  {{if eq $c.Status "refund_pending"}}<p class="ads-message">素材未通过审核，等待站务退回 {{$c.Amount .Site.Points.Name}}。</p>{{end}}
+  {{if eq $c.Status "refunded"}}<p class="ads-message">素材未通过审核，已全额退回 {{$c.Amount .Site.Points.Name}}。</p>{{end}}
+  {{if and $c.Pending.ID $c.Starts}}<p class="ads-message">新素材待审核。广告按排期继续使用已经通过的版本。</p>{{end}}
+  <div class="ads-creative-preview">
+    {{if eq $c.Kind "text"}}{{template "ads-text-edit-preview" $creative}}{{else if eq $c.Kind "feed"}}{{template "ads-feed-review" $creative}}{{else if $creative.HasImage}}<img src="{{$creative.ImageURL}}" alt="">{{end}}
+    {{template "ads-creative-preview-content" $creative}}
+    {{if eq $c.Kind "partner"}}<p>商家分类 · {{$creative.PartnerCategoryName}}</p>{{end}}
+  </div>
+  {{if and $c.Pending.ID $c.Approved.ID $c.Starts}}
+  <details class="ads-reviewed"><summary>查看当前投放素材</summary><div class="ads-creative-preview">
+    {{if eq $c.Kind "text"}}{{template "ads-text-edit-preview" $c.Approved}}{{else}}
+      <strong>{{$c.Approved.Title}}</strong>{{if eq $c.Kind "feed"}}{{template "ads-feed-review" $c.Approved}}{{else if $c.Approved.HasImage}}<img src="{{$c.Approved.ImageURL}}" alt="">{{end}}
+    {{end}}
+    {{template "ads-creative-preview-content" $c.Approved}}{{if eq $c.Kind "partner"}}<p>商家分类 · {{$c.Approved.PartnerCategoryName}}</p>{{end}}
+  </div></details>
+  {{end}}
+  {{if and (not .AdminPage) (eq $c.Status "awaiting_payment")}}
+    {{if $c.ManualPayment}}
+      <section class="ads-message ads-payment-notice" aria-labelledby="ads-payment-title"><h3 id="ads-payment-title">付款说明</h3><p>{{.Ads.Settings.LegacyPaymentInstructions}}</p></section>
+    {{else if not .Site.Points.Enabled}}
+      <p class="ads-message">论坛金币功能暂不可用。</p>
+    {{else if not .User.Silenced}}
+      <form method="post" action="/ads/mine/order/{{$c.ID}}{{with .Ads.OrderFrom}}?from={{.}}{{end}}"><input type="hidden" name="creative" value="{{$creative.ID}}"><button class="button button-primary" name="action" value="pay">支付 {{$c.Amount .Site.Points.Name}}</button></form>
+    {{end}}
+  {{end}}
+</section>
+{{if and (not .AdminPage) $c.Editable .Ads.Settings.SelfServe (not .User.Silenced)}}
+  <details class="ads-panel ads-edit" id="ads-edit"{{if or .Ads.Issue .Ads.EditOpen}} open{{end}}><summary>{{if eq $c.Kind "partner"}}修改商家资料{{else}}修改广告素材{{end}}</summary>
+    <form class="ads-form" method="post" enctype="multipart/form-data" action="/ads/mine/order/{{$c.ID}}{{with .Ads.OrderFrom}}?from={{.}}{{end}}">
+      <input type="hidden" name="creative" value="{{$creative.ID}}">
+      {{template "ads-creative-fields" .Ads}}
+      <button class="button button-primary" name="action" value="edit">{{if eq $c.Status "awaiting_payment"}}保存素材{{else}}提交新素材审核{{end}}</button>
+    </form>
+  </details>
+{{end}}
+{{end}}
+
+{{define "ads-sidebar"}}
+{{if .Ads.Sidebar}}
+<section class="widget ads-sidebar" aria-label="广告推广">
+  <div class="widget-head"><h2 class="widget-title">广告推广</h2><a class="widget-meta" href="/ads">投放推广 {{template "icon-next"}}</a></div>
+  <div class="ads-sidebar-body">
+    {{with .Ads.SidebarKind "banner"}}{{template "ads-image-group" ($.Ads.ImageGroup . "banner")}}{{end}}
+    {{with .Ads.SidebarKind "square"}}{{template "ads-image-group" ($.Ads.ImageGroup . "square")}}{{end}}
+    {{with .Ads.SidebarKind "text"}}
+    <div class="ads-text-links" role="group" aria-label="文字广告"{{if gt (len .) 2}} tabindex="0"{{end}}>
+      {{range .}}
+        {{template "ads-text-stylesheet" .Creative}}
+        <a class="ads-text-ad" {{template "ads-link-attributes" .}}{{with .TextColorKey}} data-ad-colors="{{.}}"{{end}} title="{{.Title}}"><span class="ads-text-copy">{{.Title}}</span></a>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+</section>
+{{end}}
+{{end}}
+
+{{define "ads-image-group"}}
+<div class="ads-images ads-{{.Kind}}s"{{if and .Rotate (gt (len .Items) 1)}} data-ad-rotate{{end}}>
+  {{range .Items}}<a {{template "ads-link-attributes" .}}><img src="{{.ImageURL}}" alt="{{.Title}}" loading="lazy" decoding="async"></a>{{end}}
+  {{if and .Rotate (gt (len .Items) 1)}}<button class="ads-rotate-next" type="button" aria-label="下一张推广图片" hidden>{{template "icon-next"}}</button>{{end}}
+</div>
+{{end}}
+
+{{define "ads-link-attributes"}}href="{{.LinkURL}}" data-ad-impression="{{.ImpressionURL}}"{{with .ClickTrackingURL}} data-ad-click="{{.}}"{{end}} target="_blank" rel="sponsored nofollow noopener noreferrer"{{end}}
+
+{{define "ads-feed-row"}}
+<a class="topic-row ads-feed-row" data-feed-ad {{template "ads-link-attributes" .}}>
+  {{if .HasImage}}<img class="ads-feed-image" src="{{.ImageURL}}" alt="" width="56" height="44" loading="lazy" decoding="async">{{end}}
+  <div class="ads-feed-copy">
+    <div class="topic-title-line">
+      <h2 class="topic-title ads-feed-title">{{.Title}}</h2>
+      {{with .FeedDescription}}<span class="ads-feed-description">{{.}}</span>{{end}}
+    </div>
+    <div class="ads-feed-meta">
+      {{with .Username}}<span>@{{.}}</span>{{end}}
+      {{template "ads-feed-label"}}
+    </div>
+  </div>
+</a>
+{{end}}
+
+{{define "ads-feed-label"}}<span class="ads-label">广告</span>{{end}}
+
+{{define "ads-inline"}}
+<a class="ads-inline" data-topic-ad {{template "ads-link-attributes" .}}>
+  {{template "ads-inline-sponsor" .Username}}
+  <div class="ads-inline-body">
+    {{if .HasImage}}<img class="ads-inline-image" src="{{.ImageURL}}" alt="" width="56" height="42" loading="lazy" decoding="async">{{end}}
+    {{template "ads-inline-copy" .Creative}}
+  </div>
+  {{template "ads-inline-footer" .Domain}}
+</a>
+{{end}}
+
+{{define "ads-inline-sponsor"}}
+<div class="ads-inline-sponsor">
+  <span class="ads-inline-sponsor-icon icon ti-chart-bar" aria-hidden="true"></span>
+  {{with .}}<span class="ads-inline-sponsor-name">@{{.}}</span>{{end}}
+  {{template "ads-feed-label"}}
+</div>
+{{end}}
+
+{{define "ads-inline-copy"}}
+<div class="ads-inline-copy">
+  <strong class="ads-inline-title">{{or .Title "你的广告标题"}}</strong>
+  <p{{if not .Description}} hidden{{end}}>{{.Description}}</p>
+</div>
+{{end}}
+
+{{define "ads-inline-footer"}}
+<div class="ads-inline-footer">
+  <span class="ads-domain"{{if not .}} hidden{{end}}>{{.}}</span>
+  <span class="ads-inline-cta">了解更多</span>
+</div>
+{{end}}
+
+{{define "ads-partner-mark"}}<a class="ads-partner-mark" href="/partners" title="查看合作伙伴">合作商家</a>{{end}}

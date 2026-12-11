@@ -1,0 +1,37 @@
+{{define "admin-checkin"}}
+{{$form := .CheckInForm}}
+{{if $form.Saved}}<p class="settings-notice" role="status">签到设置已保存。</p>{{end}}
+{{template "form-error" $form.Error}}
+<form class="admin-settings" action="/admin/extensions/plugins/checkin" method="post">
+  <div class="settings-group">
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="checkin-enabled">每日签到</label>
+          <select id="checkin-enabled" name="enabled" aria-describedby="checkin-enabled-hint">
+            <option value="no"{{if not $form.Values.Enabled}} selected{{end}}>关闭</option>
+            <option value="yes"{{if $form.Values.Enabled}} selected{{end}}>开启</option>
+          </select>
+          <p class="field-hint" id="checkin-enabled-hint">开启后，顶栏显示签到入口。每天按站点时区结算。</p>
+      </div>
+      <div class="form-field">
+        <label for="checkin-automatic">访问时自动签到</label>
+          <select id="checkin-automatic" name="automatic" aria-describedby="checkin-automatic-hint">
+            <option value="no"{{if not $form.Values.Automatic}} selected{{end}}>关闭</option>
+            <option value="yes"{{if $form.Values.Automatic}} selected{{end}}>开启</option>
+          </select>
+          <p class="field-hint" id="checkin-automatic-hint">登录会员在浏览器打开主题列表或主题详情时，自动完成当天签到。</p>
+      </div>
+      <div class="form-field">
+        <label for="checkin-reward">每日签到基础奖励</label>
+          <input type="number" id="checkin-reward" name="reward" value="{{$form.Values.Reward}}" min="0" max="2147483647" required aria-describedby="checkin-reward-hint">
+          <p class="field-hint" id="checkin-reward-hint">单位为{{.Site.Points.Name}}。填 0 或在积分设置中关闭积分时，仍记录签到天数。</p>
+      </div>
+      <div class="form-field"><label for="checkin-reward-max">每日随机奖励上限</label><input type="number" id="checkin-reward-max" name="reward_max" min="0" max="2147483647" value="{{$form.Values.RewardMax}}"><p class="field-hint">填 0 时使用固定奖励。</p></div>
+      <label class="settings-check"><input type="checkbox" name="continuous_bonus_open"{{if $form.Values.BonusEnabled}} checked{{end}}> 启用连续签到奖励</label>
+      <div class="form-field"><label for="checkin-bonus-tiers">连签额外奖励</label><textarea id="checkin-bonus-tiers" name="continuous_tiers" rows="4" placeholder="3=1">{{$form.Values.BonusText}}</textarea><p class="field-hint">每行填写一个“天数=奖励”档位。领取时按达到的最高档发放。</p></div>
+      <label><input type="checkbox" name="notify"{{if $form.Values.Notify}} checked{{end}}> 发放奖励时发送站内通知</label>
+    </div>
+  </div>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+{{end}}

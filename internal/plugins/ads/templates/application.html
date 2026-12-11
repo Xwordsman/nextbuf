@@ -1,0 +1,148 @@
+{{define "ads-application-heading"}}
+<header class="ads-page-heading ads-apply-heading">
+  <nav class="ads-apply-breadcrumb" aria-label="面包屑"><a href="/ads">投放推广</a>{{template "icon-next"}}<span aria-current="page">{{.Title}}</span></nav>
+  <h1>{{.Title}}</h1>
+  <p>{{.Ads.Product.Description}}</p>
+</header>
+{{template "ads-feedback" .Ads}}
+{{end}}
+
+{{define "ads-application"}}
+{{$product := .Ads.Product}}
+{{$creative := .Ads.Creative}}
+{{template "ads-application-heading" .}}
+<form class="ads-application" method="post" enctype="multipart/form-data" action="/ads/apply?kind={{$product.Kind}}" data-ad-application>
+  <input type="hidden" name="request_key" value="{{.Ads.RequestKey}}">
+  <section class="ads-panel ads-form ads-apply-materials" aria-labelledby="ads-materials-title">
+    <h2 id="ads-materials-title">广告素材</h2>
+    <div class="form-field">
+      <div class="ads-field-heading"><label for="ads-material-title">{{if eq $product.Kind "banner"}}素材名称{{else if eq $product.Kind "text"}}广告文案{{else}}广告名称{{end}}</label><span data-ad-field-count="title"{{if eq $product.Kind "text"}} data-ad-limit="20"{{end}} hidden aria-hidden="true"></span></div>
+      <input id="ads-material-title" name="title" value="{{$creative.Title}}" maxlength="{{if eq $product.Kind "text"}}40{{else}}80{{end}}" placeholder="{{if eq $product.Kind "text"}}用一行文案介绍你的产品或活动{{else if eq $product.Kind "banner"}}例如：工作室新品横幅{{else}}填写便于区分的订单名称{{end}}"{{if eq $product.Kind "text"}} aria-describedby="ads-copy-limit"{{end}} required>
+      {{if eq $product.Kind "text"}}<span class="field-note" id="ads-copy-limit">最多 20 字。</span>{{end}}
+      {{if eq $product.Kind "banner"}}<span class="field-note">用于识别订单，也是横幅无法加载时显示的替代文字。</span>{{end}}
+      {{if eq $product.Kind "feed"}}<span class="field-note">仅在推广订单和审核中显示。</span>{{end}}
+    </div>
+    {{if eq $product.Kind "feed"}}
+    <div class="form-field">
+      <div class="ads-field-heading"><label for="ads-material-description">广告简介 <small>选填</small></label><span data-ad-field-count="description" hidden aria-hidden="true"></span></div>
+      <textarea id="ads-material-description" name="description" rows="2" maxlength="240" placeholder="用一两句话说明读者可以获得什么">{{$creative.Description}}</textarea>
+    </div>
+    {{end}}
+    <label class="form-field"><span>目标链接</span><input type="url" name="destination" value="{{$creative.Destination}}" placeholder="https://" maxlength="2048" required></label>
+    {{if eq $product.Kind "text"}}
+      {{template "ads-text-color-fields" $creative}}
+    {{else if eq $product.Kind "feed"}}
+      {{template "ads-feed-fields" $creative}}{{if .Ads.Issue}}<p class="field-note">请重新选择本次上传的图片。</p>{{end}}
+    {{else}}
+      {{template "ads-application-upload" .}}
+    {{end}}
+  </section>
+
+  {{template "ads-application-preview" .}}
+
+  <section class="ads-panel ads-form ads-apply-order" aria-labelledby="ads-order-title">
+    <h2 id="ads-order-title">投放周期</h2>
+    <fieldset class="ads-duration-field" aria-labelledby="ads-order-title">
+      <div class="ads-duration-options">
+        {{range .Ads.Terms}}
+        <label class="ads-duration-option">
+          <input type="radio" name="term" value="{{.FormValue}}" data-ad-duration data-ad-duration-price="{{.Amount $.Site.Points.Name}}" data-ad-duration-action="{{.CheckoutLabel $.Site.Points.Name}}"{{if eq .Months $.Ads.Months}} checked{{end}}{{if and (eq .PriceUnit "points") .Price (not $.Site.Points.Enabled)}} disabled{{end}} required>
+          <span class="ads-duration-choice">
+            <span class="ads-duration-label"><strong>{{.Label}}</strong>{{with .DiscountText}}<span class="ads-duration-discount">{{.}}</span>{{end}}</span>
+            <span>{{.Amount $.Site.Points.Name}}</span>
+            {{if .DiscountText}}<s class="ads-duration-original" aria-label="原价 {{.Original $.Site.Points.Name}}">{{.Original $.Site.Points.Name}}</s>{{end}}
+          </span>
+        </label>
+        {{end}}
+      </div>
+    </fieldset>
+    <footer class="ads-apply-submit">
+      <div class="ads-apply-quote" hidden><span>投放费用</span><output data-ad-quote>{{.Ads.SelectedTerm.Amount .Site.Points.Name}}</output></div>
+      {{template "ads-application-submit" .}}
+    </footer>
+  </section>
+</form>
+{{end}}
+
+{{define "ads-application-submit"}}
+{{$term := .Ads.SelectedTerm}}
+<p>付费推广在付款成功后进入素材审核，免费申请直接进入审核。</p>
+<div class="ads-actions"><button class="button button-primary" type="submit" data-ad-checkout-label>{{if or (eq .Ads.Product.Kind "partner") (not .Ads.Product.Price)}}{{$term.CheckoutLabel .Site.Points.Name}}{{else if .Ads.Settings.HasFreeTerm .Ads.Product.Kind}}确认并继续{{else if eq $term.PriceUnit "points"}}支付并提交审核{{else}}前往付款{{end}}</button><a class="btn-outline-sm" href="/ads">取消</a></div>
+{{end}}
+
+{{define "ads-application-upload"}}
+{{$kind := .Ads.Product.Kind}}
+<div class="form-field">
+  <label for="ads-material-image">{{if eq $kind "partner"}}品牌 Logo{{else if eq $kind "banner"}}横幅图片{{else}}广告配图{{end}}{{if ne $kind "banner"}} <small>选填</small>{{end}}</label>
+  <div class="ads-upload" data-ad-upload>
+    <input id="ads-material-image" type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="ads-upload-note"{{if eq $kind "banner"}} required{{end}}>
+    <span class="ads-upload-choice" data-ad-upload-choice hidden aria-hidden="true">{{template "icon-plus"}} 选择文件</span>
+    <span id="ads-upload-note" class="field-note">{{if eq $kind "partner"}}建议用正方形图片，未上传时显示品牌首字。{{else if eq $kind "banner"}}约 4∶1，推荐 800 × 200 像素。{{end}}支持 PNG、JPEG、GIF 和 WebP，最大 2 MB。</span>
+    <span class="ads-upload-name" data-ad-upload-name hidden aria-hidden="true"></span>
+    <button class="ads-upload-clear" type="button" data-ad-upload-clear hidden>移除图片</button>
+  </div>
+  {{if .Ads.Issue}}<span class="field-note">如先前已选图片，请重新选择。</span>{{end}}
+</div>
+{{end}}
+
+{{define "ads-application-preview"}}
+{{$kind := .Ads.Product.Kind}}
+{{$creative := .Ads.Creative}}
+<section class="ads-panel ads-apply-preview" aria-labelledby="ads-preview-title" data-ad-preview="{{$kind}}">
+  <div class="ads-preview-heading">
+    <h2 id="ads-preview-title">效果预览</h2>
+    <div class="ads-preview-controls">
+    {{if and (eq $kind "feed") (or .Ads.Settings.HomeFeed .Ads.Settings.NodeFeed)}}<div class="ads-preview-modes" data-ad-preview-modes hidden role="group" aria-label="信息流显示方式"><button type="button" data-ad-mode="list" aria-pressed="true">列表</button><button type="button" data-ad-mode="cards" aria-pressed="false">卡片</button></div>{{end}}
+    {{if eq $kind "feed"}}<button class="btn-outline-sm" type="button" data-ad-preview-next hidden>换一组</button>{{end}}
+    </div>
+  </div>
+  <div class="ads-preview-body">
+  {{if eq $kind "banner" "text"}}
+  <div class="ads-preview-section ads-preview-sidebar">
+    <h3>侧栏推广位</h3>
+    <div class="widget ads-sidebar">
+      <div class="widget-head"><span class="widget-title">广告推广</span><span class="widget-meta">投放推广 {{template "icon-next"}}</span></div>
+      <div class="ads-sidebar-body">
+        {{if eq $kind "banner"}}
+        <div class="ads-images ads-banners"><div class="ads-preview-banner"><div class="ads-demo-banner" data-ad-image-placeholder aria-hidden="true"><span class="icon ti-photo"></span></div><img data-ad-preview-image hidden alt="横幅预览"></div></div>
+        {{else}}
+        <div class="ads-text-links" role="group" aria-label="文字广告预览">{{template "ads-text-preview" $creative}}<span class="ads-text-ad ads-preview-text" aria-hidden="true"><span class="ads-text-copy">其他推广</span></span></div>
+        {{end}}
+      </div>
+    </div>
+  </div>
+  {{else}}
+  {{$showInFeed := or .Ads.Settings.HomeFeed .Ads.Settings.NodeFeed}}
+  {{$sample := $creative.FeedPreview}}
+  <div class="ads-preview-section">
+    <h3>{{if $showInFeed}}主题列表与卡片流{{else}}帖子内「加入讨论」下方{{end}}</h3>
+    <div class="ads-preview-feed" data-ad-feed-preview{{if $showInFeed}} data-layout="list"{{end}}>
+      <div class="ads-preview-context" aria-hidden="true"><span></span><span></span><span></span></div>
+      {{if $showInFeed}}
+      <article class="topic-row ads-feed-row" aria-label="广告预览">
+        <img class="ads-feed-image" data-ad-preview-image hidden alt="广告配图预览" width="56" height="44">
+        <div class="ads-feed-copy">
+          <div class="topic-title-line">
+            <h2 class="topic-title ads-feed-title" data-ad-preview-title>{{or $sample.Title "你的广告标题"}}</h2>
+            {{if .Ads.Settings.ShowFeedDescription}}<span class="ads-feed-description" data-ad-preview-description{{if not $sample.Description}} hidden{{end}}>{{$sample.Description}}</span>{{end}}
+          </div>
+          <div class="ads-feed-meta"><span>@{{.User.Username}}</span>{{template "ads-feed-label"}}</div>
+        </div>
+      </article>
+      {{else}}
+      <article class="ads-inline" aria-label="广告预览">
+        {{template "ads-inline-sponsor" .User.Username}}
+        <div class="ads-inline-body">
+          <img class="ads-inline-image" data-ad-preview-image hidden alt="广告配图预览" width="56" height="42">
+          {{template "ads-inline-copy" $sample}}
+        </div>
+        {{template "ads-inline-footer" $sample.Domain}}
+      </article>
+      {{end}}
+      <div class="ads-preview-context" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+  {{end}}
+  </div>
+</section>
+{{end}}

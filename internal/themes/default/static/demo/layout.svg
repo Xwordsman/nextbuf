@@ -1,0 +1,14 @@
+<svg viewBox="0 0 800 450" xmlns="http://www.w3.org/2000/svg">
+          <rect width="800" height="450" fill="#0D131D"/>
+          <rect x="56" y="48" width="688" height="316" rx="8" fill="#151E2D" stroke="#28354B" stroke-width="1.5"/>
+          <rect x="80" y="72" width="168" height="268" rx="4" fill="#1C273A"/>
+          <rect x="264" y="72" width="456" height="54" rx="4" fill="#1C273A"/>
+          <rect x="264" y="140" width="456" height="200" rx="4" fill="#111827" stroke="#28354B"/>
+          <rect x="284" y="162" width="220" height="14" rx="2" fill="#3B82F6"/>
+          <rect x="284" y="190" width="380" height="10" rx="2" fill="#334155"/>
+          <rect x="284" y="210" width="340" height="10" rx="2" fill="#334155"/>
+          <rect x="284" y="242" width="120" height="28" rx="4" fill="#1D4ED8"/>
+          <rect x="56" y="384" width="688" height="6" rx="3" fill="#222D40"/>
+          <rect x="56" y="384" width="248" height="6" rx="3" fill="#3B82F6"/>
+          <text x="56" y="416" fill="#94A3B8" font-family="monospace" font-size="12">DESIGN EXAMPLE · Responsive layout</text>
+        </svg>

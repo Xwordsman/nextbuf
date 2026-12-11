@@ -1,0 +1,142 @@
+{{define "admin-plugin-list"}}
+{{$data := .AdminPlugins}}
+{{with $data.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{template "form-error" $data.Error}}
+<div class="plugin-catalog">
+  <dl class="plugin-overview" aria-label="插件概览">
+    <div><dt>内置插件</dt><dd>{{$data.BuiltinCount}}</dd></div>
+    <div><dt>已启用</dt><dd>{{$data.EnabledCount}}</dd></div>
+    <div><dt>已导入版本</dt><dd>{{$data.VersionCount}}</dd></div>
+  </dl>
+  <form class="filter-bar" method="get" action="/admin/extensions/plugins" aria-label="筛选插件">
+    <div class="form-field filter-bar-search">
+      <label for="plugin-query">搜索插件</label>
+      <input type="search" id="plugin-query" name="q" value="{{$data.Query}}" maxlength="100" placeholder="名称、目录、作者或说明">
+    </div>
+    <div class="form-field">
+      <label for="plugin-state">状态</label>
+      <select id="plugin-state" name="state">
+        <option value="">全部状态</option>
+        <option value="enabled"{{if eq $data.State "enabled"}} selected{{end}}>已启用</option>
+        <option value="disabled"{{if eq $data.State "disabled"}} selected{{end}}>已停用</option>
+        <option value="blocked"{{if eq $data.State "blocked"}} selected{{end}}>依赖未满足</option>
+        <option value="imported"{{if eq $data.State "imported"}} selected{{end}}>已导入</option>
+      </select>
+    </div>
+    <div class="filter-bar-actions">
+      <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+      {{if or $data.Query $data.State}}<a class="btn-outline-sm" href="/admin/extensions/plugins">重置</a>{{end}}
+    </div>
+  </form>
+  {{if ne $data.State "imported"}}
+  <section class="plugin-section" aria-labelledby="builtin-plugins-heading">
+    <header class="plugin-section-heading">
+      <h2 id="builtin-plugins-heading">内置插件 <span class="plugin-section-count">{{len $data.Builtins}}</span></h2>
+      <p class="field-hint">随 NextBuf 发布，源码位于 <code>internal/plugins/</code>。</p>
+    </header>
+    {{if $data.Builtins}}
+    <table class="admin-user-table admin-plugin-table" role="table" aria-labelledby="builtin-plugins-heading">
+      <thead role="rowgroup"><tr role="row">
+        <th scope="col" role="columnheader">插件 / 目录</th>
+        <th scope="col" role="columnheader">说明</th>
+        <th scope="col" role="columnheader">作者 / 版本</th>
+        <th scope="col" role="columnheader">状态</th>
+        <th scope="col" role="columnheader">操作</th>
+      </tr></thead>
+      <tbody role="rowgroup">
+        {{range $data.Builtins}}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="plugin-name-cell">
+            <div class="plugin-identity">
+              <span class="plugin-icon" aria-hidden="true"><span class="icon ti-{{.Icon}}"></span></span>
+              <div><a href="{{.Path}}">{{.Name}}</a><code class="admin-topic-meta">{{.Directory}}</code></div>
+            </div>
+          </th>
+          <td role="cell" class="plugin-description">{{.Description}}</td>
+          <td role="cell" class="plugin-release"><span>NextBuf 团队</span><small>随主程序发布</small></td>
+          <td role="cell" class="plugin-state-cell">
+            <span class="plugin-state" data-state="{{.State}}">{{if eq .State "enabled"}}已启用{{else if eq .State "blocked"}}依赖未满足{{else}}已停用{{end}}</span>
+            {{range .Requirements}}<small><a href="{{.URL}}">{{.Label}}</a></small>{{else}}{{with .Detail}}<small>{{.}}</small>{{end}}{{end}}
+          </td>
+          <td role="cell" class="plugin-actions-cell">
+            <div class="plugin-actions">
+              <a class="btn-outline-sm" href="{{.Path}}" aria-label="设置{{.Name}}">{{template "icon-settings"}} 设置</a>
+              {{if .ToggleColumn}}
+              <form method="post" action="/admin/extensions/plugins/toggle">
+                <input type="hidden" name="plugin" value="{{.Directory}}">
+                <input type="hidden" name="q" value="{{$data.Query}}">
+                <input type="hidden" name="state" value="{{$data.State}}">
+                {{if .Enabled}}<button class="btn-outline-sm" type="submit" name="action" value="disabled" aria-label="停用{{.Name}}">停用</button>
+                {{else}}<button class="btn-outline-sm plugin-enable" type="submit" name="action" value="enabled" aria-label="启用{{.Name}}">启用</button>{{end}}
+              </form>
+              {{end}}
+            </div>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="plugin-empty">没有符合条件的内置插件。</p>{{end}}
+  </section>
+  {{end}}
+  {{if or (eq $data.State "") (eq $data.State "imported")}}
+  <section class="plugin-section" aria-labelledby="imported-plugins-heading">
+    <header class="plugin-section-heading">
+      <h2 id="imported-plugins-heading">第三方插件包 <span class="plugin-section-count">{{len $data.Versions}}</span></h2>
+      <p class="field-hint">导入后可审阅清单。安装授权和运行尚未开放。</p>
+    </header>
+    {{if $data.Versions}}
+    <table class="admin-user-table admin-plugin-table" role="table" aria-labelledby="imported-plugins-heading">
+      <thead role="rowgroup"><tr role="row">
+        <th scope="col" role="columnheader">插件 / ID</th>
+        <th scope="col" role="columnheader">说明</th>
+        <th scope="col" role="columnheader">作者 / 版本</th>
+        <th scope="col" role="columnheader">状态</th>
+        <th scope="col" role="columnheader">清单</th>
+      </tr></thead>
+      <tbody role="rowgroup">
+        {{range $data.Versions}}
+        <tr role="row">
+          <th scope="row" role="rowheader" class="plugin-name-cell">
+            <div class="plugin-identity">
+              <span class="plugin-icon" aria-hidden="true"><span class="icon ti-box"></span></span>
+              <div><strong>{{.Manifest.Name}}</strong><code class="admin-topic-meta">{{.Manifest.ID}}</code></div>
+            </div>
+          </th>
+          <td role="cell" class="plugin-description">{{or .Manifest.Description "—"}}</td>
+          <td role="cell" class="plugin-release"><span>{{or .Manifest.Author "未声明作者"}}</span><small>{{.Manifest.Version}}</small></td>
+          <td role="cell" class="plugin-state-cell"><span class="plugin-state" data-state="imported">已导入</span></td>
+          <td role="cell" class="plugin-actions-cell">
+            <details class="plugin-manifest">
+              <summary class="btn-outline-sm" aria-label="查看{{.Manifest.Name}} {{.Manifest.Version}}的清单">查看清单 <span class="icon ti-chevron-down" aria-hidden="true"></span></summary>
+              <dl>
+                <dt>入口</dt><dd><code>{{.Manifest.Entry}}</code></dd>
+                <dt>插件 API</dt><dd>{{.Manifest.PluginAPI}}</dd>
+                <dt>声明事件</dt><dd>{{range .Manifest.Triggers}}<code>{{.}}</code>{{else}}无{{end}}</dd>
+                <dt>申请权限</dt><dd>{{range .Manifest.Scopes}}<code>{{.}}</code>{{else}}无{{end}}</dd>
+                <dt>导入时间</dt><dd><time datetime="{{dateTime .ImportedAt}}">{{$.Site.Time.Absolute .ImportedAt}}</time></dd>
+              </dl>
+            </details>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="plugin-empty">{{if $data.Query}}没有符合条件的第三方插件包。{{else}}还没有导入插件包。{{end}}</p>{{end}}
+  </section>
+  {{end}}
+  <form id="plugin-import" class="admin-settings admin-extension-install" method="post" enctype="multipart/form-data" action="/admin/extensions/plugins">
+    <fieldset class="settings-group" aria-labelledby="plugin-import-heading">
+      <h2 id="plugin-import-heading" class="settings-row-title">导入插件包</h2>
+      <div class="settings-fields">
+        <div class="form-field">
+          <label for="plugin-package">插件包</label>
+          <input type="file" id="plugin-package" name="package" accept=".zip,application/zip" required aria-describedby="plugin-package-hint">
+          <p class="field-hint" id="plugin-package-hint">支持 4 MiB 以内的 ZIP。包内须包含 <code>app.json</code> 和一个 JavaScript 入口文件。</p>
+        </div>
+      </div>
+    </fieldset>
+    <div class="settings-actions"><button class="button button-primary" type="submit">导入插件包</button></div>
+  </form>
+</div>
+{{end}}

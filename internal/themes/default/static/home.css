@@ -1,0 +1,107 @@
+body.forum-site.home-feed {
+  --left-w: 248px;
+  --right-w: 320px;
+  --shell-gutter: 18px;
+  --column-gap: 16px;
+  background: radial-gradient(1100px 520px at 12% -62px, color-mix(in srgb, var(--accent) 7%, transparent), transparent 62%), var(--bg-page);
+}
+
+.home-feed > .shell {
+  --nav-column-width: var(--left-w);
+  --widget-column-width: var(--right-w);
+  gap: 0;
+}
+
+.home-feed > .shell > .main-col {
+  margin: 0;
+  padding: 24px clamp(16px, 2vw, 28px) 44px;
+}
+
+.home-feed .sidebar-left { padding: 22px 14px 28px; }
+
+.home-feed .shell > .sidebar-right { padding: 24px 14px 28px 18px; }
+
+.home-feed .trending-item { padding: 10px 16px; border-bottom: 0; }
+.home-feed .trend-rank { width: 18px; height: auto; background: none; }
+.home-feed .trend-rank.top { color: var(--accent); }
+.home-feed .trend-meta { justify-content: flex-start; }
+.home-feed .trending-item:hover .trend-title { color: var(--accent); }
+.home-feed .stat-box { padding: 11px 16px; }
+.home-feed .activity-chart-wrap { padding: 14px 16px 16px; }
+.home-feed .activity-bars { height: 61px; }
+.home-feed .bar-fill { inline-size: 44px; block-size: min(100%, 18px); color: color-mix(in srgb, var(--accent) 65%, var(--bg-canvas)); }
+.home-feed .bar-col.today .bar-lbl { color: var(--accent-ink); font-weight: 700; }
+
+.home-feed .main-col > .feed-toolbar {
+  position: static;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: 14px;
+  padding: 0;
+  background: transparent;
+}
+
+.home-feed .feed-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+
+.home-feed #feed-results {
+  --topic-columns: minmax(0, 1fr) var(--participant-column) 46px 54px 82px;
+}
+
+.home-feed #feed-results[data-layout="list"] [data-topic-id] .topic-title-line .topic-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+}
+.home-feed #feed-results[data-layout="list"] .topic-title-line:has(> .topic-unread-replies) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.home-feed #feed-results[data-layout="list"] .topic-sub { margin-top: 5px; }
+.home-feed #feed-results[data-layout="list"] .stat-views { color: var(--text-muted); font-weight: 500; }
+
+@media (width > 768px) {
+  .home-feed .topbar { grid-template-columns: calc(var(--left-w) - var(--shell-gutter)) minmax(0, 1fr) minmax(calc(var(--right-w) - var(--shell-gutter)), max-content); }
+  .home-feed .topbar-without-search { grid-template-columns: minmax(0, 1fr) auto; }
+  .home-feed .topbar-center { padding: 0; }
+  .home-feed .shell[data-sidebar-collapsed] { --nav-column-width: 72px; }
+  .home-feed [data-sidebar-collapsed] .sidebar-left { padding-inline: 8px; }
+  .home-feed .list-header,
+  .home-feed [data-layout="list"] .topic-row { column-gap: 12px; }
+}
+
+@media (width <= 1240px) {
+  .home-feed .shell { grid-template-columns: var(--nav-column-width) minmax(0, 1fr); padding-inline-end: 0; }
+  .home-feed .shell > .sidebar-right { display: none; }
+}
+
+@media (768px < width <= 1024px) {
+  body.forum-site.home-feed { --left-w: 208px; }
+  .home-feed #feed-results { --topic-columns: minmax(0, 1fr) var(--participant-column) 36px 44px 70px; }
+  .home-feed .list-header,
+  .home-feed [data-layout="list"] .topic-row { column-gap: 8px; }
+}
+
+@media (width <= 768px) {
+  body.forum-site.home-feed { --shell-gutter: 14px; }
+  .home-feed .shell { grid-template-columns: minmax(0, 1fr); padding: 16px var(--shell-gutter) 36px; }
+  .home-feed > .shell > .main-col { grid-row: 1; padding: 0; }
+  .home-feed .sidebar-left { border: 1px solid var(--border); border-radius: var(--radius-md); }
+  .home-feed:not(.has-drawer) .sidebar-left { margin-top: 16px; }
+  .home-feed.has-drawer .sidebar-left { border-radius: 0; }
+  .home-feed .main-col > .feed-toolbar { gap: 7px; margin-bottom: 10px; }
+  .home-feed .list-header { display: none; }
+}
+
+@media (width <= 520px) {
+  .home-feed .main-col > .feed-toolbar { flex-wrap: wrap; justify-content: flex-end; }
+  .home-feed .feed-tabs { flex: 0 0 100%; flex-wrap: wrap; gap: 0; padding-inline: 0; }
+  .home-feed .feed-tab { min-height: 35px; padding-inline: 6px; font-size: 12px; }
+}
+
+@media (width <= 380px) {
+  .home-feed .feed-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .home-feed .feed-tab { justify-content: center; }
+}

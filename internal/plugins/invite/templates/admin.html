@@ -1,0 +1,102 @@
+{{define "admin-invite"}}
+{{$s := .Invites.Settings}}
+{{$points := .Site.Points.Name}}
+<div class="invite-admin">
+  {{template "invite-feedback" .Invites}}
+  <form class="admin-settings invite-admin-settings" method="post" action="/admin/extensions/plugins/invite" aria-label="邀请设置">
+    <input type="hidden" name="action" value="save">
+    <fieldset class="invite-admin-panel" aria-labelledby="invite-rules-heading">
+      <header class="invite-admin-heading">
+        <h2 id="invite-rules-heading">{{template "icon-settings"}} 邀请规则</h2>
+        <span class="invite-admin-status" data-state="{{if $s.PluginEnabled}}active{{else}}inactive{{end}}">{{if $s.PluginEnabled}}插件已启用{{else}}插件已停用{{end}}</span>
+      </header>
+      <div class="invite-admin-fields">
+        <div class="form-field">
+          <label for="invite-mode">注册邀请模式</label>
+          <select id="invite-mode" name="mode" aria-describedby="invite-mode-hint">
+            <option value="off"{{if eq $s.Mode "off"}} selected{{end}}>不使用邀请码</option>
+            <option value="optional"{{if eq $s.Mode "optional"}} selected{{end}}>邀请码选填</option>
+            <option value="required"{{if eq $s.Mode "required"}} selected{{end}}>必须使用邀请码</option>
+          </select>
+          <p class="field-hint" id="invite-mode-hint">公开注册可在<a class="settings-help-link" href="/admin/settings/registration">注册设置</a>中管理。</p>
+        </div>
+        <div class="form-field">
+          <label for="invite-min-trust">最低信任等级</label>
+          <select id="invite-min-trust" name="min_trust" aria-describedby="invite-min-trust-hint">
+            <option value="0"{{if eq $s.MinTrust 0}} selected{{end}}>TL0（不限）</option>
+            <option value="1"{{if eq $s.MinTrust 1}} selected{{end}}>TL1</option>
+            <option value="2"{{if eq $s.MinTrust 2}} selected{{end}}>TL2</option>
+            <option value="3"{{if eq $s.MinTrust 3}} selected{{end}}>TL3</option>
+            <option value="4"{{if eq $s.MinTrust 4}} selected{{end}}>TL4</option>
+          </select>
+          <p class="field-hint" id="invite-min-trust-hint">达到此等级的会员才可生成邀请码。</p>
+        </div>
+        <div class="form-field">
+          <label for="invite-days">邀请码有效期（天）</label>
+          <input id="invite-days" name="days" type="number" value="{{$s.Days}}" min="0" max="3650" aria-describedby="invite-days-hint" required>
+          <p class="field-hint" id="invite-days-hint">填 0 时，新生成的邀请码长期有效。</p>
+        </div>
+        <div class="form-field">
+          <label for="invite-limit">每位会员的有效码上限</label>
+          <input id="invite-limit" name="active_limit" type="number" value="{{$s.ActiveLimit}}" min="0" max="1000" aria-describedby="invite-limit-hint" required>
+          <p class="field-hint" id="invite-limit-hint">填 0 时，仅管理员可发放系统邀请码。</p>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset class="invite-admin-panel" aria-labelledby="invite-points-heading">
+      <header class="invite-admin-heading">
+        <h2 id="invite-points-heading">{{template "icon-coin"}} 费用与奖励</h2>
+      </header>
+      <div class="invite-admin-fields">
+        <div class="form-field invite-admin-field-wide">
+          <label for="invite-cost">会员购买费用（{{$points}}）</label>
+          <input id="invite-cost" name="cost" type="number" value="{{$s.Cost}}" min="0" max="2147483647" aria-describedby="invite-cost-hint" required>
+          <p class="field-hint" id="invite-cost-hint">填 0 时免费生成。作废或到期时费用不退回。</p>
+        </div>
+        <div class="form-field">
+          <label for="invite-reward">邀请人奖励（{{$points}}）</label>
+          <input id="invite-reward" name="inviter_reward" type="number" value="{{$s.InviterReward}}" min="0" max="2147483647" aria-describedby="invite-points-hint" required>
+        </div>
+        <div class="form-field">
+          <label for="invite-new-reward">受邀会员奖励（{{$points}}）</label>
+          <input id="invite-new-reward" name="new_member_reward" type="number" value="{{$s.NewMemberReward}}" min="0" max="2147483647" aria-describedby="invite-points-hint" required>
+        </div>
+        <p class="field-hint invite-admin-field-wide" id="invite-points-hint">关闭积分功能时，生成邀请码免费，受邀注册不发放邀请奖励。</p>
+      </div>
+    </fieldset>
+    <div class="settings-actions"><button class="button button-primary" type="submit">保存邀请设置</button></div>
+  </form>
+  <section class="invite-admin-panel invite-admin-records" aria-labelledby="invite-records-heading">
+    <header class="invite-admin-heading">
+      <h2 id="invite-records-heading">{{template "icon-list"}} 邀请码记录</h2>
+      {{if .Invites.Records}}<p class="field-hint">共 {{(index .Invites.Records 0).Total}} 条</p>{{end}}
+    </header>
+    {{if $s.Active}}{{template "admin-invite-issue" .}}{{end}}
+    {{template "invite-records" .}}
+  </section>
+</div>
+{{end}}
+
+{{define "admin-invite-issue"}}
+<form class="admin-settings invite-admin-issue" method="post" action="/admin/extensions/plugins/invite" aria-labelledby="invite-issue-heading">
+  <input type="hidden" name="action" value="issue-batch">
+  <input type="hidden" name="request_key" value="{{.Invites.IssueKey}}">
+  <h3 id="invite-issue-heading">批量生成系统邀请码</h3>
+  <div class="invite-admin-issue-fields">
+    <div class="form-field">
+      <label for="invite-batch-count">生成数量</label>
+      <input id="invite-batch-count" name="batch_count" type="number" value="10" min="1" max="100" required>
+    </div>
+    <div class="form-field">
+      <label for="invite-batch-days">有效期（天）</label>
+      <input id="invite-batch-days" name="batch_days" type="number" value="{{.Invites.Settings.Days}}" min="0" max="3650" aria-describedby="invite-batch-days-hint" required>
+    </div>
+    <div class="form-field">
+      <label for="invite-batch-reward">受邀会员奖励（{{.Site.Points.Name}}）</label>
+      <input id="invite-batch-reward" name="batch_invitee_reward" type="number" value="{{.Invites.Settings.NewMemberReward}}" min="0" max="2147483647" required>
+    </div>
+    <button class="btn-outline-sm" type="submit">{{template "icon-plus"}} 生成邀请码</button>
+  </div>
+  <p class="field-hint" id="invite-batch-days-hint">有效期填 0 时，本批邀请码长期有效。</p>
+</form>
+{{end}}

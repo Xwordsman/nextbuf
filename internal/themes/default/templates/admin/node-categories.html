@@ -1,0 +1,86 @@
+{{define "admin-node-categories"}}
+{{if eq .AdminNodeNotice "created"}}<p class="settings-notice" role="status">分类已添加。</p>
+{{else if eq .AdminNodeNotice "updated"}}<p class="settings-notice" role="status">分类已保存。</p>
+{{else if eq .AdminNodeNotice "deleted"}}<p class="settings-notice" role="status">分类已删除。</p>{{end}}
+<div class="admin-node-table-wrap" role="region" aria-label="节点分类列表" tabindex="0">
+  <table class="admin-node-table">
+    <thead><tr><th scope="col">分类名称</th><th scope="col">地址</th><th scope="col">简介</th><th scope="col">排序</th><th scope="col">会员申请</th><th scope="col">操作</th></tr></thead>
+    <tbody>
+      {{range .AdminNodeCategories}}
+      <tr>
+        <th scope="row">{{.Name}}{{if eq .ID 1}} <span class="node-state">默认分类</span>{{end}}</th>
+        <td class="admin-node-slug"><a href="{{$.Site.Links.NodeCategoryPath .Slug}}"><code>{{.Slug}}</code></a></td>
+        <td class="admin-node-text">{{or .Description "—"}}</td>
+        <td class="admin-node-number">{{.SortOrder}}</td>
+        <td>{{if .AllowsApplications}}允许{{else}}关闭{{end}}</td>
+        <td><div class="admin-node-row-actions">
+          <a class="btn-outline-sm" href="/admin/forum/nodes/categories/{{.ID}}/edit" aria-label="编辑分类 {{.Name}}">编辑</a>
+          {{if ne .ID 1}}<a class="btn-outline-sm node-delete-link" href="/admin/forum/nodes/categories/{{.ID}}/delete" aria-label="删除分类 {{.Name}}">删除</a>{{end}}
+        </div></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
+
+{{define "admin-node-category-form"}}
+{{with .AdminNodeCategoryForm}}
+<form class="admin-settings" method="post" action="{{.Action}}">
+  <fieldset class="settings-group" aria-labelledby="admin-page-title">
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="category-name">分类名称</label>
+        <input id="category-name" name="name" value="{{.Category.Name}}" maxlength="80" required{{if index .Errors "name"}} aria-describedby="category-name-error" aria-invalid="true"{{end}}>
+        {{with index .Errors "name"}}<p class="field-error" id="category-name-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        {{if .Category.ID}}
+        <span class="settings-row-title">分类地址</span>
+        {{$url := $.Site.Links.NodeCategoryPath .Category.Slug}}
+        <a class="settings-static-value" href="{{$url}}">{{$url}}</a>
+        {{else}}
+        <label for="category-slug">分类地址</label>
+        <input id="category-slug" name="slug" value="{{.Category.Slug}}" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" autocapitalize="off" spellcheck="false" required aria-describedby="category-slug-help{{if index .Errors "slug"}} category-slug-error{{end}}"{{if index .Errors "slug"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="category-slug-help">例如 <code>technology</code>。创建后使用固定地址，便于分享。</p>
+        {{with index .Errors "slug"}}<p class="field-error" id="category-slug-error" role="alert">{{.}}</p>{{end}}
+        {{end}}
+      </div>
+      <div class="form-field">
+        <label for="category-description">分类简介</label>
+        <textarea id="category-description" name="description" rows="4" maxlength="1000"{{if index .Errors "description"}} aria-describedby="category-description-error" aria-invalid="true"{{end}}>{{.Category.Description}}</textarea>
+        {{with index .Errors "description"}}<p class="field-error" id="category-description-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="category-sort">排序</label>
+        <input id="category-sort" name="sort_order" type="number" min="0" max="2147483647" value="{{.SortOrder}}" required aria-describedby="category-sort-help{{if index .Errors "sort_order"}} category-sort-error{{end}}"{{if index .Errors "sort_order"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="category-sort-help">数字越小越靠前。</p>
+        {{with index .Errors "sort_order"}}<p class="field-error" id="category-sort-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <h2 class="settings-row-title">会员申请</h2>
+        <label class="node-checkbox"><input type="checkbox" name="allows_applications" value="on" aria-describedby="category-applications-help"{{if .Category.AllowsApplications}} checked{{end}}>允许会员申请创建节点</label>
+        <p class="field-hint" id="category-applications-help">开启后，会员可在节点广场申请创建此分类的节点。</p>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions admin-node-form-actions">
+    <a class="btn-outline-sm" href="/admin/forum/nodes/categories">取消</a>
+    <button class="button button-primary" type="submit">{{if .Category.ID}}保存修改{{else}}添加分类{{end}}</button>
+  </div>
+</form>
+{{end}}
+{{end}}
+
+{{define "admin-node-category-delete"}}
+<form class="admin-settings" method="post" action="{{.Action}}">
+  {{template "form-error" (index .Errors "form")}}
+  {{if not .Errors}}
+  <div class="settings-group admin-node-delete-copy"><p>确定删除「{{.Category.Name}}」？如有节点仍属于这个分类，请先移动节点。</p></div>
+  {{end}}
+  <div class="settings-actions admin-node-form-actions">
+    <a class="btn-outline-sm" href="/admin/forum/nodes/categories">返回分类列表</a>
+    {{if not .Errors}}<button class="btn-outline-sm node-delete-link" type="submit">确认删除</button>{{end}}
+  </div>
+</form>
+{{end}}

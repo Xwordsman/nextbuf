@@ -1,0 +1,304 @@
+{{define "poll-detail"}}
+{{$activity := .Enhancement}}{{$config := $activity.Config}}
+{{$canManage := and $activity.Open $activity.CanAct $activity.Participated}}
+{{$editing := $activity.EditingPoll}}
+{{$canVote := and $activity.Open $activity.CanAct (or $editing (not $activity.Participated))}}
+{{$canSignIn := and $activity.Open (not .User.ID) (not .Topic.Locked)}}
+{{$topicURL := .Site.Links.TopicPath .Topic.ID}}
+<section id="post-enhancement" class="activity-panel poll-panel" data-enhancement="poll" aria-labelledby="post-enhancement-title">
+  <header class="poll-heading">
+    <span class="icon ti-chart-bar poll-icon" aria-hidden="true"></span>
+    <div>
+      <h2 id="post-enhancement-title">投票 <span aria-hidden="true">·</span> {{if eq $config.Choices 1}}单选{{else}}最多选 {{$config.Choices}} 项{{end}}</h2>
+      <p>{{if $activity.Counts}}{{$activity.Count}} 人参与{{else if eq $config.Results "after-vote"}}投票后可见结果{{else}}截止后公开结果{{end}}</p>
+    </div>
+    <span class="poll-status"{{if $activity.Open}} data-open{{end}}>{{if eq $activity.Status "cancelled"}}已取消{{else if not $activity.Open}}已结束{{else if $activity.Participated}}已投票{{else}}进行中{{end}}</span>
+  </header>
+  {{if $canVote}}
+  <form class="poll-form" method="post" action="{{$activity.Action}}" aria-labelledby="post-enhancement-title" aria-describedby="poll-help">
+  {{end}}
+    <ul class="poll-options" role="list">
+      {{range $activity.Options}}
+      <li>
+        <div class="poll-option"{{if and .Selected (not $editing)}} data-selected{{end}}>
+          {{if $activity.Counts}}<progress class="poll-option-meter" value="{{.Percent}}" max="100" aria-hidden="true"></progress>{{end}}
+          {{if $canVote}}
+            <input id="poll-option-{{.Index}}" type="{{if eq $config.Choices 1}}radio{{else}}checkbox{{end}}" name="choice" value="{{.Index}}"{{if .Selected}} checked{{end}}{{if eq $config.Choices 1}} required{{end}}>
+            <label class="poll-option-name" for="poll-option-{{.Index}}">{{.Label}}</label>
+          {{else}}
+            <span class="poll-option-name">{{.Label}}{{if .Selected}} <span class="poll-choice-badge">我的选择</span>{{end}}</span>
+          {{end}}
+          {{if $activity.Counts}}<span class="poll-option-result"><strong>{{.Percent}}%</strong> <span>{{.Votes}} 票</span></span>{{end}}
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{if or $canVote $canSignIn $activity.Participated $activity.Deadline (and $activity.Open .Topic.Locked)}}
+    <footer class="poll-footer">
+      <div class="poll-footer-notes">
+        {{if $canVote}}<p id="poll-help">{{if eq $config.Choices 1}}选 1 项{{else}}最多选 {{$config.Choices}} 项{{end}}后点「{{if $editing}}保存改投{{else}}投票{{end}}」</p>
+        {{else if $canManage}}<p>结束前可以改投或撤回</p>
+        {{else if and $activity.Open .Topic.Locked}}<p>主题已锁定</p>
+        {{else if $activity.Participated}}<p>你已投票</p>{{end}}
+        {{with $activity.Deadline}}<p>投票截止 <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time></p>{{end}}
+      </div>
+      {{if $editing}}
+        <div class="poll-actions">
+          <a class="poll-submit poll-secondary" href="{{$topicURL}}#post-enhancement">取消</a>
+          <button class="poll-submit" type="submit" name="action" value="change-vote">保存改投</button>
+        </div>
+      {{else if $canVote}}
+        <button class="poll-submit" type="submit" name="action" value="vote">投票</button>
+      {{else if $canManage}}
+        <form class="poll-actions" method="post" action="{{$activity.Action}}">
+          <button class="poll-submit poll-secondary" type="submit" name="action" value="withdraw-vote">撤回</button>
+          <a class="poll-submit poll-secondary" href="{{$topicURL}}?poll=edit#post-enhancement">改投</a>
+        </form>
+      {{else if $canSignIn}}<a class="poll-submit" href="{{authURL "/login" $topicURL}}">登录后投票</a>{{end}}
+    </footer>
+    {{end}}
+  {{if $canVote}}</form>{{end}}
+</section>
+{{end}}
+
+{{define "bounty-detail"}}
+{{$activity := .Enhancement}}
+<section id="post-enhancement" class="activity-panel bounty-panel" data-enhancement="bounty" aria-labelledby="post-enhancement-title">
+  <header class="bounty-heading">
+    <span class="icon ti-award bounty-icon" aria-hidden="true"></span>
+    <div>
+      <h2 id="post-enhancement-title">悬赏</h2>
+      {{with $activity.Deadline}}<p>截止时间 <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time></p>{{end}}
+    </div>
+    <span class="bounty-status"{{if $activity.Open}} data-open{{end}}>
+      {{if $activity.Accepted}}{{if $activity.AcceptedLive}}已采纳{{else}}悬赏已发放{{end}}
+      {{else if eq $activity.Status "cancelled"}}已取消
+      {{else if $activity.Open}}待采纳
+      {{else}}已结束{{end}}
+    </span>
+  </header>
+  <dl class="bounty-amount">
+    <dt>悬赏金额</dt>
+    <dd><strong>{{$activity.Config.Amount}}</strong> {{.Site.Points.Name}}</dd>
+  </dl>
+  {{if and $activity.Accepted $activity.AcceptedLive}}
+  <a class="bounty-reply-link" href="{{.Site.Links.ReplyLocation .Topic.ID $activity.Accepted}}">查看采纳回复 {{template "icon-next"}}</a>
+  {{else if and (not $activity.Accepted) $activity.Open $activity.CanAdopt}}
+  <p class="bounty-note">在符合条件的回帖下选择「采纳回复」。</p>
+  {{end}}
+</section>
+{{end}}
+
+{{define "lottery-detail"}}
+{{$activity := .Enhancement}}{{$config := $activity.Config}}{{$unit := .Site.Points.Name}}{{$paid := $config.PaidLottery}}
+<section id="post-enhancement" class="activity-panel lottery-panel" aria-labelledby="post-enhancement-title"{{if and $paid .User.ID}} data-lottery-balance="{{.User.PointBalance}}"{{end}}>
+  <header class="lottery-heading">
+    <span class="lottery-heading-icon icon ti-sparkles" aria-hidden="true"></span>
+    <div>
+      <h2 id="post-enhancement-title">{{.Topic.Title}}</h2>
+      {{with $activity.Deadline}}<p><time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time> {{if $config.LegacyManualDraw}}报名截止{{else}}开奖{{end}}</p>{{end}}
+    </div>
+    <span class="lottery-status"{{if $activity.Open}} data-lottery-status{{end}}>
+      {{if $activity.Open}}进行中{{else if eq $activity.Status "settled"}}已开奖{{else if eq $activity.Status "failed"}}已流拍{{else if eq $activity.Status "cancelled"}}已取消{{else}}等待开奖{{end}}
+    </span>
+  </header>
+
+  <div class="lottery-section lottery-overview">
+    {{if and $activity.Open $activity.Deadline}}
+      <div data-lottery-countdown="{{dateTime $activity.Deadline}}" hidden>
+        <p id="lottery-countdown-label">{{if $config.LegacyManualDraw}}距离报名截止{{else}}距离开奖{{end}}</p>
+        <div class="lottery-countdown" role="timer" aria-labelledby="lottery-countdown-label">
+          <span><strong>0</strong>天</span><span><strong>00</strong>时</span><span><strong>00</strong>分</span><span><strong>00</strong>秒</span>
+        </div>
+      </div>
+    {{end}}
+    <div class="lottery-overview-stats">
+      <p>已有 <strong>{{$activity.Count}}</strong> 人参与{{if $config.MaxPeople}} · 上限 {{$config.MaxPeople}} 人{{end}}</p>
+      {{if $config.TicketLottery}}
+        {{if $config.Amount}}<p>已售 <strong>{{$activity.TicketCount}}</strong> 张 · 每张 {{$config.Amount}} {{$unit}}</p>{{end}}
+        <p>满 {{$config.MinPeople}} 人开奖{{if $config.MinTrust}} · TL{{$config.MinTrust}} 及以上可参与{{end}}</p>
+      {{else if $config.Amount}}
+        <p>报名费用 {{$config.Amount}} {{$unit}}</p>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="lottery-section lottery-people">
+    <h3>参与者</h3>
+    {{if $activity.LotteryParticipants}}
+      <ul class="lottery-avatars" role="list">
+        {{range $activity.LotteryParticipants}}
+          <li><a href="{{$.Site.Links.UserPath .Username}}"{{if and $.Site.UserCardEnabled (not $.Topic.Hidden) (not $.Topic.Deleted)}} data-user-card="{{.Username}}"{{end}} title="{{.Name}}" aria-label="{{.Name}}">{{template "member-avatar" (memberAvatar .Username .Name .AvatarKey 30 "" "")}}</a></li>
+        {{end}}
+        {{with $activity.OtherLotteryParticipants}}<li class="lottery-people-extra"><span aria-hidden="true">+{{.}}</span><span class="sr-only">还有 {{.}} 位参与者</span></li>{{end}}
+      </ul>
+      <button class="lottery-people-open" type="button" data-lottery-roster-url="{{$activity.Action}}/participants" aria-label="全部参与者" aria-haspopup="dialog" aria-controls="lottery-participant-dialog" hidden>
+        全部<span class="icon ti-chevron-right" aria-hidden="true"></span>
+      </button>
+      {{template "lottery-participant-dialog"}}
+    {{else}}<p>还没有人参与</p>{{end}}
+  </div>
+
+  {{with $config.Prizes}}
+    <div class="lottery-section lottery-prizes">
+      <h3>奖项</h3>
+      <ul role="list">
+        {{range .}}
+          <li><strong>{{.Name}}</strong>{{if and .Reward (ne .Name .Reward)}}<span>{{.Reward}}</span>{{end}}<span class="lottery-prize-quota">{{.Quota}} 名</span></li>
+        {{end}}
+      </ul>
+    </div>
+  {{end}}
+
+  <div class="lottery-section lottery-entry" data-lottery-entry>
+    {{if eq $activity.Status "failed"}}
+      <p>本次抽奖流拍。{{if $config.Amount}}票款已原额退回。{{end}}</p>
+    {{else if eq $activity.Status "cancelled"}}
+      <p>{{if $config.Amount}}票款已原额退回。{{else}}活动已取消。{{end}}</p>
+    {{else if eq $activity.Status "settled"}}
+      {{if $activity.Prize}}<p>你获得了 <strong>{{$activity.Prize}}</strong>。<a class="lottery-entry-link" href="/lottery-wins">查看我的中奖记录</a></p>
+      {{else if $activity.Participated}}<p>本次未中奖。</p>{{else}}<p>本次抽奖已结束。</p>{{end}}
+    {{else if $activity.Expired}}
+      <p>参与已截止，等待开奖。</p>
+    {{else if and $activity.Participated (not $paid)}}
+      <p>你已报名。</p>
+    {{else if and $paid $activity.MyTickets (not $activity.TicketsRemaining)}}
+      <p class="lottery-purchase-note">已持有 <strong>{{$activity.MyTickets}}</strong> 张 · 已达个人购票上限 · 余额 <strong>{{.User.PointBalance}}</strong> {{$unit}}</p>
+    {{else if and .User.ID (eq .User.ID $activity.OwnerID) (not $config.LegacyReply)}}
+      <p>你发起了本次抽奖。</p>
+    {{else if and $activity.LotteryFull (not $activity.MyTickets) (not $config.LegacyReply)}}
+      <p>参与人数已满，等待开奖。</p>
+    {{else if not .User.ID}}
+      <p>{{if $paid}}每人可购票 {{$config.MinTicketQuantity}}–{{$config.MaxTickets}} 张。{{else}}登录即可参加。{{end}}</p>
+      <a class="btn-primary-sm lottery-button" data-lottery-join href="{{authURL "/login" (.Site.Links.TopicPath .Topic.ID)}}">{{if $paid}}登录后购票{{else}}登录后报名{{end}}</a>
+    {{else if not $activity.CanAct}}
+      <p>当前无法参与本次抽奖。</p>
+    {{else if lt .User.Trust $config.MinTrust}}
+      <p>你的信任等级尚未达到参与要求。</p>
+    {{else if not $activity.PaidJoinOpen}}
+      <p>积分功能已关闭，参与暂停。</p>
+    {{else if and $activity.UsesReply (not $activity.CanJoin) (not $config.LegacyReply)}}
+      <p>先发表一条公开回帖，再回来报名。</p>
+      <a class="btn-primary-sm lottery-button" data-lottery-join href="{{.Site.Links.ReplyComposerURL .Topic.ID 0}}">去回帖</a>
+    {{else if $paid}}
+      {{template "lottery-purchase" .}}
+    {{else}}
+      {{with $config.LegacyReply}}<p>报名时将以你的账号发表回帖「{{.}}」。</p>{{end}}
+      <form method="post" action="{{$activity.Action}}" data-lottery-join><button class="btn-primary-sm lottery-button" name="action" value="join">{{if $config.Amount}}支付 {{$config.Amount}} {{$unit}}并报名{{else}}参加抽奖{{end}}</button></form>
+    {{end}}
+    {{if $activity.CanDraw}}<form method="post" action="{{$activity.Action}}"><button class="btn-outline-sm lottery-button" name="action" value="draw">立即开奖</button></form>{{end}}
+  </div>
+</section>
+{{end}}
+
+{{define "lottery-participant-dialog"}}
+<dialog class="lottery-participant-dialog" id="lottery-participant-dialog" aria-labelledby="lottery-participant-title">
+  <header class="lottery-participant-header">
+    <div class="lottery-participant-heading">
+      <div>
+        <h2 id="lottery-participant-title">全部参与者</h2>
+        <p data-lottery-roster-total></p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="lottery-participant-close" aria-label="关闭参与者列表" autofocus><span class="icon ti-x" aria-hidden="true"></span></button>
+      </form>
+    </div>
+    <label class="lottery-participant-search">
+      <span class="sr-only">搜索用户名</span><span class="icon ti-search" aria-hidden="true"></span>
+      <input type="search" placeholder="搜索用户名" autocomplete="off" data-lottery-roster-search>
+    </label>
+    <div class="lottery-participant-sort" role="group" aria-label="参与者排序">
+      <button type="button" data-lottery-sort="tickets" aria-pressed="true">按票数</button>
+      <button type="button" data-lottery-sort="time" aria-pressed="false">按参与时间</button>
+    </div>
+  </header>
+  <p class="lottery-participant-status" role="status" data-lottery-roster-status></p>
+  <button class="lottery-participant-retry" type="button" data-lottery-roster-retry hidden>重试</button>
+</dialog>
+{{end}}
+
+{{define "lottery-participant-list"}}
+<ol class="lottery-participant-list" data-lottery-roster-tickets="{{.Tickets}}" aria-label="参与者名单" role="list">
+  {{range .Participants}}
+    <li data-lottery-username="{{.Username}}" data-lottery-tickets="{{.Tickets}}">
+      <span class="lottery-participant-rank" aria-hidden="true"></span>
+      <a class="lottery-participant-profile" href="{{$.Links.UserPath .Username}}"{{if $.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+        {{template "member-avatar" (memberAvatar .Username .Name .AvatarKey 36 "" "")}}
+        <span class="lottery-participant-name"><strong>{{.Username}}</strong><small>占总票数 {{.TicketShare $.Tickets}}</small></span>
+      </a>
+      <strong class="lottery-participant-tickets">{{.Tickets}} 张</strong>
+    </li>
+  {{end}}
+</ol>
+{{end}}
+
+{{define "lottery-purchase"}}
+{{$activity := .Enhancement}}{{$config := $activity.Config}}{{$unit := .Site.Points.Name}}
+<form class="lottery-purchase" method="post" action="{{$activity.Action}}" data-lottery-join data-lottery-ticket-price="{{$config.Amount}}">
+  <input type="hidden" name="purchase_key" value="{{$activity.LotteryPurchaseKey}}">
+  <p class="lottery-purchase-note">{{if $activity.MyTickets}}已持有 <strong>{{$activity.MyTickets}}</strong> 张 · 还可购买 <strong>{{$activity.TicketsRemaining}}</strong> 张{{else}}首次至少购买 <strong>{{$activity.PurchaseMinimum}}</strong> 张 · 每人最多 <strong>{{$activity.TicketsRemaining}}</strong> 张{{end}} · 余额 <strong>{{.User.PointBalance}}</strong> {{$unit}}</p>
+  <div class="lottery-purchase-controls">
+    <div class="lottery-quantity">
+      <div class="lottery-stepper">
+        <button type="button" data-lottery-step="-1" aria-label="减少一张" hidden>−</button>
+        <input name="tickets" aria-label="购票张数" type="number" min="{{$activity.PurchaseMinimum}}" max="{{$activity.TicketsRemaining}}" value="{{$activity.PurchaseMinimum}}" required>
+        <button type="button" data-lottery-step="1" aria-label="增加一张" hidden>+</button>
+      </div>
+      <div class="lottery-quick-quantity" data-lottery-quick-quantity hidden></div>
+    </div>
+    <button class="btn-primary-sm lottery-button" name="action" value="buy">{{if $activity.MyTickets}}追加购票{{else}}购票{{end}}</button>
+  </div>
+  <p class="lottery-purchase-note"><span data-lottery-payment hidden>本次将支付 <strong data-lottery-total></strong> {{$unit}}。 </span>每张票等权，每人最多中一个奖。</p>
+  <p data-lottery-insufficient role="status" hidden>当前余额不足。</p>
+  <p class="field-error" data-lottery-error role="alert" hidden></p>
+</form>
+{{end}}
+
+{{define "lottery-purchase-result"}}
+{{template "lottery-detail" .}}
+{{template "activity-toast" .Enhancement.Success}}
+{{end}}
+
+{{define "redpacket-detail"}}
+{{$activity := .Enhancement}}{{$config := $activity.Config}}{{$unit := .Site.Points.Name}}
+<section id="post-enhancement" class="activity-panel packet-panel" aria-labelledby="post-enhancement-title">
+  <div class="packet-main">
+    <div class="packet-content">
+      <h2 id="post-enhancement-title"><span class="icon ti-mail" aria-hidden="true"></span> 红包 <span aria-hidden="true">·</span> {{if $config.DrawsPacket}}随机抽取{{else if $activity.UsesReply}}回帖领取{{else}}点击领取{{end}} · {{if $config.Random}}拼手气{{else}}平均分{{end}}</h2>
+      <p class="packet-amount"><strong>{{$config.Amount}}</strong> <span>{{$unit}} · {{$config.Count}} 份</span></p>
+      {{if or (not $config.DrawsPacket) (eq $activity.Status "settled")}}
+        <progress class="packet-progress" value="{{$activity.PacketClaimed}}" max="{{$config.Count}}" aria-hidden="true"></progress>
+        <p>已领 {{$activity.PacketClaimed}} / {{$config.Count}} 份{{if and $activity.UsesReply $activity.PacketClaimed}} · 领取情况见回复{{end}}</p>
+      {{end}}
+      {{if $activity.PacketBest}}<p>手气最佳 <strong>{{$activity.PacketBest}}</strong> · {{$activity.PacketBestAmount}} {{$unit}}</p>{{end}}
+      {{with $activity.Deadline}}<p>{{if $config.DrawsPacket}}开奖时间{{else}}截止时间{{end}} <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time></p>{{end}}
+    </div>
+    <div class="packet-entry">
+      {{if $activity.Participated}}
+        <span class="packet-status">已领取 {{$activity.Received}} {{$unit}}</span>
+      {{else if eq $activity.Status "cancelled"}}
+        <span class="packet-status">红包已取消</span>
+      {{else if eq $activity.Status "settled"}}
+        <span class="packet-status">{{if $config.DrawsPacket}}已开奖{{else}}红包已领完{{end}}</span>
+      {{else if $activity.Expired}}
+        <span class="packet-status">{{if $config.DrawsPacket}}等待开奖{{else}}红包已结束{{end}}</span>
+      {{else if and .User.ID (eq .User.ID $activity.OwnerID)}}
+        <span class="packet-status">{{if $config.DrawsPacket}}等待参与{{else}}领取中{{end}}</span>
+      {{else if and $config.DrawsPacket $activity.CanJoin}}
+        <span class="packet-status">已参与，开奖后发放</span>
+      {{else if and (or $config.DrawsPacket $activity.UsesReply) (.User.CanReplyTo .Topic)}}
+        {{$replyURL := .Site.Links.ReplyComposerURL .Topic.ID 0}}
+        <a class="packet-button" href="{{if .User.ID}}{{$replyURL}}{{else}}{{authURL "/login" $replyURL}}{{end}}">{{if not .User.ID}}登录后{{end}}{{if $config.DrawsPacket}}回帖参与{{else}}回帖领取{{end}}</a>
+      {{else if or $config.DrawsPacket $activity.UsesReply}}
+        <span class="packet-status">当前无法回帖</span>
+      {{else if $activity.CanAct}}
+        <form method="post" action="{{$activity.Action}}"><button class="packet-button" name="action" value="claim">领取红包</button></form>
+      {{else if not .User.ID}}
+        <a class="packet-button" href="{{authURL "/login" (.Site.Links.TopicPath .Topic.ID)}}">登录后领取</a>
+      {{else}}
+        <span class="packet-status">当前无法领取</span>
+      {{end}}
+    </div>
+  </div>
+</section>
+{{end}}

@@ -1,0 +1,219 @@
+{{define "admin-verification"}}
+{{$form := .Verification}}
+<div class="verify-admin">
+  <nav class="verify-admin-nav" aria-label="身份认证管理">
+    <a href="/admin/extensions/plugins/verify"{{if eq $form.AdminTab "records"}} aria-current="page"{{end}}>{{template "icon-list"}} 认证记录</a>
+    <a href="/admin/extensions/plugins/verify?tab=settings"{{if eq $form.AdminTab "settings"}} aria-current="page"{{end}}>{{template "icon-settings"}} 认证设置</a>
+    <a href="/admin/extensions/plugins/verify?tab=grant"{{if eq $form.AdminTab "grant"}} aria-current="page"{{end}}>{{template "icon-plus"}} 直接授予</a>
+  </nav>
+  {{with $form.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+  {{template "form-error" $form.Error}}
+  {{if eq $form.AdminTab "settings"}}
+    {{template "admin-verification-settings" .}}
+  {{else if eq $form.AdminTab "grant"}}
+    {{template "admin-verification-grant" .}}
+  {{else}}
+    {{template "admin-verification-records" .}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "admin-verification-status"}}
+<span class="verify-admin-status" data-status="{{.Status}}">{{.StatusLabel}}</span>
+{{end}}
+
+{{define "admin-verification-records"}}
+{{$form := .Verification}}
+<section class="verify-admin-panel verify-admin-records" aria-labelledby="verify-records-heading">
+  <header class="verify-admin-panel-heading">
+    <h2 id="verify-records-heading">认证记录</h2>
+    {{if $form.Records}}<p class="verify-admin-muted">共 {{(index $form.Records 0).Total}} 条</p>{{end}}
+  </header>
+  <form class="filter-bar" method="get" action="/admin/extensions/plugins/verify" aria-label="筛选认证记录">
+    <div class="form-field">
+      <label for="verification-filter">审核状态</label>
+      <select id="verification-filter" name="status">
+        <option value="">全部</option>
+        <option value="pending"{{if eq $form.Filter "pending"}} selected{{end}}>待审核</option>
+        <option value="approved"{{if eq $form.Filter "approved"}} selected{{end}}>已通过</option>
+        <option value="rejected"{{if eq $form.Filter "rejected"}} selected{{end}}>已驳回</option>
+        <option value="withdrawn"{{if eq $form.Filter "withdrawn"}} selected{{end}}>已撤回</option>
+        <option value="revoked"{{if eq $form.Filter "revoked"}} selected{{end}}>已撤销</option>
+      </select>
+    </div>
+    <div class="filter-bar-actions">
+      <button class="button button-primary" type="submit">{{template "icon-search"}} 筛选</button>
+      {{if $form.Filter}}<a class="btn-outline-sm" href="/admin/extensions/plugins/verify">重置</a>{{end}}
+    </div>
+  </form>
+  {{if $form.Records}}
+  <div class="admin-node-table-wrap">
+    <table class="verify-admin-table" role="table" aria-labelledby="verify-records-heading">
+      <thead role="rowgroup"><tr role="row">
+        <th scope="col" role="columnheader">会员</th>
+        <th scope="col" role="columnheader">认证信息</th>
+        <th scope="col" role="columnheader">状态</th>
+        <th scope="col" role="columnheader">记录时间</th>
+        <th scope="col" role="columnheader">操作</th>
+      </tr></thead>
+      <tbody role="rowgroup">
+        {{range $form.Records}}
+        {{$reviewPath := printf "/admin/extensions/plugins/verify/review/%d" .ID}}
+        {{with $form.ReviewQuery}}{{$reviewPath = printf "%s?%s" $reviewPath .}}{{end}}
+        <tr role="row">
+          <th class="verify-admin-member" scope="row" role="rowheader"><a href="{{$.Site.Links.UserPath .Username}}">@{{.Username}}</a></th>
+          <td class="verify-admin-title" role="cell"><strong>{{.Title}}</strong><div class="admin-topic-meta">{{.Badge.Label}}{{with .Organization}} · {{.}}{{end}}</div></td>
+          <td class="verify-admin-table-status" role="cell">{{template "admin-verification-status" .}}</td>
+          <td class="verify-admin-time" role="cell"><time datetime="{{dateTime .CreatedAt}}">{{$.Site.Time.Absolute .CreatedAt}}</time></td>
+          <td class="verify-admin-row-action" role="cell"><a class="btn-outline-sm" href="{{$reviewPath}}" aria-label="{{if eq .Status "pending"}}审核{{else}}查看{{end}} @{{.Username}} 的认证记录">{{if eq .Status "pending"}}审核{{else}}查看{{end}}</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{template "numbered-pagination" .}}
+  {{else}}
+  <p class="verify-admin-empty">{{if $form.Filter}}没有符合当前状态的认证记录。{{else}}暂无认证记录。{{end}}</p>
+  {{end}}
+</section>
+{{end}}
+
+{{define "admin-verification-settings"}}
+{{$settings := .Verification.Settings}}
+<form class="admin-settings verify-admin-stack" method="post" action="/admin/extensions/plugins/verify">
+  <input type="hidden" name="action" value="settings">
+  <fieldset class="verify-admin-panel" aria-labelledby="verify-rules-heading">
+    <h2 id="verify-rules-heading">申请规则</h2>
+    <div class="verify-admin-checks">
+      <label class="settings-check"><input type="checkbox" name="enabled"{{if $settings.Enabled}} checked{{end}}> 启用身份认证</label>
+      <label class="settings-check"><input type="checkbox" name="applications_open"{{if $settings.ApplicationsOpen}} checked{{end}}> 接收会员申请</label>
+    </div>
+    <div class="verify-admin-fields">
+      <div class="form-field"><label for="verify-min-trust">最低信任等级</label><input id="verify-min-trust" name="min_trust" type="number" min="0" max="4" value="{{$settings.MinTrust}}" required></div>
+      <div class="form-field"><label for="verify-fee">申请费用（{{.Site.Points.Name}}）</label><input id="verify-fee" name="fee" type="number" min="0" max="1000000" value="{{$settings.Fee}}" aria-describedby="verify-fee-hint" required><p class="field-hint" id="verify-fee-hint">填 0 免费。收费申请依赖积分功能。</p></div>
+    </div>
+  </fieldset>
+  <fieldset class="verify-admin-panel" aria-labelledby="verify-labels-heading">
+    <h2 id="verify-labels-heading">认证标识名称</h2>
+    <div class="verify-admin-fields verify-admin-names">
+      <div class="form-field"><label for="verify-personal-name">黄 V 名称</label><input id="verify-personal-name" name="personal_name" maxlength="40" value="{{$settings.PersonalName}}" placeholder="个人认证"></div>
+      <div class="form-field"><label for="verify-organization-name">蓝 V 名称</label><input id="verify-organization-name" name="organization_name" maxlength="40" value="{{$settings.OrganizationName}}" placeholder="机构认证"></div>
+      <div class="form-field"><label for="verify-official-name">红 V 名称</label><input id="verify-official-name" name="official_name" maxlength="40" value="{{$settings.OfficialName}}" placeholder="官方认证"></div>
+    </div>
+  </fieldset>
+  <fieldset class="verify-admin-panel" aria-labelledby="verify-display-heading">
+    <h2 id="verify-display-heading">前台显示位置</h2>
+    <div class="verify-admin-checks">
+      <label class="settings-check"><input type="checkbox" name="show_list"{{if $settings.ShowList}} checked{{end}}> 列表显示认证图标</label>
+      <label class="settings-check"><input type="checkbox" name="show_topic"{{if not $settings.HideTopic}} checked{{end}}> 主帖显示认证图标</label>
+      <label class="settings-check"><input type="checkbox" name="show_reply"{{if not $settings.HideReply}} checked{{end}}> 回复显示认证图标</label>
+      <label class="settings-check"><input type="checkbox" name="show_card"{{if not $settings.HideCard}} checked{{end}}> 用户卡片显示认证</label>
+      <label class="settings-check"><input type="checkbox" name="show_avatar"{{if not $settings.HideAvatar}} checked{{end}}> 头像显示 V 标</label>
+    </div>
+  </fieldset>
+  <div class="verify-admin-actions"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+{{end}}
+
+{{define "admin-verification-grant"}}
+<form class="admin-settings verify-admin-panel verify-admin-grant" method="post" action="/admin/extensions/plugins/verify">
+  <input type="hidden" name="action" value="grant">
+  <header class="verify-admin-panel-heading">
+    <h2>直接授予认证</h2>
+    <p class="verify-admin-muted">授予后立即生效，公开头衔将显示在会员资料中。</p>
+  </header>
+  <div class="verify-admin-fields">
+    <div class="form-field"><label for="verify-username">用户名</label><input id="verify-username" name="username" value="{{.Verification.Username}}" required></div>
+    {{template "verification-identity-fields" .}}
+  </div>
+  <div class="verify-admin-actions"><button class="button button-primary" type="submit">授予认证</button></div>
+</form>
+{{end}}
+
+{{define "admin-verification-review"}}
+{{$form := .Verification}}
+{{$record := $form.Record}}
+<div class="verify-admin">
+  {{with $form.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+  <div class="verify-admin-review">
+    <div class="verify-admin-stack">
+      <section class="verify-admin-panel" aria-labelledby="verify-overview-heading">
+        <header class="verify-admin-panel-heading">
+          <h2 id="verify-overview-heading">认证概况</h2>
+          {{template "admin-verification-status" $record}}
+        </header>
+        <dl class="verify-admin-facts">
+          <div><dt>会员</dt><dd><a href="{{.Site.Links.UserPath $record.Username}}">@{{$record.Username}}</a></dd></div>
+          <div><dt>记录时间</dt><dd><time datetime="{{dateTime $record.CreatedAt}}">{{.Site.Time.Absolute $record.CreatedAt}}</time></dd></div>
+          <div><dt>认证类型</dt><dd>{{$record.Badge.Label}}</dd></div>
+          <div><dt>申请费用</dt><dd>{{$record.Fee}} {{.Site.Points.Name}}</dd></div>
+          <div><dt>公开头衔</dt><dd>{{$record.Title}}</dd></div>
+          {{with $record.Organization}}<div><dt>机构名称</dt><dd>{{.}}</dd></div>{{end}}
+        </dl>
+        {{with $record.Materials}}
+        <div class="verify-admin-panel-section">
+          <h3>申请说明</h3>
+          <p class="verify-admin-note">{{.}}</p>
+        </div>
+        {{end}}
+      </section>
+      <section class="verify-admin-panel" aria-labelledby="verify-evidence-heading">
+        <header class="verify-admin-panel-heading">
+          <h2 id="verify-evidence-heading">核验材料</h2>
+          <p class="verify-admin-muted">仅管理员可见</p>
+        </header>
+        {{with $form.Evidence}}
+          {{if or .LegalName .DocumentNumber .Contact}}
+          <dl class="verify-admin-facts">
+            {{with .LegalName}}<div><dt>姓名或机构主体</dt><dd>{{.}}</dd></div>{{end}}
+            {{with .DocumentNumber}}<div><dt>证件号码</dt><dd>{{.}}</dd></div>{{end}}
+            {{with .Contact}}<div><dt>联系方式</dt><dd>{{.}}</dd></div>{{end}}
+          </dl>
+          {{end}}
+          {{if .Documents}}
+          <ul class="verify-admin-documents" aria-label="证件图片">
+            {{range .Documents}}<li><a class="btn-outline-sm" href="/admin/extensions/plugins/verify/review/{{$record.ID}}/document/{{.Kind}}" target="_blank" rel="noopener noreferrer" aria-label="查看{{.Label}}（新标签页）">{{template "icon-paperclip"}} {{.Label}}</a></li>{{end}}
+          </ul>
+          {{else}}<p class="verify-admin-muted">暂无证件图片。</p>{{end}}
+        {{end}}
+      </section>
+    </div>
+    <div class="verify-admin-stack">
+      {{if or (eq $record.Status "pending") (eq $record.Status "approved")}}
+      <form class="admin-settings verify-admin-panel verify-admin-review-form" method="post" action="{{$form.ReviewPath}}" aria-labelledby="verify-review-heading">
+        <header class="verify-admin-panel-heading">
+          <h2 id="verify-review-heading">{{if eq $record.Status "pending"}}审核申请{{else}}撤销认证{{end}}</h2>
+        </header>
+        {{template "form-error" $form.Error}}
+        {{if eq $record.Status "pending"}}
+        <div class="verify-admin-fields">
+          {{template "verification-identity-fields" .}}
+        </div>
+        {{end}}
+        <div class="form-field">
+          <label for="verify-review-note">处理说明</label>
+          <textarea id="verify-review-note" name="note" rows="4" maxlength="500" aria-describedby="verify-review-note-hint"{{if eq $record.Status "approved"}} required{{end}}>{{$form.ReviewNote}}</textarea>
+          <p class="field-hint" id="verify-review-note-hint">{{if eq $record.Status "pending"}}驳回时须填写原因。{{else}}请填写撤销原因。{{end}}申请人可见。</p>
+        </div>
+        <div class="verify-admin-actions">
+          {{if eq $record.Status "pending"}}
+          <button class="button button-primary" name="action" value="approve">通过申请</button>
+          <button class="btn-outline-sm node-delete-link" name="action" value="reject" formnovalidate>驳回申请</button>
+          {{else}}
+          <button class="btn-outline-sm node-delete-link" name="action" value="revoke">撤销认证</button>
+          {{end}}
+        </div>
+      </form>
+      {{else}}
+      {{template "form-error" $form.Error}}
+      {{end}}
+      {{if or $record.ReviewNote (not (eq $record.Status "pending" "approved"))}}
+      <section class="verify-admin-panel" aria-labelledby="verify-result-heading">
+        <h2 id="verify-result-heading">处理结果</h2>
+        {{with $record.ReviewNote}}<p class="verify-admin-note">{{.}}</p>{{else}}<p class="verify-admin-muted">暂无处理说明。</p>{{end}}
+      </section>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}

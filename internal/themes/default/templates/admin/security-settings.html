@@ -1,0 +1,167 @@
+{{define "security-settings"}}
+<form class="admin-settings" action="/admin/settings/security" method="post">
+  {{if .Saved}}<p class="settings-notice" role="status">安全设置已保存。</p>{{end}}
+  {{template "form-error" (index .Errors "form")}}
+  <fieldset class="settings-group">
+    <legend>登录与后台访问</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="security-entry">后台专属入口密钥</label>
+        <input id="security-entry" name="entry_key" type="password" autocomplete="new-password" maxlength="72" aria-describedby="security-entry-hint">
+        <p class="field-hint" id="security-entry-hint">{{if .HasEntryKey}}已设置密钥，留空可继续使用。{{else}}留空可关闭入口验证。{{end}}设置密钥后，管理员登录后需在每个会话中验证一次。</p>
+        {{if .HasEntryKey}}<div class="mail-secret-action"><input id="security-clear-entry" type="checkbox" name="clear_entry_key" value="yes"><label for="security-clear-entry">清除已保存的密钥</label></div>{{end}}
+        {{template "form-error" (index .Errors "entry_key")}}
+      </div>
+      <div class="form-field">
+        <label for="security-login-limit">登录失败锁定阈值</label>
+        <input id="security-login-limit" type="number" name="login_limit" min="1" max="100" required value="{{.Values.LoginLimit}}" aria-describedby="security-login-hint">
+        <p class="field-hint" id="security-login-hint">默认 5 次。账号和来源 IP 分别计数，任一达到阈值后锁定 15 分钟。</p>
+        {{template "form-error" (index .Errors "login_limit")}}
+      </div>
+      <div class="form-field">
+        <label for="security-totp">管理员双重认证</label>
+        <select id="security-totp" name="totp" aria-describedby="security-totp-hint">
+          <option value="off"{{if not .Values.RequireTOTP}} selected{{end}}>关闭强制验证</option>
+          <option value="on"{{if .Values.RequireTOTP}} selected{{end}}>登录时强制验证</option>
+        </select>
+        <p class="field-hint" id="security-totp-hint">启用前，每位管理员都需要绑定验证器。当前账号{{if .TOTPBound}}已绑定{{else}}尚未绑定{{end}}。<a class="point-settings-link" href="/admin/settings/security/totp">管理验证器</a></p>
+        {{template "form-error" (index .Errors "totp")}}
+      </div>
+      <div class="form-field">
+        <label for="security-captcha">人机验证码</label>
+        <select id="security-captcha" name="captcha" aria-describedby="security-captcha-hint">
+          <option value="off"{{if eq .Values.Captcha "off"}} selected{{end}}>关闭</option>
+          <option value="register"{{if eq .Values.Captcha "register"}} selected{{end}}>仅注册</option>
+          <option value="all"{{if eq .Values.Captcha "all"}} selected{{end}}>注册和登录</option>
+        </select>
+        <p class="field-hint" id="security-captcha-hint">使用 Cloudflare Turnstile。{{if not .CaptchaAvailable}}启用前需配置站点域名、站点密钥及服务器密钥。{{end}}</p>
+        {{template "form-error" (index .Errors "captcha")}}
+      </div>
+      <div class="form-field">
+        <label for="security-ips">IP 黑名单</label>
+        <textarea id="security-ips" name="blocked_ips" rows="5" maxlength="16384" spellcheck="false" placeholder="192.0.2.10&#10;198.51.100.0/24&#10;2001:db8::/32" aria-describedby="security-ip-hint">{{.IPs}}</textarea>
+        <p class="field-hint" id="security-ip-hint">每行一个 IP 或网段，支持 IPv4、IPv6、CIDR 与 10.0.0.* 形式。名单内地址访问页面、接口或上传文件时返回 403。</p>
+        {{template "form-error" (index .Errors "blocked_ips")}}
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group">
+    <legend>发帖内容</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="security-word-action">敏感词处置策略</label>
+        <select id="security-word-action" name="word_action" aria-describedby="security-word-action-hint">
+          <option value="mask"{{if eq .Values.WordAction "mask"}} selected{{end}}>替换为 ***</option>
+          <option value="reject"{{if eq .Values.WordAction "reject"}} selected{{end}}>拒绝提交</option>
+          <option value="review"{{if eq .Values.WordAction "review"}} selected{{end}}>提交人工审核</option>
+        </select>
+        <p class="field-hint" id="security-word-action-hint">人工审核通过后才会发布。<a class="point-settings-link" href="/admin/settings/security/review">查看待审内容</a></p>
+        {{template "form-error" (index .Errors "word_action")}}
+      </div>
+      <div class="form-field">
+        <label for="security-words">敏感词库</label>
+        <textarea id="security-words" name="words" rows="5" maxlength="12288" spellcheck="false" aria-describedby="security-words-hint">{{.Words}}</textarea>
+        <p class="field-hint" id="security-words-hint">适用于主题标题、正文和回复。用逗号或换行分隔，词中的 * 匹配同一词段内零个或多个非空白字符。</p>
+        {{template "form-error" (index .Errors "words")}}
+      </div>
+      <div class="form-field">
+        <label for="security-text-mode">XSS 内容净化</label>
+        <select id="security-text-mode" name="text_mode" aria-describedby="security-text-hint">
+          <option value="escaped"{{if eq .Values.TextMode "escaped"}} selected{{end}}>标签按文本显示（默认）</option>
+          <option value="strip"{{if eq .Values.TextMode "strip"}} selected{{end}}>提交时移除标签</option>
+        </select>
+        <p class="field-hint" id="security-text-hint">默认将标签和代码示例作为文字显示。剥离选项会修改新提交的标题和正文，已有帖子仍可正常阅读。</p>
+        {{template "form-error" (index .Errors "text_mode")}}
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存安全设置</button></div>
+</form>
+{{end}}
+
+{{define "admin-entry"}}
+<section class="panel single-panel">
+  <h1>后台入口验证</h1>
+  <form class="account-form" action="/admin/unlock" method="post">
+    <input type="hidden" name="next" value="{{.Next}}">
+    {{template "form-error" .Error}}
+    <div class="form-field">
+      <label for="entry-key">后台入口密钥</label>
+      <input id="entry-key" name="entry_key" type="password" autocomplete="off" required maxlength="72">
+    </div>
+    <button class="button button-primary" type="submit">进入后台</button>
+  </form>
+</section>
+{{end}}
+
+{{define "admin-totp"}}
+{{if .User.IsAdmin}}<div class="trust-levels"><a class="button btn-outline-sm" href="/admin/settings/security">返回安全设置</a></div>
+{{else if .User.Backend}}<div class="trust-levels"><a class="button btn-outline-sm" href="/admin">返回控制台</a></div>
+{{else}}<p class="field-hint">此账号拥有后台权限。请先绑定验证器，再进入管理后台。</p>{{end}}
+{{with .AdminAuth}}
+{{if .RecoveryCodes}}
+<div class="settings-notice" role="status">验证器已绑定。请保存以下一次性恢复码，每个只能使用一次，本页只展示一次。</div>
+<ul class="security-recovery-codes">
+  {{range .RecoveryCodes}}<li><code>{{.}}</code></li>{{end}}
+</ul>
+{{else}}
+<form class="admin-settings" action="/admin/settings/security/totp" method="post">
+  <input type="hidden" name="setup_key" value="{{.SetupKey}}">
+  {{template "form-error" .Error}}
+  <fieldset class="settings-group">
+    <legend>{{if .Bound}}更换验证器{{else}}绑定验证器{{end}}</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <h2 class="settings-row-title">验证器密钥</h2>
+        <p class="settings-static-value"><code>{{.SetupKey}}</code></p>
+        <p class="field-hint">在验证器应用中手动添加基于时间的账号并输入此密钥。使用 6 位数字、30 秒周期和 SHA-1。</p>
+      </div>
+      <div class="form-field">
+        <label for="totp-password">当前登录密码</label>
+        <input id="totp-password" name="password" type="password" autocomplete="current-password" required maxlength="72">
+      </div>
+      {{if .Bound}}
+      <div class="form-field">
+        <label for="totp-current">原验证器动态码或恢复码</label>
+        <input id="totp-current" name="current_code" autocomplete="one-time-code" spellcheck="false" required maxlength="32">
+      </div>
+      {{end}}
+      <div class="form-field">
+        <label for="totp-new">新验证器动态码</label>
+        <input id="totp-new" name="new_code" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">确认绑定</button></div>
+</form>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "content-review"}}
+{{$review := .Review}}
+<div class="trust-levels">
+  {{with $review.AttachmentBack}}<a class="button btn-outline-sm" href="{{.}}">返回附件列表</a>{{end}}
+  {{if $review.ID}}<a class="button btn-outline-sm" href="/admin/settings/security/review">返回审核队列</a>
+  {{else}}<a class="button btn-outline-sm" href="/admin/settings/security">返回安全设置</a>{{end}}
+</div>
+{{template "form-error" $review.Error}}
+<div class="admin-settings">
+  {{range $item := $review.Items}}
+  <article class="settings-group security-review-item">
+    <h2>{{if eq .Kind "topic"}}新主题{{else if eq .Kind "reply"}}新回复{{else}}帖子编辑{{end}} · {{.Author}}{{if $review.ID}} · #{{.ID}}{{end}}</h2>
+    {{if .TopicID}}<p class="field-hint"><a class="point-settings-link" href="{{$.Site.Links.TopicPath .TopicID}}">查看原主题</a>{{if .Content.Position}} · 第 {{.Content.Position}} 楼{{end}}</p>{{end}}
+    {{with .Content.Title}}<p><strong>{{.}}</strong></p>{{end}}
+    {{with .Content.Body}}<div class="post-body{{if $item.Content.Markdown}} markdown-body{{end}}">{{renderPostBody . $item.Content.Markdown}}</div>{{end}}
+    {{if .Attachments}}
+    <ul>{{range .Attachments}}<li><a class="point-settings-link" href="/admin/forum/attachments/{{.Key}}/file">{{.Name}}</a></li>{{end}}</ul>
+    {{end}}
+    <form class="mail-template-actions" method="post">
+      <input type="hidden" name="review_id" value="{{.ID}}">
+      <button class="button button-primary" type="submit" name="action" value="approved">通过并发布</button>
+      <button class="button btn-outline-sm" type="submit" name="action" value="rejected">拒绝</button>
+    </form>
+  </article>
+  {{else}}{{if not $review.ID}}<p class="settings-notice">暂无待审内容。</p>{{end}}{{end}}
+</div>
+{{end}}

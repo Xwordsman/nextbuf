@@ -1,0 +1,66 @@
+{{define "community-access"}}
+{{$access := .CommunityAccess}}
+<article class="community-page community-access" aria-labelledby="community-access-title" data-community-access>
+  <header class="community-page-header">
+    <div>
+      <h1 id="community-access-title">{{.Title}}</h1>
+      <p class="community-page-summary">{{.Description}}</p>
+    </div>
+  </header>
+  <nav class="community-tabs" aria-label="权限分类">
+    <a href="{{.CommunityPage.Path}}"{{if not $access.Roles}} aria-current="page"{{end}}><i class="icon ti-chart-bar" aria-hidden="true"></i>信任等级</a>
+    <a href="{{.CommunityPage.Path}}?view=roles"{{if $access.Roles}} aria-current="page"{{end}}><i class="icon ti-settings" aria-hidden="true"></i>管理职责</a>
+  </nav>
+  <div class="community-access-body">
+    <div class="community-access-notes">
+      {{if $access.Roles}}<p>节点负责人在所负责的节点履职，站点管理组的权限由后台配置。一个会员可以同时拥有节点职责和管理组权限。</p>
+      {{else}}<p>这些是各等级的常规权限。具体操作还受账号状态、节点限制和功能设置影响。</p>{{end}}
+      <span><span aria-hidden="true">—</span> 不可用</span>
+    </div>
+    <nav class="community-access-choices" aria-label="{{if $access.Roles}}选择管理身份{{else}}选择信任等级{{end}}">
+      {{range $access.Columns}}
+      <a href="{{$access.ColumnURL .Key}}" data-access-pick="{{.Key}}"{{if eq .Key $access.Selected}} aria-current="true"{{end}}>
+        <strong>{{.Name}}</strong><small>{{if eq .Key $access.Current}}我的等级{{else}}{{.Caption}}{{end}}</small>
+      </a>
+      {{end}}
+    </nav>
+    <div class="community-access-table">
+      <table>
+        <caption class="sr-only">{{if $access.Roles}}管理职责对照{{else}}信任等级权限对照{{end}}</caption>
+        <thead><tr>
+          <th scope="col">权限项目</th>
+          {{range $access.Columns}}
+          <th scope="col" data-access-column="{{.Key}}"{{if eq .Key $access.Selected}} class="is-selected"{{end}}>
+            <a href="{{$access.ColumnURL .Key}}" data-access-pick="{{.Key}}"{{if eq .Key $access.Selected}} aria-current="true"{{end}}>
+              <span>{{.Caption}}</span><strong>{{.Name}}</strong>{{if eq .Key $access.Current}}<small>我的等级</small>{{end}}
+            </a>
+          </th>
+          {{end}}
+        </tr></thead>
+        {{range $access.Sections}}
+        <tbody>
+          <tr class="community-access-section"><th scope="rowgroup" colspan="{{$access.TableWidth}}">{{.Title}}</th></tr>
+          <tr class="community-access-section community-access-section-compact"><th scope="rowgroup" colspan="2">{{.Title}}</th></tr>
+          {{range .Rows}}
+          <tr>
+            <th scope="row">{{.Label}}{{with .Note}}<small>{{.}}</small>{{end}}</th>
+            {{range $index, $value := .Values}}
+            {{$key := (index $access.Columns $index).Key}}
+            <td data-access-column="{{$key}}" class="{{if eq $key $access.Selected}}is-selected {{end}}{{if eq $value "—"}}is-unavailable{{end}}">
+              {{if eq $value "—"}}<span aria-hidden="true">—</span><span class="sr-only">不可用</span>
+              {{else if eq $value "可用"}}<i class="icon ti-check" aria-hidden="true"></i><span class="sr-only">可用</span>
+              {{else}}{{$value}}{{end}}
+            </td>
+            {{end}}
+          </tr>
+          {{end}}
+        </tbody>
+        {{end}}
+      </table>
+    </div>
+    {{range .Site.CommunityLinks}}{{if eq .Key "guidelines"}}
+    <p class="community-access-footer">了解社区交流和管理的基本约定，见 <a href="{{.Path}}">{{.Title}}</a>。</p>
+    {{end}}{{end}}
+  </div>
+</article>
+{{end}}

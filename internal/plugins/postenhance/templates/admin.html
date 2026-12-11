@@ -1,0 +1,42 @@
+{{define "admin-post-enhance"}}
+{{$form := .Enhancement}}{{$s := $form.Settings}}
+{{with $form.Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{template "form-error" $form.Error}}
+<p class="field-hint">发帖增强{{if .Site.PostEnhanceEnabled}}已启用{{else}}已停用{{end}}。可在<a href="/admin/extensions/plugins">插件管理</a>切换总开关。</p>
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/post-enhance">
+  <fieldset class="settings-group"><div class="settings-row">
+    <h2 class="settings-row-title">投票</h2>
+    <div class="settings-fields">
+      <label class="settings-check"><input type="checkbox" name="poll"{{if $s.Poll}} checked{{end}}> 允许发布投票</label>
+      <div class="form-field"><label for="enhance-max-options">每个投票的最多选项</label><input id="enhance-max-options" name="max_options" type="number" min="2" max="50" value="{{$s.MaxOptions}}" required></div>
+    </div>
+  </div></fieldset>
+  <fieldset class="settings-group"><div class="settings-row">
+    <h2 class="settings-row-title">悬赏</h2>
+    <div class="settings-fields">
+      <label class="settings-check"><input type="checkbox" name="bounty"{{if $s.Bounty}} checked{{end}}> 允许发布悬赏</label>
+      <div class="form-field"><label for="enhance-bounty-min">最低悬赏金额</label><input id="enhance-bounty-min" name="bounty_min" type="number" min="1" max="1000000" value="{{$s.BountyMin}}" required></div>
+      <div class="form-field"><label for="enhance-bounty-max">最高悬赏金额</label><input id="enhance-bounty-max" name="bounty_max" type="number" min="1" max="1000000" value="{{$s.BountyMax}}" required></div>
+    </div>
+  </div></fieldset>
+  <fieldset class="settings-group"><div class="settings-row">
+    <h2 class="settings-row-title">抽奖</h2>
+    <div class="settings-fields">
+      <label class="settings-check"><input type="checkbox" name="lottery"{{if $s.Lottery}} checked{{end}}> 允许发布抽奖</label>
+      <div class="form-field"><label for="enhance-lottery-cost">发起费用（{{.Site.Points.Name}}）</label><input id="enhance-lottery-cost" name="lottery_cost" type="number" min="1" max="1000000" value="{{$s.LotteryCost}}" required></div>
+      <div class="form-field"><label for="enhance-lottery-ticket-price">单张奖券价格（{{.Site.Points.Name}}）</label><input id="enhance-lottery-ticket-price" name="lottery_ticket_price" type="number" min="1" max="1000000" value="{{$s.LotteryTicketPrice}}" required></div>
+    </div>
+  </div></fieldset>
+  <fieldset class="settings-group"><div class="settings-row">
+    <h2 class="settings-row-title">红包</h2>
+    <div class="settings-fields">
+      <label class="settings-check"><input type="checkbox" name="redpacket"{{if $s.Redpacket}} checked{{end}}> 允许发布红包</label>
+      <div class="form-field"><label for="enhance-packet-min">最低红包金额</label><input id="enhance-packet-min" name="packet_min" type="number" min="1" max="1000000" value="{{$s.PacketMin}}" required></div>
+      <div class="form-field"><label for="enhance-packet-max">最高红包金额</label><input id="enhance-packet-max" name="packet_max" type="number" min="1" max="1000000" value="{{$s.PacketMax}}" required></div>
+      <div class="form-field"><label for="enhance-packet-count">红包份数上限</label><input id="enhance-packet-count" name="packet_count_max" type="number" min="1" max="500" value="{{$s.PacketCountMax}}" required></div>
+    </div>
+  </div></fieldset>
+  <p class="field-hint">设置适用于新活动。悬赏、红包和抽奖需启用积分。</p>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+{{end}}

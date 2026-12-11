@@ -1,0 +1,8 @@
+{
+  "format": 2,
+  "themeApi": 1,
+  "id": "paper",
+  "name": "Paper 阅读主题",
+  "version": "1.0.0",
+  "description": "首页采用双栏布局，卡片和帖子标题采用适合阅读的排版。"
+}

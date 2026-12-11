@@ -1,0 +1,16 @@
+{{define "avatar-settings"}}
+<section class="member-settings-section member-settings-avatar" aria-labelledby="avatar-settings-title">
+  <a class="btn-outline-sm member-settings-back" href="{{.MemberSettings.Active.Path}}">{{template "icon-prev"}} 返回个人资料</a>
+  <h2 id="avatar-settings-title">更换头像</h2>
+  <form class="account-form" action="/preferences/avatar" method="post" enctype="multipart/form-data">
+    {{template "form-error" (index .Form.Errors "form")}}
+    <span role="img" aria-label="当前头像">{{template "member-avatar" (.User.Avatar 48)}}</span>
+    <div class="form-field">
+      <label for="avatar-file">选择头像图片</label>
+      <input id="avatar-file" name="avatar" type="file" accept="{{.Site.Uploads.Accept true}}" required aria-describedby="avatar-file-help">
+      <p class="field-note" id="avatar-file-help">最大 {{.Site.Uploads.AvatarMB}} MB。</p>
+    </div>
+    <button class="button button-primary" type="submit">保存头像</button>
+  </form>
+</section>
+{{end}}

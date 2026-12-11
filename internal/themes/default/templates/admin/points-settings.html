@@ -1,0 +1,88 @@
+{{define "point-settings"}}
+<section class="settings-group" aria-labelledby="point-presets-title">
+  <h2 class="point-presets-title" id="point-presets-title">积分策略预设</h2>
+  <p class="point-presets-hint">选择预设填入下方表单，可调整数值后保存。</p>
+  <div class="point-presets">
+    <a class="point-preset" href="/admin/settings/points?preset=free"{{if eq .Preset "free"}} aria-current="true"{{end}}>
+      <strong>自由流通模式</strong>
+      <span>发主题和回复免费，首次被赞可获奖励。</span>
+      <b>发帖 0 · 回帖 0</b>
+    </a>
+    <a class="point-preset" href="/admin/settings/points?preset=launch"{{if eq .Preset "launch"}} aria-current="true"{{end}}>
+      <strong>社区冷启动激励模式</strong>
+      <span>奖励有效内容，并限制每天可获得的次数和总额。</span>
+      <b>发帖 +10 · 回帖 +2</b>
+    </a>
+    <a class="point-preset" href="/admin/settings/points?preset=v2ex"{{if eq .Preset "v2ex"}} aria-current="true"{{end}}>
+      <strong>V2EX 经典防噪模式</strong>
+      <span>发言消耗积分，有效回复可奖励楼主。</span>
+      <b>发帖 −20 · 回帖 −5 · 楼主 +3</b>
+    </a>
+  </div>
+</section>
+<form class="admin-settings" method="post" action="/admin/settings/points">
+  {{if .Saved}}<p class="settings-notice" role="status">积分设置已保存。</p>{{end}}
+  {{if .Preset}}<p class="settings-notice" role="status">已填入预设。保存后在前台生效。</p>{{end}}
+  {{template "form-error" (index .Errors "form")}}
+  <fieldset class="settings-group">
+    <legend>详细设置</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="point-enabled">积分系统</label>
+        <select id="point-enabled" name="enabled" aria-describedby="point-enabled-help{{if index .Errors "enabled"}} point-enabled-error{{end}}"{{if index .Errors "enabled"}} aria-invalid="true"{{end}}>
+          <option value="yes"{{if .Values.Enabled}} selected{{end}}>开启</option>
+          <option value="no"{{if not .Values.Enabled}} selected{{end}}>关闭</option>
+        </select>
+        {{with index .Errors "enabled"}}<p class="form-error" id="point-enabled-error">{{.}}</p>{{end}}
+        <p class="field-hint" id="point-enabled-help">关闭后暂停发放和扣费，前台隐藏积分余额。</p>
+      </div>
+      <div class="form-field">
+        <label for="point-name">积分显示名称</label>
+        <input id="point-name" name="name" maxlength="24" value="{{.Values.Name}}" required{{if index .Errors "name"}} aria-invalid="true" aria-describedby="point-name-error"{{end}}>
+        {{with index .Errors "name"}}<p class="form-error" id="point-name-error">{{.}}</p>{{end}}
+      </div>
+      {{range .Numbers}}{{if or (eq .Key "initial") (eq .Key "gift_fee_percent")}}{{template "point-number" .}}{{end}}{{end}}
+      {{range .Rules}}{{template "point-rule" .}}{{end}}
+      {{range .Numbers}}{{if and (ne .Key "initial") (ne .Key "gift_fee_percent")}}{{template "point-number" .}}{{end}}{{end}}
+    </div>
+    <p class="point-settings-note">奖励按 UTC 自然日结算。隐藏内容会撤回此前发放的相关奖励，余额不足的部分由后续内容奖励抵扣。恢复内容不会重新发奖。</p>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存积分设置</button></div>
+</form>
+{{end}}
+
+{{define "point-number"}}
+<div class="form-field">
+  <label for="point-{{.Key}}">{{.Label}}</label>
+  <input id="point-{{.Key}}" name="{{.Key}}" type="number" min="0" max="{{.Max}}" value="{{.Value}}" required aria-describedby="point-{{.Key}}-help{{if .Error}} point-{{.Key}}-error{{end}}"{{if .Error}} aria-invalid="true"{{end}}>
+  {{if .Error}}<p class="form-error" id="point-{{.Key}}-error">{{.Error}}</p>{{end}}
+  <p class="field-hint" id="point-{{.Key}}-help">{{.Hint}}</p>
+</div>
+{{end}}
+
+{{define "point-rule"}}
+{{$amount := printf "%s_amount" .Key}}
+{{$daily := printf "%s_daily" .Key}}
+<div class="form-field">
+  <label for="point-{{.Key}}">{{.Label}}</label>
+  <div class="point-rule-controls">
+    <select id="point-{{.Key}}" name="{{.Key}}" aria-describedby="point-{{.Key}}-help{{if index .Errors .Key}} point-{{.Key}}-error{{end}}"{{if index .Errors .Key}} aria-invalid="true"{{end}}>
+      <option value="free"{{if eq .Mode "free"}} selected{{end}}>免费</option>
+      <option value="reward"{{if eq .Mode "reward"}} selected{{end}}>奖励加分</option>
+      <option value="charge"{{if eq .Mode "charge"}} selected{{end}}>扣除积分</option>
+    </select>
+    <div class="point-rule-field">
+      <label for="point-{{$amount}}">额度</label>
+      <input id="point-{{$amount}}" name="{{$amount}}" type="number" min="0" max="2147483647" value="{{.Amount}}" required{{if index .Errors $amount}} aria-invalid="true" aria-describedby="point-{{$amount}}-error"{{end}}>
+    </div>
+    <div class="point-rule-field">
+      <label for="point-{{$daily}}">每日奖励次数</label>
+      <input id="point-{{$daily}}" name="{{$daily}}" type="number" min="0" max="2147483647" value="{{.Daily}}" required{{if index .Errors $daily}} aria-invalid="true" aria-describedby="point-{{$daily}}-error"{{end}}>
+    </div>
+  </div>
+  {{with index .Errors .Key}}<p class="form-error" id="point-{{$.Key}}-error">{{.}}</p>{{end}}
+  {{with index .Errors $amount}}<p class="form-error" id="point-{{$amount}}-error">{{.}}</p>{{end}}
+  {{with index .Errors $daily}}<p class="form-error" id="point-{{$daily}}-error">{{.}}</p>{{end}}
+  <p class="field-hint" id="point-{{.Key}}-help">额度用于奖励或扣费。每日次数仅用于奖励模式，填 0 停止该项奖励。</p>
+</div>
+{{end}}

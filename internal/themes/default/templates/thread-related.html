@@ -1,0 +1,48 @@
+{{define "thread-related"}}
+<section class="thread-related" id="related-topics" aria-labelledby="related-topics-heading" data-related-topics>
+  <header class="related-heading">
+    <div class="related-heading-line">
+      <h2 id="related-topics-heading">相关主题</h2>
+      <div class="related-batch-control" data-related-controls hidden>
+        <span class="related-batch-counter" role="status" aria-atomic="true"><span class="sr-only">批次 </span><span data-related-counter></span></span>
+        <button type="button" class="related-next" data-related-next>换一批</button>
+      </div>
+    </div>
+    {{if gt (len .RelatedTopics) 1}}
+    <div class="related-filters" role="group" aria-label="相关主题筛选" data-related-filters hidden>
+      {{range $i, $group := .RelatedTopics}}
+      <button type="button" data-related-filter="{{.Key}}" aria-pressed="{{eq $i 0}}" aria-controls="related-{{.Key}}">{{.Label}}</button>
+      {{end}}
+    </div>
+    {{end}}
+  </header>
+  {{range $i, $group := .RelatedTopics}}
+  <div id="related-{{.Key}}" data-related-group="{{.Key}}"{{if $i}} hidden{{end}}>
+    {{range $j, $batch := .Batches}}
+    <ul class="related-list" data-related-batch{{if $j}} hidden{{end}}>
+      {{range $batch}}
+      {{$url := $.Site.Links.TopicPath .ID}}
+      <li class="related-row">
+        <span class="node-dot related-node-icon" data-node="{{.NodeSlug}}" data-color="{{colorIndex .NodeSlug}}" aria-hidden="true">{{template "icon-nodes"}}</span>
+        <div class="related-row-content">
+          <a class="related-title" href="{{$url}}"{{if $.User.Preferences.NewTab}} target="_blank" rel="noopener"{{end}}>{{.Title}}</a>
+          <div class="related-meta">
+            <a href="{{$.Site.Links.NodePath .NodeSlug}}">{{.NodeName}}</a>
+            <a href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>{{.Author}}</a>
+            <time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">{{$.Site.Time.Display .CreatedAt}}</time>
+            <span class="related-count">{{template "icon-like"}}<span class="sr-only">点赞 </span>{{.LikeCountLabel}}</span>
+            <span class="related-count">{{template "icon-message"}}<span class="sr-only">回复 </span>{{.ReplyCountLabel}}</span>
+          </div>
+        </div>
+        {{if and .Thumbnail (not $.User.Preferences.ManualMedia)}}
+        <img class="related-thumbnail" src="{{.Thumbnail}}" width="84" height="56" alt="" loading="lazy" decoding="async">
+        {{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{end}}
+    <footer class="related-footer"><a href="{{.MoreURL}}">浏览更多主题 {{template "icon-next"}}</a></footer>
+  </div>
+  {{end}}
+</section>
+{{end}}

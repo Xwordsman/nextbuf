@@ -1,0 +1,48 @@
+{{define "ad-payments"}}
+{{$base := "/ads/mine/payments"}}{{if .AdminPage}}{{$base = "/admin/extensions/plugins/ads/payments"}}{{end}}
+{{with .Ads.Payment.ID}}
+  {{$p := $.Ads.Payment}}
+  <section class="ads-panel ads-form ads-order-detail">
+    <h2>{{$p.Title}}</h2>
+    <span class="ads-status">{{$p.State}}</span>
+    <dl class="ads-details">
+      <div><dt>推广类型</dt><dd>{{$p.Label}}</dd></div>
+      <div><dt>投放周期</dt><dd>{{$p.TermLabel}}</dd></div>
+      <div><dt>应付金额</dt><dd>{{$p.Amount}}</dd></div>
+      {{if $.AdminPage}}<div><dt>申请人</dt><dd>@{{$p.Username}}</dd></div>{{end}}
+      {{with $p.Reference}}<div><dt>交易流水号</dt><dd>{{.}}</dd></div>{{end}}
+    </dl>
+    {{with $p.Note}}<p class="ads-message">收款备注 · {{.}}</p>{{end}}
+    {{if $p.OrderID}}
+      <div class="ads-actions"><a class="button button-primary" href="{{if $.AdminPage}}/admin/extensions/plugins/ads{{else}}/ads/mine{{end}}/order/{{$p.OrderID}}">查看推广订单</a></div>
+    {{else if $p.Returned}}
+      {{if not $.AdminPage}}<div class="ads-actions"><a class="btn-outline-sm" href="/ads/apply?kind={{$p.Kind}}">重新申请</a></div>{{end}}
+    {{else if $.AdminPage}}
+      <p class="field-note">核对流水号及实际到账的 {{$p.Amount}}。确认收款后生成待审核的推广订单。</p>
+      <form class="ads-form" method="post" action="{{$base}}/{{$p.ID}}">
+        <label class="form-field"><span>处理备注</span><textarea name="note" rows="2" maxlength="240"></textarea><span class="field-note">核对不通过时请填写原因。</span></label>
+        <div class="ads-actions"><button class="button button-primary" name="action" value="confirm">确认收款</button><button class="btn-outline-sm" name="action" value="return">退回付款信息</button></div>
+      </form>
+    {{else if $p.Reference}}
+      <p class="field-note" role="status">流水号已提交。站务核对到账后，记录会出现在「我的推广」的订单标签里。</p>
+    {{else if not $.User.Silenced}}
+      <section class="ads-message ads-payment-notice" aria-labelledby="ads-transfer-title"><h3 id="ads-transfer-title">付款说明</h3><p>{{$.Ads.Settings.PaymentInstructions}}</p></section>
+      <form class="ads-form" method="post" action="{{$base}}/{{$p.ID}}">
+        <label class="form-field"><span>交易流水号</span><input name="reference" maxlength="100" required><span class="field-note">完成转账后，填写支付平台提供的交易流水号。</span></label>
+        <div class="ads-actions"><button class="button button-primary" name="action" value="reference">已付款，提交核对</button><button class="btn-outline-sm" name="action" value="cancel" formnovalidate>取消付款</button></div>
+      </form>
+    {{end}}
+    <div class="ads-actions"><a href="{{$base}}">{{if $.AdminPage}}返回核对收款{{else}}查看付款记录{{end}}</a></div>
+  </section>
+{{else}}
+  <div class="ads-order-list">
+    {{range .Ads.Payments}}
+    <article class="ads-panel ads-order-summary">
+      <div><p class="ads-order-meta">{{.Label}}{{if $.AdminPage}} · @{{.Username}}{{end}}</p><h2><a href="{{$base}}/{{.ID}}">{{.Title}}</a></h2></div>
+      <span class="ads-status">{{.State}}</span><span>{{.Amount}}</span>
+    </article>
+    {{else}}<p class="ads-message">{{if .AdminPage}}暂无待核对的收款。{{else}}暂无人民币付款记录。{{end}}</p>{{end}}
+  </div>
+  {{template "numbered-pagination" .}}
+{{end}}
+{{end}}

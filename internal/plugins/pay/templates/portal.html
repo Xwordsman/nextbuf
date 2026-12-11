@@ -1,0 +1,95 @@
+{{define "pay-portal"}}
+{{$payment := .Pay}}
+<div class="pay-portal" data-pay-portal>
+  <header class="pay-hero">
+    <div class="pay-hero-title">
+      <span class="pay-hero-icon icon ti-qrcode" aria-hidden="true"></span>
+      <div><h1>开放支付</h1><p>为第三方网站和应用接入社区支付，使用{{.Site.Points.Name}}收款和结算。</p></div>
+    </div>
+    {{if not (or $payment.OrdersTab $payment.DocsTab)}}
+      {{with $payment.ApplyIssue}}<p class="pay-apply-issue">{{.}}</p>{{else}}
+      <a class="button button-primary pay-create" href="{{payPath}}?apply=1#pay-apply" aria-haspopup="dialog" data-pay-apply>{{template "icon-plus"}}新建应用</a>
+      {{end}}
+    {{end}}
+  </header>
+
+  <nav class="pay-tabs" aria-label="开放支付导航">
+    <a href="{{payPath}}"{{if not (or $payment.OrdersTab $payment.DocsTab)}} aria-current="page"{{end}}>{{template "icon-nodes"}}应用概览</a>
+    <a href="{{payOrdersPath}}"{{if $payment.OrdersTab}} aria-current="page"{{end}}>{{template "icon-list"}}订单记录</a>
+    <a href="{{payDocsPath}}"{{if $payment.DocsTab}} aria-current="page"{{end}}>{{template "icon-book"}}接入指南</a>
+  </nav>
+
+  {{template "pay-result" .}}
+  {{if $payment.DocsTab}}
+    {{template "pay-developer-docs" .}}
+  {{else if $payment.OrdersTab}}
+    <section class="pay-panel" aria-labelledby="pay-orders-heading">
+      <header class="pay-section-heading"><div><h2 id="pay-orders-heading">订单记录</h2><p>查看收付款、实收金额和异步通知结果。</p></div></header>
+      {{template "pay-orders" .}}
+      {{template "plugin-pages" .FeedPages}}
+    </section>
+  {{else}}
+    <dl class="pay-overview" aria-label="支付概览">
+      <div><dt>{{template "icon-nodes"}}应用总数</dt><dd>{{$payment.Overview.Applications}}</dd></div>
+      <div><dt>{{template "icon-coin"}}累计实收</dt><dd>{{$payment.Overview.Net}} <small>{{.Site.Points.Name}}</small></dd></div>
+      <div><dt>{{template "icon-bars"}}累计成交</dt><dd>{{$payment.Overview.PaidOrders}} <small>笔</small></dd></div>
+      <div><dt><span class="icon ti-qrcode" aria-hidden="true"></span>默认手续费率</dt><dd>{{$payment.Settings.FeeText}}<small>%</small></dd></div>
+    </dl>
+    <section class="pay-panel" aria-labelledby="pay-apps-heading">
+      <header class="pay-section-heading"><h2 id="pay-apps-heading">我的支付应用</h2><a class="pay-text-link" href="{{payDocsPath}}">接入指南 {{template "icon-next"}}</a></header>
+      {{range $payment.Merchants}}
+      <article class="pay-app" aria-labelledby="pay-app-{{.ID}}">
+        <header class="pay-app-heading">
+          <div class="pay-app-info">
+            <div class="pay-app-name"><h3 id="pay-app-{{.ID}}">{{.Name}}</h3><span class="pay-status" data-status="{{.Status}}">{{template "pay-status" .Status}}</span></div>
+            {{with .Description}}<p>{{.}}</p>{{end}}
+            {{with .RejectReason}}<p class="pay-rejection">驳回原因：{{.}}</p>{{end}}
+          </div>
+          {{if not $.User.Silenced}}
+          <form method="post" action="{{payPath}}" class="pay-actions">
+            <input type="hidden" name="id" value="{{.ID}}">
+            {{if ne .Status "disabled"}}<button class="btn-outline-sm" type="submit" name="action" value="rotate" data-pay-confirm="重置后旧签名密钥会失效。确定重置吗？">重置密钥</button>{{end}}
+            <button class="btn-outline-sm pay-danger" type="submit" name="action" value="withdraw" data-pay-confirm="注销应用后将无法继续通过它收款。确定注销吗？">注销应用</button>
+          </form>
+          {{end}}
+        </header>
+        <dl class="pay-metadata">
+          <div><dt>商户 ID</dt><dd><code>{{.ID}}</code></dd></div>
+          <div><dt>商户网站</dt><dd><a href="{{.Website}}" rel="nofollow noreferrer">{{.Website}}</a></dd></div>
+          <div><dt>汇率</dt><dd>1 {{.Currency}} = {{or .RateText $payment.Settings.RateText}} {{$.Site.Points.Name}}</dd></div>
+          <div><dt>手续费率</dt><dd>{{or .FeeText $payment.Settings.FeeText}}%</dd></div>
+          <div><dt>异步通知地址</dt><dd><code>{{.NotifyURL}}</code></dd></div>
+          {{with .ReturnURL}}<div><dt>支付后返回地址</dt><dd><code>{{.}}</code></dd></div>{{end}}
+        </dl>
+        {{if and (ne .Status "disabled") (not $.User.Silenced)}}
+        <details class="pay-app-details"{{if or (and $payment.Issue (eq $payment.Merchant.ID .ID)) (eq $payment.MerchantID .ID)}} open{{end}}>
+          <summary>{{template "icon-edit"}}编辑应用</summary>
+          {{template "pay-merchant-form" ($payment.EditForm .)}}
+        </details>
+        <details class="pay-app-details">
+          <summary>生成 RSA 密钥对</summary>
+          <form method="post" action="{{payPath}}" class="pay-form">
+            <input type="hidden" name="id" value="{{.ID}}">
+            {{if .PublicKey}}<label class="settings-check"><input type="checkbox" required name="replace_rsa" value="{{.RSAFingerprint}}"> 替换当前 RSA 公钥</label>{{end}}
+            <div><button class="btn-outline-sm" type="submit" name="action" value="generate-rsa">生成并绑定</button></div>
+          </form>
+        </details>
+        {{end}}
+      </article>
+      {{else}}
+      <div class="pay-empty">{{template "icon-nodes"}}<p>你还没有创建支付应用</p></div>
+      {{end}}
+      {{template "plugin-pages" .FeedPages}}
+    </section>
+    {{if or (not $payment.ApplyIssue) $payment.ApplyOpen}}
+    <dialog class="pay-dialog" id="pay-apply" aria-labelledby="pay-apply-title"{{if $payment.ApplyOpen}} open{{end}}>
+      <header class="pay-dialog-heading">
+        <h2 id="pay-apply-title">新建支付应用</h2>
+        <a class="btn-outline-sm pay-dialog-close" href="{{payPath}}" aria-label="关闭申请" data-pay-close>{{template "icon-close"}}</a>
+      </header>
+      {{template "pay-merchant-form" $payment.ApplicationForm}}
+    </dialog>
+    {{end}}
+  {{end}}
+</div>
+{{end}}

@@ -1,0 +1,60 @@
+{{define "search-settings"}}
+<form class="admin-settings" action="/admin/settings/search" method="post">
+  {{if .Saved}}<p class="settings-notice" role="status">搜索设置已保存。</p>{{end}}
+  {{template "form-error" (index .Errors "form")}}
+
+  <fieldset class="settings-group">
+    <legend>站内检索</legend>
+    <div class="settings-fields">
+      <div class="form-field">
+        <label for="search-enabled">前台站内搜索</label>
+        <select id="search-enabled" name="enabled" aria-describedby="search-enabled-help{{if index .Errors "enabled"}} search-enabled-error{{end}}"{{if index .Errors "enabled"}} aria-invalid="true"{{end}}>
+          <option value="on"{{if .Values.Enabled}} selected{{end}}>开启</option>
+          <option value="off"{{if not .Values.Enabled}} selected{{end}}>关闭</option>
+        </select>
+        <p class="field-hint" id="search-enabled-help">关闭后隐藏顶栏搜索框，已保存的搜索地址也会停止检索。</p>
+        {{with index .Errors "enabled"}}<p class="field-error" id="search-enabled-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <h2 class="settings-row-title">检索引擎</h2>
+        <p class="field-hint settings-static-value"><strong>PostgreSQL</strong> · 中文和英文均支持连续片段匹配，英文忽略大小写。</p>
+      </div>
+      <div class="form-field">
+        <label for="search-min-length">最小关键词长度</label>
+        <input id="search-min-length" name="min_length" type="number" min="1" max="120" value="{{.Values.MinLength}}" required aria-describedby="search-min-length-help{{if index .Errors "min_length"}} search-min-length-error{{end}}"{{if index .Errors "min_length"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="search-min-length-help">按字符计数，中文单字计为一个字符。</p>
+        {{with index .Errors "min_length"}}<p class="field-error" id="search-min-length-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="search-cooldown">搜索冷却间隔（秒）</label>
+        <input id="search-cooldown" name="cooldown_seconds" type="number" min="0" max="60" value="{{.Values.CooldownSeconds}}" required aria-describedby="search-cooldown-help{{if index .Errors "cooldown_seconds"}} search-cooldown-error{{end}}"{{if index .Errors "cooldown_seconds"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="search-cooldown-help">更换关键词的最短间隔。同一关键词内可连续翻页。填 0 关闭冷却。</p>
+        {{with index .Errors "cooldown_seconds"}}<p class="field-error" id="search-cooldown-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="search-page-size">每页搜索结果数</label>
+        <input id="search-page-size" name="page_size" type="number" min="1" max="100" value="{{.Values.PageSize}}" required aria-describedby="search-page-size-help{{if index .Errors "page_size"}} search-page-size-error{{end}}"{{if index .Errors "page_size"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="search-page-size-help">数字翻页和滚动加载都按此数量返回主题。</p>
+        {{with index .Errors "page_size"}}<p class="field-error" id="search-page-size-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="search-scope">检索内容范围</label>
+        <select id="search-scope" name="scope" aria-describedby="search-scope-help{{if index .Errors "scope"}} search-scope-error{{end}}"{{if index .Errors "scope"}} aria-invalid="true"{{end}}>
+          <option value="title-body"{{if eq .Values.Scope "title-body"}} selected{{end}}>主题标题与首帖正文</option>
+          <option value="all-posts"{{if eq .Values.Scope "all-posts"}} selected{{end}}>主题标题、首帖与回复</option>
+          <option value="title"{{if eq .Values.Scope "title"}} selected{{end}}>仅主题标题</option>
+        </select>
+        <p class="field-hint" id="search-scope-help">结果仅包含公开节点中的可见内容。仅回复匹配时，可直接跳到命中的楼层。</p>
+        {{with index .Errors "scope"}}<p class="field-error" id="search-scope-error" role="alert">{{.}}</p>{{end}}
+      </div>
+      <div class="form-field">
+        <label for="search-recommendations">热门搜索推荐词</label>
+        <input id="search-recommendations" name="recommendations" value="{{.Recommendations}}" placeholder="开源，Go，PostgreSQL" aria-describedby="search-recommendations-help{{if index .Errors "recommendations"}} search-recommendations-error{{end}}"{{if index .Errors "recommendations"}} aria-invalid="true"{{end}}>
+        <p class="field-hint" id="search-recommendations-help">用中英文逗号分隔，最多 12 个。推荐词会显示在搜索框建议和搜索结果上方。</p>
+        {{with index .Errors "recommendations"}}<p class="field-error" id="search-recommendations-error" role="alert">{{.}}</p>{{end}}
+      </div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存搜索设置</button></div>
+</form>
+{{end}}

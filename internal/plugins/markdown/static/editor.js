@@ -1,0 +1,667 @@
+const initializedEditors = new WeakSet();
+const editorModeKey = 'nextbuf-editor-mode';
+
+export function initializeMarkdownEditor(editor) {
+  if (initializedEditors.has(editor)) return;
+  initializedEditors.add(editor);
+  const form = editor.closest('form');
+  const field = editor.querySelector('textarea');
+  const format = editor.querySelector('[data-markdown-format]');
+  const modes = form.elements.editor_mode;
+  const bodyFormat = form.elements.body_format;
+  const rich = editor.querySelector('[data-markdown-rich]');
+  const modeStatus = editor.querySelector('[data-markdown-status]');
+  const toolbar = editor.querySelector('.markdown-toolbar');
+  const viewActions = editor.querySelector('.markdown-view-actions');
+  const preview = editor.querySelector('.markdown-preview');
+  const previewButton = editor.querySelector('[data-markdown-preview]');
+  const fullscreen = editor.querySelector('[data-markdown-fullscreen]');
+  const required = field.required;
+  let timer;
+  let pending;
+  let richModule;
+  let richEditor;
+  let modeRequest;
+  const mentions = initializeMentions(editor, field, () => richEditor, insert);
+  const closeEmojiPicker = initializeEmojiPicker(editor, insert, () => mentions?.close());
+
+  function schedulePreview() {
+    clearTimeout(timer);
+    pending?.abort();
+    if (!preview || preview.hidden) return;
+    const markup = preview.querySelector('[data-preview-content]');
+    const status = preview.querySelector('[data-preview-status]');
+    const source = field.value;
+    if (!source.trim()) {
+      markup.replaceChildren();
+      status.textContent = '输入正文后显示预览。';
+      return;
+    }
+    if (bodyFormat.value === 'text') {
+      markup.textContent = source;
+      status.textContent = '';
+      return;
+    }
+    timer = setTimeout(async () => {
+      const request = new AbortController();
+      pending = request;
+      try {
+        const response = await fetch(previewButton.dataset.markdownPreview, {
+          method: 'POST',
+          body: new URLSearchParams({ body: source }),
+          redirect: 'error',
+          signal: request.signal,
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const html = await response.text();
+        if (!request.signal.aborted) {
+          markup.innerHTML = html;
+          status.textContent = '';
+        }
+      } catch (error) {
+        if (!request.signal.aborted) {
+          markup.replaceChildren();
+          status.textContent = '无法预览，请检查正文长度或登录状态。';
+        }
+      }
+    }, 250);
+  }
+
+  function togglePreview(open) {
+    if (!preview) return;
+    preview.hidden = !open;
+    previewButton.setAttribute('aria-pressed', String(open));
+    schedulePreview();
+  }
+
+  function saveMode(mode) {
+    try { localStorage.setItem(editorModeKey, mode); } catch { /* Storage is optional. */ }
+  }
+
+  function showModeStatus(message) {
+    modeStatus.textContent = message;
+    modeStatus.hidden = !message;
+  }
+
+  async function showRich(chosen) {
+    if (richEditor || modeRequest) return;
+    const request = new AbortController();
+    modeRequest = request;
+    const source = field.value;
+    const sourceFormat = bodyFormat.value;
+    field.readOnly = true;
+    showModeStatus('正在切换到富文本…');
+    try {
+      const markup = sourceFormat === 'markdown' && source.trim() ? fetch(rich.dataset.markdownEditable, {
+        method: 'POST',
+        body: new URLSearchParams({ body: source }),
+        redirect: 'error',
+        signal: request.signal,
+      }).then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.text();
+      }) : null;
+      const [module, html] = await Promise.all([import(rich.dataset.markdownRich), markup]);
+      if (request.signal.aborted || !editor.isConnected) return;
+      richModule = module;
+      let baseline;
+      richEditor = module.createRichEditor(rich, source, html, field.getAttribute('aria-describedby'), ({ editor: visual }) => {
+        const markdown = visual.getMarkdown();
+        field.value = markdown === baseline ? source : markdown;
+        bodyFormat.value = markdown === baseline ? sourceFormat : 'markdown';
+        if (visual.view.dom.hasAttribute('aria-invalid')) {
+          visual.view.dom.removeAttribute('aria-invalid');
+          field.setAttribute('aria-invalid', 'true');
+        }
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      baseline = richEditor.getMarkdown();
+      richEditor.on('transaction', () => mentions?.update());
+      mentions?.close();
+      const control = richEditor.view.dom;
+      if (field.hasAttribute('aria-invalid')) control.setAttribute('aria-invalid', 'true');
+      togglePreview(false);
+      if (previewButton) previewButton.hidden = true;
+      field.hidden = true;
+      field.required = false;
+      rich.hidden = false;
+      modes.value = 'rich';
+      form.dispatchEvent(new Event('markdownmodechange', { bubbles: true }));
+      if (chosen) saveMode('rich');
+      if (chosen || document.activeElement === field) richEditor.view.focus();
+      showModeStatus('');
+    } catch {
+      if (request.signal.aborted) return;
+      modes.value = 'markdown';
+      showModeStatus('暂时无法切换到富文本，请重试。');
+    } finally {
+      if (modeRequest === request) {
+        field.readOnly = false;
+        modeRequest = undefined;
+      }
+    }
+  }
+
+  function showMarkdown() {
+    mentions?.close();
+    modeRequest?.abort();
+    modeRequest = undefined;
+    showModeStatus('');
+    field.readOnly = false;
+    saveMode('markdown');
+    if (!richEditor) return;
+    const invalid = richEditor.view.dom.hasAttribute('aria-invalid');
+    if (invalid) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+    richEditor.destroy();
+    richEditor = undefined;
+    rich.replaceChildren();
+    rich.hidden = true;
+    field.hidden = false;
+    field.required = required;
+    if (previewButton) previewButton.hidden = false;
+    form.dispatchEvent(new Event('markdownmodechange', { bubbles: true }));
+    field.focus({ preventScroll: true });
+  }
+
+  function insert(value, start = field.selectionStart, end = field.selectionEnd) {
+    if (field.readOnly) return;
+    if (richEditor) {
+      richEditor.chain().focus().insertContent({ type: 'text', text: value }).run();
+      return;
+    }
+    field.focus();
+    // Preserve the browser's undo history where insertText is supported.
+    field.setSelectionRange(start, end);
+    if (!document.execCommand('insertText', false, value)) {
+      field.setRangeText(value, start, end, 'end');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  function backticks(text, minimum) {
+    const runs = Array.from(text.matchAll(/`+/g), ([run]) => run.length + 1);
+    return '`'.repeat(Math.max(minimum, ...runs));
+  }
+
+  const linkTarget = 'https://example.com';
+  const imageTarget = 'https://example.com/image.png';
+  const visibilityLabels = { reply: '回复', like: '点赞', login: '登录' };
+  const commands = {
+    bold: (text) => `**${text || '粗体文字'}**`,
+    italic: (text) => `*${text || '斜体文字'}*`,
+    strike: (text) => `~~${text || '删除线文字'}~~`,
+    inlineCode: (text) => {
+      const fence = backticks(text, 1);
+      return fence.length > 1 ? `${fence} ${text} ${fence}` : `${fence}${text || '代码'}${fence}`;
+    },
+    heading: (text) => `## ${text || '标题'}`,
+    quote: (text) => (text || '引用内容').split('\n').map((line) => `> ${line}`).join('\n'),
+    list: (text) => (text || '列表项').split('\n').map((line) => `- ${line}`).join('\n'),
+    orderedList: (text) => (text || '列表项').split('\n').map((line, index) => `${index + 1}. ${line}`).join('\n'),
+    code: (text) => {
+      const fence = backticks(text, 3);
+      return `${fence}\n${text || '代码'}\n${fence}`;
+    },
+    table: (text) => `| 列名 | 列名 |\n| --- | --- |\n| ${text.replaceAll('|', '\\|').replaceAll('\n', ' ') || '内容'} | 内容 |`,
+    rule: (text) => text ? `${text}\n\n---` : '---',
+    link: (text) => `[${text || '链接文字'}](${linkTarget})`,
+    image: (text) => `![${text || '图片说明'}](${imageTarget})`,
+  };
+  const blocks = new Set(['heading', 'quote', 'list', 'orderedList', 'code', 'table', 'rule']);
+  toolbar.addEventListener('mousedown', (event) => {
+    if (richEditor && event.button === 0 && event.target.closest('[data-markdown-command]')) event.preventDefault();
+  });
+  toolbar.addEventListener('click', (event) => {
+    const command = event.target.closest('[data-markdown-command]')?.dataset.markdownCommand;
+    if (!command) return;
+    if (command === 'mention') {
+      mentions?.start();
+      return;
+    }
+    if (richEditor) {
+      richModule.richCommands[command](richEditor);
+      return;
+    }
+    if (field.readOnly) return;
+    bodyFormat.value = 'markdown';
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const visibilityLabel = visibilityLabels[command];
+    const selected = field.value.slice(start, end);
+    const placeholder = visibilityLabel ? `此处输入${visibilityLabel}后可见的内容` : '';
+    let value = visibilityLabel ? `[${command}]\n${selected || placeholder}\n[/${command}]` : commands[command](selected);
+    if (visibilityLabel || blocks.has(command)) {
+      const before = field.value.slice(0, start);
+      const after = field.value.slice(end);
+      if (before && !before.endsWith('\n\n')) value = (before.endsWith('\n') ? '\n' : '\n\n') + value;
+      if (after && !after.startsWith('\n\n')) value += after.startsWith('\n') ? '\n' : '\n\n';
+    }
+    insert(value, start, end);
+    if (visibilityLabel && !selected) {
+      const placeholderStart = start + value.indexOf(placeholder);
+      field.setSelectionRange(placeholderStart, placeholderStart + placeholder.length);
+    }
+    if (command === 'link' || command === 'image') {
+      const targetLength = command === 'link' ? linkTarget.length : imageTarget.length;
+      field.setSelectionRange(start + value.length - 1 - targetLength, start + value.length - 1);
+    }
+  });
+
+  toolbar.querySelector('[data-markdown-attach]')?.addEventListener('click', () => {
+    const attachments = form.elements.attachments;
+    if (!attachments) return;
+    const details = attachments.closest('details');
+    if (details) details.open = true;
+    attachments.click();
+  });
+  field.addEventListener('input', schedulePreview);
+  form.addEventListener('thread-reply-published', () => {
+    mentions?.close();
+    closeEmojiPicker?.();
+    richEditor?.commands.clearContent(false);
+    richEditor?.view.dom.removeAttribute('aria-invalid');
+    if (richEditor) modes.value = 'rich';
+    togglePreview(false);
+  });
+  previewButton?.addEventListener('click', () => {
+    togglePreview(preview.hidden);
+    if (!preview.hidden && matchMedia('(max-width: 899px)').matches) preview.scrollIntoView({ block: 'nearest' });
+  });
+  format.addEventListener('change', (event) => {
+    closeEmojiPicker?.();
+    if (event.target.value === 'rich') showRich(true);
+    else showMarkdown();
+  });
+  modes.value = 'markdown';
+  format.hidden = false;
+  toolbar.hidden = false;
+  if (viewActions) viewActions.hidden = false;
+  try {
+    if (localStorage.getItem(editorModeKey) === 'rich') showRich(false);
+  } catch { /* The default is Markdown. */ }
+
+  if (fullscreen) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'markdown-fullscreen';
+    dialog.setAttribute('aria-label', '全屏编辑正文');
+    // Keep the editor in its form and preserve the same textarea in either layout.
+    editor.after(dialog);
+    fullscreen.addEventListener('click', () => {
+      closeEmojiPicker?.();
+      if (dialog.open) {
+        dialog.close();
+        return;
+      }
+      dialog.append(editor);
+      dialog.showModal();
+      fullscreen.setAttribute('aria-pressed', 'true');
+      fullscreen.title = '退出全屏';
+      (richEditor?.view.dom || field).focus();
+    });
+    dialog.addEventListener('close', () => {
+      mentions?.close();
+      closeEmojiPicker?.();
+      dialog.before(editor);
+      fullscreen.setAttribute('aria-pressed', 'false');
+      fullscreen.title = '全屏';
+      fullscreen.focus();
+    });
+  }
+}
+
+function initializeEmojiPicker(editor, insert, onOpen) {
+  const menu = editor.querySelector('.markdown-emoji-menu');
+  if (!menu?.showPopover) return;
+  const trigger = editor.querySelector('[data-markdown-emoji]');
+  const tabs = [...menu.querySelectorAll('[data-emoji-group]')];
+  const body = menu.querySelector('.markdown-emoji-body');
+  const content = body.querySelector('[data-emoji-content]');
+  const groups = new Map([...body.querySelectorAll('template')].map(group => [group.dataset.emojiItems, group]));
+  const viewport = window.visualViewport;
+  let positionEvents;
+
+  function select(tab) {
+    for (const button of tabs) button.setAttribute('aria-pressed', String(button === tab));
+    content.replaceChildren(groups.get(tab.dataset.emojiGroup).content.cloneNode(true));
+    body.scrollTop = 0;
+  }
+
+  function close() {
+    positionEvents?.abort();
+    if (menu.matches(':popover-open')) menu.hidePopover();
+  }
+
+  function position() {
+    if (!menu.matches(':popover-open')) {
+      positionEvents?.abort();
+      return;
+    }
+    const anchor = trigger.getBoundingClientRect();
+    const left = (viewport?.offsetLeft ?? 0) + 12;
+    const top = (viewport?.offsetTop ?? 0) + 10;
+    const width = viewport?.width ?? document.documentElement.clientWidth;
+    const height = viewport?.height ?? document.documentElement.clientHeight;
+    menu.style.maxWidth = `${width - 24}px`;
+    menu.style.maxHeight = '';
+    const above = anchor.top - top - 8;
+    const below = top + height - 20 - anchor.bottom - 8;
+    const openAbove = above >= menu.offsetHeight || above > below;
+    menu.style.maxHeight = `${Math.max(0, openAbove ? above : below)}px`;
+    menu.style.left = `${Math.max(left, Math.min(anchor.right, left + width - 24) - menu.offsetWidth)}px`;
+    menu.style.top = `${openAbove ? anchor.top - 8 - menu.offsetHeight : anchor.bottom + 8}px`;
+    menu.setAttribute('data-emoji-positioned', '');
+  }
+
+  trigger.popoverTargetElement = menu;
+  trigger.hidden = false;
+  menu.addEventListener('beforetoggle', event => {
+    if (event.newState === 'open') {
+      onOpen();
+      select(tabs[0]);
+    } else {
+      positionEvents?.abort();
+      menu.removeAttribute('data-emoji-positioned');
+    }
+  });
+  menu.addEventListener('toggle', event => {
+    if (event.newState !== 'open' || !menu.matches(':popover-open')) return;
+    position();
+    positionEvents = new AbortController();
+    const options = { signal: positionEvents.signal };
+    window.addEventListener('resize', position, options);
+    window.addEventListener('scroll', event => {
+      if (!menu.contains(event.target instanceof Node ? event.target : null)) position();
+    }, { ...options, capture: true, passive: true });
+    viewport?.addEventListener('resize', position, options);
+    viewport?.addEventListener('scroll', position, options);
+    editor.closest('dialog')?.addEventListener('close', close, options);
+  });
+  menu.addEventListener('click', event => {
+    const tab = event.target.closest('[data-emoji-group]');
+    if (tab) select(tab);
+    const item = event.target.closest('.markdown-emoji-items button');
+    if (item) insert(item.textContent);
+  });
+  for (const target of [trigger, content]) {
+    target.addEventListener('mousedown', event => {
+      if (event.button === 0) event.preventDefault();
+    });
+  }
+  editor.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing && menu.matches(':popover-open')) {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
+  }, true);
+  return close;
+}
+
+let mentionListNumber = 0;
+const mentionToken = /(?:^|[^a-z0-9_@/\\])@([\p{L}\p{M}\p{N}_-]{0,64})$/iu;
+
+function inMarkdownCode(before, line) {
+  let fence = '';
+  for (const previous of before.trimEnd().split('\n')) {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(previous);
+    if (!marker) continue;
+    const [, run, rest] = marker;
+    if (!fence && (run[0] === '~' || !rest.includes('`'))) fence = run;
+    else if (fence && run[0] === fence[0] && run.length >= fence.length && !rest.trim()) fence = '';
+  }
+  if (fence || /^(?: {4}|\t| {0,3}>)/.test(line)) return true;
+  let ticks = 0;
+  for (const match of line.matchAll(/`+/g)) {
+    if (ticks === match[0].length) ticks = 0;
+    else if (!ticks && line[match.index - 1] !== '\\') ticks = match[0].length;
+  }
+  return ticks !== 0;
+}
+
+function mentionAtCaret(field, rich) {
+  if (rich) {
+    const { selection } = rich.state;
+    const { $cursor } = selection;
+    if (!$cursor || rich.isActive('codeBlock') || rich.isActive('code') || rich.isActive('blockquote')) return;
+    const before = $cursor.parent.textBetween(Math.max(0, $cursor.parentOffset - 132), $cursor.parentOffset, '\n', '\n');
+    const query = mentionToken.exec(before)?.[1];
+    if (query !== undefined) return { query, from: $cursor.pos - query.length - 1, to: $cursor.pos };
+    return;
+  }
+  if (field.readOnly || field.selectionStart !== field.selectionEnd) return;
+  const to = field.selectionEnd;
+  const startOfLine = field.value.lastIndexOf('\n', to - 1) + 1;
+  const line = field.value.slice(startOfLine, to);
+  const query = mentionToken.exec(line)?.[1];
+  if (query !== undefined && !inMarkdownCode(field.value.slice(0, startOfLine), line)) {
+    return { query, from: to - query.length - 1, to };
+  }
+}
+
+function textareaCaretRect(field, offset) {
+  const rect = field.getBoundingClientRect();
+  const style = getComputedStyle(field);
+  const mirror = document.createElement('div');
+  for (const property of ['font', 'letterSpacing', 'lineHeight', 'tabSize', 'textAlign', 'textIndent', 'direction', 'overflowWrap', 'wordBreak', 'padding', 'border']) {
+    mirror.style[property] = style[property];
+  }
+  Object.assign(mirror.style, {
+    position: 'fixed', visibility: 'hidden', width: `${field.clientWidth}px`,
+    boxSizing: 'border-box', whiteSpace: 'pre-wrap', left: `${rect.left}px`, top: `${rect.top}px`,
+  });
+  mirror.textContent = field.value.slice(0, offset);
+  const tail = document.createElement('span');
+  tail.textContent = field.value.slice(offset) || '\u200b';
+  mirror.append(tail);
+  field.after(mirror);
+  const caret = tail.getClientRects()[0];
+  mirror.remove();
+  const lineHeight = parseFloat(style.lineHeight);
+  return { left: caret.left - field.scrollLeft, top: caret.top - field.scrollTop, bottom: caret.top + lineHeight - field.scrollTop };
+}
+
+function initializeMentions(editor, field, getRich, insert) {
+  const popup = editor.querySelector('[data-markdown-mentions]');
+  if (!popup?.showPopover) return;
+  const list = popup.querySelector('[role="listbox"]');
+  const status = popup.querySelector('[role="status"]');
+  const optionTemplate = popup.querySelector('template');
+  const viewport = window.visualViewport;
+  list.id = `markdown-mention-list-${++mentionListNumber}`;
+  let control;
+  let token;
+  let composing = false;
+  let timer;
+  let request;
+  let popupEvents;
+  let items = [];
+  let active = -1;
+
+  function position() {
+    if (!token || !popup.matches(':popover-open')) return;
+    const rich = getRich();
+    const caret = rich ? rich.view.coordsAtPos(token.to) : textareaCaretRect(field, token.to);
+    const left = (viewport?.offsetLeft ?? 0) + 8;
+    const top = (viewport?.offsetTop ?? 0) + 8;
+    const right = left + (viewport?.width ?? document.documentElement.clientWidth) - 16;
+    const bottom = top + (viewport?.height ?? document.documentElement.clientHeight) - 16;
+    popup.style.maxWidth = `${right - left}px`;
+    const below = bottom - caret.bottom - 6;
+    const above = caret.top - top - 6;
+    const desiredHeight = popup.offsetHeight - list.offsetHeight + Math.min(list.scrollHeight, 252);
+    const openAbove = below < desiredHeight && above > below;
+    popup.style.maxHeight = `${Math.max(0, openAbove ? above : below)}px`;
+    popup.style.left = `${Math.min(Math.max(left, caret.left), right - popup.offsetWidth)}px`;
+    popup.style.top = `${openAbove ? Math.max(top, caret.top - popup.offsetHeight - 6) : caret.bottom + 6}px`;
+  }
+
+  function close() {
+    token = undefined;
+    clearTimeout(timer);
+    request?.abort();
+    popupEvents?.abort();
+    control?.removeAttribute('aria-controls');
+    control?.removeAttribute('aria-activedescendant');
+    if (popup.matches(':popover-open')) popup.hidePopover();
+  }
+
+  function select(index, scroll = false) {
+    list.children[active]?.setAttribute('aria-selected', 'false');
+    active = index;
+    const option = list.children[index];
+    if (!option) return;
+    option.setAttribute('aria-selected', 'true');
+    control.setAttribute('aria-activedescendant', option.id);
+    if (scroll) option.scrollIntoView({ block: 'nearest' });
+  }
+
+  function render(results, message) {
+    items = results;
+    active = -1;
+    control.removeAttribute('aria-activedescendant');
+    list.replaceChildren(...items.map((item, index) => {
+      const option = optionTemplate.content.firstElementChild.cloneNode(true);
+      option.dataset.index = index;
+      option.id = `${list.id}-${index}`;
+      option.querySelector('img').src = item.avatar;
+      option.querySelector('strong').textContent = item.name || item.username;
+      const label = option.querySelector('.markdown-mention-author');
+      label.hidden = !item.author && !item.ai_agent;
+      label.textContent = [item.author && '楼主', item.ai_agent && 'AI 虚拟会员'].filter(Boolean).join(' · ');
+      option.querySelector('.markdown-mention-username').textContent = `@${item.username}`;
+      return option;
+    }));
+    list.scrollTop = 0;
+    status.hidden = !message;
+    status.textContent = message;
+    if (items.length) select(0);
+    position();
+  }
+
+  function update() {
+    const rich = getRich();
+    const input = rich?.view.dom || field;
+    if (composing || rich?.view.composing || document.activeElement !== input) return;
+    const match = mentionAtCaret(field, rich);
+    if (!match) {
+      close();
+      return;
+    }
+    if (token?.from === match.from && token.query === match.query) return;
+    token = match;
+    control = input;
+    control.setAttribute('aria-autocomplete', 'list');
+    control.setAttribute('aria-controls', list.id);
+    if (!popup.matches(':popover-open')) {
+      popup.showPopover();
+      popupEvents = new AbortController();
+      const options = { signal: popupEvents.signal };
+      window.addEventListener('resize', position, options);
+      window.addEventListener('scroll', event => {
+        if (!popup.contains(event.target instanceof Node ? event.target : null)) position();
+      }, { ...options, capture: true, passive: true });
+      viewport?.addEventListener('resize', position, options);
+      viewport?.addEventListener('scroll', position, options);
+    }
+    clearTimeout(timer);
+    request?.abort();
+    const topic = popup.dataset.mentionTopic;
+    if (!topic && !match.query) {
+      render([], '输入用户名或昵称查找用户');
+      return;
+    }
+    render([], '正在查找…');
+    const lookup = async () => {
+      const current = new AbortController();
+      request = current;
+      const url = new URL(popup.dataset.markdownMentions, location.href);
+      if (topic) url.searchParams.set('topic', topic);
+      if (match.query) url.searchParams.set('q', match.query);
+      try {
+        const response = await fetch(url, { signal: current.signal, redirect: 'error' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const results = await response.json();
+        if (token === match) render(results, results.length ? '' : match.query ? '没有找到匹配的用户' : '输入用户名或昵称查找其他用户');
+      } catch {
+        if (token === match) render([], '暂时无法查找用户');
+      }
+    };
+    if (match.query) timer = setTimeout(lookup, 140);
+    else lookup();
+  }
+
+  function start() {
+    if (field.readOnly) return;
+    const rich = getRich();
+    if (rich) rich.view.focus();
+    else field.focus();
+    if (mentionAtCaret(field, rich)) {
+      update();
+      return;
+    }
+    const position = rich?.state.selection.$from;
+    const previous = position
+      ? position.parent.textBetween(Math.max(0, position.parentOffset - 1), position.parentOffset, '\n', '\n')
+      : field.value.charAt(field.selectionStart - 1);
+    insert(mentionToken.test(`${previous}@`) ? '@' : ' @');
+  }
+
+  function choose(index) {
+    const item = items[index];
+    if (!token || !item) return;
+    const { from, to } = token;
+    close();
+    const rich = getRich();
+    const nextCharacter = rich ? rich.state.doc.resolve(to).nodeAfter?.text?.[0] : field.value[to];
+    const end = nextCharacter === ' ' ? to + 1 : to;
+    const text = `@${item.username} `;
+    if (rich) rich.chain().focus().insertContentAt({ from, to: end }, { type: 'text', text }).run();
+    else insert(text, from, end);
+  }
+
+  field.addEventListener('input', update);
+  field.addEventListener('select', () => {
+    if (token && control === field && (field.selectionStart !== token.to || field.selectionEnd !== token.to)) close();
+  });
+  editor.addEventListener('compositionstart', () => { composing = true; close(); });
+  editor.addEventListener('compositionend', () => { composing = false; requestAnimationFrame(update); });
+  editor.addEventListener('focusout', event => {
+    if (event.target === control && !popup.contains(event.relatedTarget)) close();
+  });
+  editor.addEventListener('pointerdown', event => {
+    if (event.target === control || control?.contains(event.target)) close();
+  });
+  editor.addEventListener('keydown', event => {
+    if (!token || event.target !== control || event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && items.length) {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      select((active + step + items.length) % items.length, true);
+    } else if (event.key === 'Enter' && active >= 0) {
+      event.preventDefault();
+      choose(active);
+    } else if (['Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) close();
+  }, true);
+  popup.addEventListener('mousedown', event => {
+    if (event.target.closest('[role="option"]')) event.preventDefault();
+  });
+  list.addEventListener('mousemove', event => {
+    const option = event.target.closest('[role="option"]');
+    if (option) select(Number(option.dataset.index));
+  });
+  list.addEventListener('click', event => {
+    const option = event.target.closest('[role="option"]');
+    if (option) choose(Number(option.dataset.index));
+  });
+  editor.querySelector('[data-markdown-command="mention"]').hidden = false;
+  return { update, close, start };
+}
+
+for (const editor of document.querySelectorAll('[data-markdown-editor]')) {
+  if (!editor.closest('[data-topic-composer]')) initializeMarkdownEditor(editor);
+}

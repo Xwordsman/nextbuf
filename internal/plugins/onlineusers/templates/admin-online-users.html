@@ -1,0 +1,38 @@
+{{define "admin-online-users"}}
+{{$form := .OnlineUsersForm}}
+{{if $form.Saved}}<p class="settings-notice" role="status">在线用户设置已保存。</p>{{end}}
+{{template "form-error" $form.Error}}
+<form class="admin-settings" method="post" action="/admin/extensions/plugins/online-users">
+  <fieldset class="settings-group" aria-labelledby="online-users-display">
+    <div class="settings-row">
+      <h2 class="settings-row-title" id="online-users-display">在线用户</h2>
+      <div class="settings-fields">
+        <label class="settings-check"><input type="checkbox" name="enabled"{{if $form.Enabled}} checked{{end}}> 启用在线用户</label>
+        <label class="settings-check"><input type="checkbox" name="sidebar"{{if $form.Sidebar}} checked{{end}}> 在社区统计中显示在线用户</label>
+        <label class="settings-check"><input type="checkbox" name="dot"{{if $form.Dot}} checked{{end}}> 显示头像在线状态</label>
+        <label class="settings-check"><input type="checkbox" name="dot_pulse"{{if $form.DotPulse}} checked{{end}}> 在线状态点动效</label>
+        <div class="form-field"><label for="online-dot-color">在线状态颜色</label><input id="online-dot-color" name="dot_color" value="{{$form.DotColor}}" placeholder="跟随主题" maxlength="7" pattern="#[0-9a-fA-F]{6}"></div>
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group" aria-labelledby="online-users-window">
+    <div class="settings-row">
+      <h2 class="settings-row-title" id="online-users-window"><label for="online-users-minutes">在线时长</label></h2>
+      <div class="settings-fields"><div class="form-field">
+        <input id="online-users-minutes" name="minutes" type="number" min="3" max="120" step="1" value="{{$form.Minutes}}" required aria-describedby="online-users-minutes-hint">
+        <p class="field-hint" id="online-users-minutes-hint">已在个人资料公开在线状态的会员，登录后在此时间内访问前台即计为在线。</p>
+      </div></div>
+    </div>
+  </fieldset>
+  <fieldset class="settings-group" aria-labelledby="online-users-limit-label">
+    <div class="settings-row">
+      <h2 class="settings-row-title" id="online-users-limit-label"><label for="online-users-limit">名单人数上限</label></h2>
+      <div class="settings-fields"><div class="form-field">
+        <input id="online-users-limit" name="limit" type="number" min="4" max="36" step="1" value="{{$form.Limit}}" required aria-describedby="online-users-limit-hint">
+        <p class="field-hint" id="online-users-limit-hint">限制展示的会员数量。在线总人数包含所有符合条件的会员。</p>
+      </div></div>
+    </div>
+  </fieldset>
+  <div class="settings-actions"><button class="button button-primary" type="submit">保存设置</button></div>
+</form>
+{{end}}

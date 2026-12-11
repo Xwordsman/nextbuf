@@ -1,0 +1,68 @@
+{{define "register-invite"}}
+{{if or (eq .InviteMode "optional") (eq .InviteMode "required")}}
+<div class="form-field">
+  <label for="register-invite">邀请码{{if eq .InviteMode "optional"}}（选填）{{end}}</label>
+  <input id="register-invite" name="invite_code" value="{{.InviteCode}}" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false"{{if eq .InviteMode "required"}} required{{end}}{{if index .Errors "invite_code"}} aria-invalid="true" aria-describedby="register-invite-error"{{end}}>
+  {{with index .Errors "invite_code"}}<p class="field-error" id="register-invite-error" role="alert">{{.}}</p>{{end}}
+</div>
+{{else}}
+{{template "form-error" (index .Errors "invite_code")}}
+{{end}}
+{{end}}
+
+{{define "invites"}}
+<section class="badge-catalog" aria-labelledby="invite-heading">
+  <header class="badge-section-heading"><h1 id="invite-heading">邀请会员</h1></header>
+  {{template "invite-feedback" .Invites}}
+  {{$s := .Invites.Settings}}
+  {{if not .Site.RegistrationOpen}}<p class="field-hint">目前已关闭公开注册。</p>{{end}}
+  {{if or .User.Silenced (lt .User.Trust $s.MinTrust) (eq $s.ActiveLimit 0)}}
+  <p class="panel-description">当前无法生成新码。最低要求为 TL{{$s.MinTrust}}，每人最多保留 {{$s.ActiveLimit}} 个有效邀请码。</p>
+  {{else}}
+  <form class="account-form" method="post" action="/invites">
+    <input type="hidden" name="action" value="issue"><input type="hidden" name="request_key" value="{{.Invites.IssueKey}}">
+    <p class="panel-description">每人最多保留 {{$s.ActiveLimit}} 个有效邀请码。{{if $s.Days}}每个邀请码有效期为 {{$s.Days}} 天。{{else}}邀请码长期有效。{{end}}</p>
+    <div><button class="button button-primary" type="submit">{{if and .Site.Points.Enabled $s.Cost}}购买邀请码 · {{$s.Cost}} {{.Site.Points.Name}}{{else}}生成邀请码{{end}}</button></div>
+  </form>
+  {{end}}
+  {{template "invite-records" .}}
+</section>
+{{end}}
+
+{{define "invite-feedback"}}
+{{with .Notice}}<p class="settings-notice" role="status">{{.}}</p>{{end}}
+{{template "form-error" .Error}}
+{{end}}
+
+{{define "invite-records"}}
+<section aria-label="邀请码记录">
+  {{if .Invites.Records}}
+  <div class="admin-node-table-wrap" role="region" aria-label="邀请码记录" tabindex="0">
+    <table class="admin-user-table admin-plugin-table">
+      <thead><tr><th scope="col">邀请码</th>{{if .AdminPage}}<th scope="col">邀请人</th>{{end}}<th scope="col">状态</th><th scope="col">创建与到期</th><th scope="col">受邀会员</th><th scope="col">积分</th><th scope="col">操作</th></tr></thead>
+      <tbody>{{range .Invites.Records}}<tr>
+        <th scope="row"><code>{{.Code}}</code></th>
+        {{if $.AdminPage}}<td>{{if .Issuer}}<a href="{{$.Site.Links.UserPath .Issuer}}">@{{.Issuer}}</a>{{else}}—{{end}}</td>{{end}}
+        <td><span{{if $.AdminPage}} class="invite-admin-status" data-state="{{.State}}"{{end}}>{{if eq .State "active"}}可用{{else if eq .State "used"}}已使用{{else if eq .State "revoked"}}已作废{{else}}已过期{{end}}</span></td>
+        <td><time datetime="{{dateTime .Created}}">{{$.Site.Time.Absolute .Created}}</time><div class="admin-topic-meta">{{with .Expires}}到期 <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time>{{else}}长期有效{{end}}</div></td>
+        <td>{{if .Member}}<a href="{{$.Site.Links.UserPath .Member}}"{{if and $.Site.UserCardEnabled (not $.AdminPage)}} data-user-card="{{.Member}}"{{end}}>@{{.Member}}</a>{{else}}—{{end}}{{with .Used}}<div class="admin-topic-meta"><time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time></div>{{end}}</td>
+        <td>{{if .Cost}}费用 {{.Cost}}{{else}}免费{{end}}{{if .Reward}}<div class="admin-topic-meta">邀请奖励 +{{.Reward}}</div>{{end}}{{if and $.AdminPage .NewReward}}<div class="admin-topic-meta">新人奖励 +{{.NewReward}}</div>{{end}}</td>
+        <td>{{if and (eq .State "active") $.Invites.Settings.PluginEnabled}}<form method="post" action="{{if $.AdminPage}}/admin/extensions/plugins/invite{{else}}/invites{{end}}">
+          <input type="hidden" name="action" value="revoke"><input type="hidden" name="id" value="{{.ID}}">
+          <button class="btn-outline-sm" type="submit">作废</button>
+        </form>{{else}}—{{end}}</td>
+      </tr>{{end}}</tbody>
+    </table>
+  </div>
+  {{if .FeedPages}}
+  <nav class="pagination" aria-label="邀请码分页">
+    {{range .FeedPages}}
+      {{if .Current}}<span class="btn-outline-sm pager-current" aria-current="page" aria-label="第 {{.Number}} 页">{{.Number}}</span>
+      {{else if .Number}}<a class="btn-outline-sm" href="{{.URL}}" aria-label="第 {{.Number}} 页">{{.Number}}</a>
+      {{else}}<span class="pager-gap" aria-hidden="true">…</span>{{end}}
+    {{end}}
+  </nav>
+  {{end}}
+  {{else}}<p class="empty-state">暂无邀请码。</p>{{end}}
+</section>
+{{end}}
