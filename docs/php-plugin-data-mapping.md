@@ -1,6 +1,6 @@
 # PHP 版插件迁移字段映射
 
-本次对齐覆盖线上启用的 12 个插件，并为已停用的 AI 虚拟会员补充账号映射。以下源表名省略站点的 MySQL 表前缀。线上有效配置以切换时导出的值为准。Go 启动时执行的数据库升级更新目标结构，PHP 数据由后续独立导入流程写入。
+本次对齐覆盖旧站启用的 12 个插件，并为已停用的 AI 虚拟会员补充账号映射。以下源表名省略站点的 MySQL 表前缀。Go 启动时执行数据库结构升级，`cmd/php-migrate` 负责导入 PHP 业务数据和归档。2026 年 12 月 11 日已按最终快照导入并切换生产环境。[全量迁移清单及对账结果](php-full-migration.md)
 
 ## 导入顺序
 
@@ -41,7 +41,7 @@
 ## AI 虚拟会员账号接续
 
 - 旧 `ai_agent.uid` 对应 `ai_agent_accounts.legacy_uid`。用论坛用户映射取新 `user_id`，保留历史内容的作者关联，并给核实为虚拟会员的账号设置 `users.is_bot=true`。导入虚拟会员时不复制登录凭据和会话。旧 UID 在 Go 中唯一，账号或节点缺失、重复映射须写入试跑报告。
-- 将旧人设和节点偏好分别转换为 `persona`、`node_ids`，节点 ID 通过映射表转换。导入账号自身的启停标记。Go 插件及自动回复默认关闭，模型服务的连接信息部署时单独配置。
-- 审计旧 `ai_agent_log` 时须结合动作解释 `target_id` 所属的主题或回复 ID。旧日志归档为历史记录，Go 的 `ai_agent_jobs` 从实际新建的任务开始。`111_ai_agents.sql` 已用隔离数据库验证升级保留已有主题和默认关闭状态，账号导入与旧日志对账仍待执行。
+- 已导入 121 个旧账号的人设及单账号启停标记。最终快照中没有节点偏好，导入器遇到含节点偏好的旧快照会中止，要求先补齐映射。Go 插件及自动回复保持关闭。
+- 旧 `ai_agent_log` 随源表归档，`target_id` 需结合动作解释为主题或回复 ID。Go 的 `ai_agent_jobs` 从实际新建的任务开始。
 
-本地结构升级见 [084](../internal/database/migrations/084_php_plugin_alignment.sql) 和 [085](../internal/database/migrations/085_php_order_and_oauth_compatibility.sql)。以上为后续导入的转换规则，生产导入脚本、全量对账和外部服务联调仍待执行。
+本地结构升级见 [084](../internal/database/migrations/084_php_plugin_alignment.sql) 和 [085](../internal/database/migrations/085_php_order_and_oauth_compatibility.sql)。开放登录已比对旧签名公钥，并用一枚有效的旧令牌验证原账号标识。开放支付已核对商户和订单，导入时没有待处理订单需要复核回调来源。四个开放登录客户端的完整授权流程和开放支付的真实第三方回调仍待联调。
