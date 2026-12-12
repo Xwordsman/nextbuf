@@ -120,14 +120,9 @@ func reviewBatch(ctx context.Context, pool *pgxpool.Pool) error {
 		countsLoaded := false
 		for _, user := range candidates {
 			level := user.level
-			inGrace := level == 3 && user.promoted != nil && !now.After(user.promoted.UTC().AddDate(0, 0, rules.GraceDays))
-			if !inGrace {
+			if !user.inGrace(now, rules) {
 				if !countsLoaded {
-					err := tx.QueryRow(ctx, `SELECT
-						(SELECT count(*) FROM topics t JOIN nodes n ON n.id = t.node_id
-						 WHERE `+topics.PublicFilter+` AND t.created_at > $1),
-						(SELECT count(*) FROM posts p JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
-						 WHERE `+topics.PublicFilter+` AND NOT p.is_hidden AND p.created_at > $1)`, since).Scan(&windowTopics, &windowPosts)
+					windowTopics, windowPosts, err = windowCounts(ctx, tx, since)
 					if err != nil {
 						return err
 					}
@@ -154,6 +149,20 @@ func reviewBatch(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 		return nil
 	})
+}
+
+func (user trustCandidate) inGrace(now time.Time, rules Rules) bool {
+	return user.level == 3 && user.promoted != nil && !now.After(user.promoted.UTC().AddDate(0, 0, rules.GraceDays))
+}
+
+func windowCounts(ctx context.Context, tx pgx.Tx, since time.Time) (int, int, error) {
+	var windowTopics, windowPosts int
+	err := tx.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM topics t JOIN nodes n ON n.id = t.node_id
+		 WHERE `+topics.PublicFilter+` AND t.created_at > $1),
+		(SELECT count(*) FROM posts p JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
+		 WHERE `+topics.PublicFilter+` AND NOT p.is_hidden AND p.created_at > $1)`, since).Scan(&windowTopics, &windowPosts)
+	return windowTopics, windowPosts, err
 }
 
 func lifetimeTrustStats(ctx context.Context, tx pgx.Tx, id int64, engagement bool) (trustStats, error) {
@@ -217,17 +226,28 @@ func basicTrustMet(r Rules, s trustStats) bool {
 }
 
 func regularTrustMet(r Rules, s trustStats, windowTopics, windowPosts int, retaining bool) bool {
-	if s.penalized || s.topics < r.Topics || s.posts < r.Posts || s.flagged > r.MaxFlags || s.reporters > r.MaxFlags {
-		return false
+	minimum := regularMinimums(r, windowTopics, windowPosts, retaining)
+	return !s.penalized && s.flagged <= r.MaxFlags && s.reporters <= r.MaxFlags &&
+		s.topics >= r.Topics && s.posts >= r.Posts && s.days >= minimum.days && s.replies >= minimum.replies &&
+		s.windowTopics >= minimum.windowTopics && s.windowPosts >= minimum.windowPosts &&
+		s.likesGiven >= minimum.likesGiven && s.likesGot >= minimum.likesGot &&
+		s.likeUsers >= minimum.likeUsers && s.likeDays >= minimum.likeDays
+}
+
+func regularMinimums(r Rules, windowTopics, windowPosts int, retaining bool) trustStats {
+	// Only windowed requirements are relaxed for retention. Round each up to a whole activity.
+	required := func(n int) int {
+		if retaining {
+			return (n*9 + 9) / 10
+		}
+		return n
 	}
-	percent := 100
-	if retaining {
-		percent = 90
+	return trustStats{
+		days: required(r.Days), replies: required(r.Replies),
+		windowTopics: required(min((windowTopics*r.TopicPercent+50)/100, r.TopicCap)),
+		windowPosts:  required(min((windowPosts*r.PostPercent+50)/100, r.PostCap)),
+		likesGiven:   required(r.LikesGiven), likesGot: required(r.LikesGot),
+		likeUsers: required((r.LikesGot + 3) / 4),
+		likeDays:  required(min((r.LikesGot+2)/3, (r.WindowDays*3+3)/4)),
 	}
-	return s.days*100 >= r.Days*percent && s.replies*100 >= r.Replies*percent &&
-		s.windowTopics*100 >= min((windowTopics*r.TopicPercent+50)/100, r.TopicCap)*percent &&
-		s.windowPosts*100 >= min((windowPosts*r.PostPercent+50)/100, r.PostCap)*percent &&
-		s.likesGiven*100 >= r.LikesGiven*percent && s.likesGot*100 >= r.LikesGot*percent &&
-		s.likeUsers*100 >= ((r.LikesGot+3)/4)*percent &&
-		s.likeDays*100 >= min((r.LikesGot+2)/3, (r.WindowDays*3+3)/4)*percent
 }

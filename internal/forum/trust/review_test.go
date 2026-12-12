@@ -60,3 +60,31 @@ func TestRegularTrustThresholds(t *testing.T) {
 		})
 	}
 }
+
+func TestProgressBeforeFinalReadingSecond(t *testing.T) {
+	rules := DefaultRules()[1]
+	stats := trustStats{topics: rules.Topics, posts: rules.Posts, seconds: rules.Minutes*60 - 1}
+	preview := Progress{Status: []AccountStatus{{Met: true}}}
+	preview.basicMetrics(stats, rules, nil, time.Now())
+	preview.summarize()
+	if preview.Percent != 99 || preview.Unmet != 1 || preview.Metrics[0].Remaining != 1 || basicTrustMet(rules, stats) {
+		t.Fatalf("premature completion: %+v", preview)
+	}
+}
+
+func TestProgressRetentionRoundsUp(t *testing.T) {
+	rules := DefaultRules()[3]
+	minimum := regularMinimums(rules, 42, 46, true)
+	if minimum.windowTopics != 10 || minimum.windowPosts != 11 || minimum.likeUsers != 5 || minimum.likeDays != 7 {
+		t.Fatalf("unexpected retention thresholds: %+v", minimum)
+	}
+	stats := minimum
+	stats.topics, stats.posts = rules.Topics, rules.Posts
+	stats.likeDays--
+	preview := Progress{Level: 3, Status: []AccountStatus{{Met: true}}}
+	preview.regularMetrics(stats, rules, minimum)
+	preview.summarize()
+	if preview.Unmet != 1 || regularTrustMet(rules, stats, 42, 46, true) {
+		t.Fatalf("expected one unmet retention condition: %+v", preview)
+	}
+}

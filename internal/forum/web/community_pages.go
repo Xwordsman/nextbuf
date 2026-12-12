@@ -157,6 +157,7 @@ func communityDocumentBody(source string) (template.HTML, []communityHeading) {
 
 func (app *web) registerCommunityPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+communityAccessPath, app.communityAccess)
+	mux.HandleFunc("GET "+communityAccessPath+"/progress", app.memberRoute(app.trustProgress, false))
 	mux.HandleFunc("GET "+legacyCommunityAccessPath, func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, linkAddress(communityAccessPath, r.URL.RawQuery), http.StatusMovedPermanently)
 	})

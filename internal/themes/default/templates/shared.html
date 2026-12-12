@@ -64,6 +64,16 @@
       {{end}}
     </div>
     {{if .User.ID}}
+    <details class="popover-anchor trust-menu" data-dismissible-menu data-trust-menu="/access/progress">
+      <summary class="icon-btn" title="信任等级达标进度快速查看" aria-label="查看信任等级进度">{{template "icon-award"}}</summary>
+      <section class="popover trust-panel" aria-label="信任等级进度">
+        <div data-trust-content><a href="/access">{{.Site.TrustLabel .User.Trust}} · 查看等级与权限</a></div>
+        <div class="trust-footer" hidden>
+          <span role="status"></span>
+          <button type="button">{{template "icon-refresh"}} 刷新</button>
+        </div>
+      </section>
+    </details>
     <details id="account-menu" class="popover-anchor" data-dismissible-menu>
       <summary class="avatar-trigger" aria-label="账号菜单">
         {{template "member-avatar" (.User.Avatar 28 (index .OnlineUsernames .User.Username))}}

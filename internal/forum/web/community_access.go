@@ -57,6 +57,19 @@ func (data communityAccessView) ColumnURL(key string) string {
 
 func (data communityAccessView) TableWidth() int { return len(data.Columns) + 1 }
 
+func (app *web) trustProgress(w http.ResponseWriter, r *http.Request, actor sessionUser) {
+	progress, err := trust.Preview(r.Context(), app.store.pool, actor.ID)
+	if err != nil {
+		app.databaseError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; fragment=trust-progress; charset=utf-8")
+	renderPage(w, r, http.StatusOK, "trust-progress", struct {
+		trust.Progress
+		Site siteSettings
+	}{progress, currentSite(r)})
+}
+
 func (app *web) communityAccess(w http.ResponseWriter, r *http.Request) {
 	page := communityAccessPage
 	data := view{Kind: communityAccessKind, Title: page.Title, Description: page.Description, CommunityPage: page}

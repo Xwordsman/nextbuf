@@ -20,6 +20,45 @@
 })();
 
 (() => {
+  const menu = document.querySelector('[data-trust-menu]');
+  if (!menu) return;
+
+  const content = menu.querySelector('[data-trust-content]');
+  const footer = menu.querySelector('.trust-footer');
+  const status = footer.querySelector('[role="status"]');
+  const refresh = footer.querySelector('button');
+  const fragmentType = 'text/html; fragment=trust-progress';
+  let clearStatus;
+
+  async function load(manual) {
+    if (content.hasAttribute('aria-busy')) return;
+    clearTimeout(clearStatus);
+    status.textContent = content.childElementCount ? '' : '正在加载等级进度…';
+    content.setAttribute('aria-busy', 'true');
+    refresh.setAttribute('aria-disabled', 'true');
+    try {
+      const response = await fetch(menu.dataset.trustMenu, { headers: { Accept: fragmentType }, redirect: 'error' });
+      if (!response.ok || !response.headers.get('Content-Type')?.startsWith(fragmentType)) throw new Error();
+      content.innerHTML = await response.text();
+      status.textContent = manual ? '信任等级达标进度已刷新' : '';
+      if (manual) clearStatus = setTimeout(() => { status.textContent = ''; }, 2500);
+    } catch {
+      status.textContent = '暂时无法加载进度，请刷新重试。';
+    } finally {
+      content.removeAttribute('aria-busy');
+      refresh.removeAttribute('aria-disabled');
+    }
+  }
+
+  content.replaceChildren();
+  footer.hidden = false;
+  menu.addEventListener('toggle', () => {
+    if (menu.open) void load(false);
+  });
+  refresh.addEventListener('click', () => void load(true));
+})();
+
+(() => {
   const menu = document.querySelector('[data-notification-menu]');
   if (!menu) return;
 
