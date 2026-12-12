@@ -11,7 +11,7 @@
       <button class="btn-outline-sm" type="submit">从回收站恢复</button>
     </form>
   {{else}}
-    {{if $manage.Edit}}<a class="btn-outline-sm" href="{{$path}}/manage/edit">编辑主题</a>{{end}}
+    {{if $manage.Edit}}<a class="btn-outline-sm" href="{{$path}}/manage/edit" data-compose-topic="编辑主题">编辑主题</a>{{end}}
     {{if $manage.Staff}}
       {{if $manage.CanAnnounce}}<form method="post" action="{{$path}}/manage/{{if $manage.Announced}}unannounce{{else}}announce{{end}}"><button class="btn-outline-sm" type="submit">{{if $manage.Announced}}撤下首页公告{{else}}推送到首页公告{{end}}</button></form>{{end}}
       <form method="post" action="{{$path}}/manage/{{if $manage.Pinned}}unpin{{else}}pin{{end}}"><button class="btn-outline-sm" type="submit">{{if $manage.Pinned}}取消全站置顶{{else}}全站置顶{{end}}</button></form>

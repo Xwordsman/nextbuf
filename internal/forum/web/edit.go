@@ -29,6 +29,7 @@ type editForm struct {
 	Node         string
 	Submission   string
 	MetadataOnly bool
+	InComposer   bool
 	Admin        bool
 	FrontStaff   bool
 	ClosedNode   topics.Node
@@ -65,6 +66,11 @@ func (app *web) adminEditTopic(w http.ResponseWriter, r *http.Request, actor ses
 }
 
 func (app *web) editPostForm(w http.ResponseWriter, r *http.Request, actor sessionUser, topicID int64, position int, admin, frontStaff bool) {
+	canUseComposer := position == 1 && !admin
+	if canUseComposer {
+		w.Header().Add("Vary", "Accept")
+	}
+	respondJSON := canUseComposer && r.Header.Get("Accept") == "application/json"
 	form := editForm{
 		TopicID:  topicID,
 		Position: position, Errors: make(map[string]string), Submission: newReplySubmission(), Admin: admin, FrontStaff: frontStaff,
@@ -104,13 +110,27 @@ func (app *web) editPostForm(w http.ResponseWriter, r *http.Request, actor sessi
 		}
 	}
 	if r.Method != http.MethodPost {
+		if canUseComposer && r.Header.Get("Accept") == topicComposerMediaType {
+			data.Site = currentSite(r)
+			data.EditForm.InComposer = true
+			renderPage(w, r, http.StatusOK, "edit-post-form", data)
+			return
+		}
 		app.render(w, r, http.StatusOK, data)
 		return
+	}
+	renderErrors := func(status int) {
+		if respondJSON {
+			writeTopicPublication(w, status, topicPublication{Errors: form.Errors, Submission: form.Submission, Stale: form.Stale})
+			return
+		}
+		data.EditForm = form
+		app.render(w, r, status, data)
 	}
 	uploads, uploadIssue, uploadStatus := app.readUploadForm(w, r, false)
 	if uploadStatus != 0 && r.PostForm == nil {
 		form.Errors["form"] = uploadIssue
-		app.render(w, r, uploadStatus, data)
+		renderErrors(uploadStatus)
 		return
 	}
 	if position == 1 {
@@ -141,14 +161,13 @@ func (app *web) editPostForm(w http.ResponseWriter, r *http.Request, actor sessi
 	if submission := r.PostForm.Get("submission"); replySubmissionPattern.MatchString(submission) {
 		form.Submission = submission
 	}
-	data.EditForm = form
 	if uploadStatus != 0 {
 		form.Errors["form"] = uploadIssue
-		app.render(w, r, uploadStatus, data)
+		renderErrors(uploadStatus)
 		return
 	}
 	if len(form.Errors) > 0 {
-		app.render(w, r, http.StatusUnprocessableEntity, data)
+		renderErrors(http.StatusUnprocessableEntity)
 		return
 	}
 	err = app.store.saveEdit(r.Context(), topicID, actor.ID, form)
@@ -157,45 +176,54 @@ func (app *web) editPostForm(w http.ResponseWriter, r *http.Request, actor sessi
 	var titleLength *postTitleLengthError
 	switch {
 	case err == nil:
-		if frontStaff {
+		if respondJSON {
+			destination := currentSite(r).Links.TopicPath(topicID)
+			setActivitySuccess(w, r, destination, actor.ID, "topic-management:edit")
+			writeTopicPublication(w, http.StatusOK, topicPublication{Location: destination})
+		} else if frontStaff {
 			redirectAfterThreadManagement(w, r, form.Back, actor.ID, "edit")
 		} else {
 			seeOther(w, r, form.Back)
 		}
 	case errors.Is(err, errContentQueued):
-		app.contentQueued(w, r, actor)
+		if respondJSON {
+			writeTopicPublication(w, http.StatusAccepted, topicPublication{Queued: errContentQueued.Error()})
+		} else {
+			app.contentQueued(w, r, actor)
+		}
 	case errors.As(err, &bodyLength):
 		form.Errors["body"] = bodyLength.Error()
-		app.render(w, r, http.StatusUnprocessableEntity, data)
+		renderErrors(http.StatusUnprocessableEntity)
 	case errors.As(err, &titleLength):
 		form.Errors["title"] = titleLength.Error()
-		app.render(w, r, http.StatusUnprocessableEntity, data)
+		renderErrors(http.StatusUnprocessableEntity)
 	case errors.Is(err, errSensitiveContent), errors.Is(err, errInvalidFilteredContent), errors.Is(err, errReviewRejected):
 		form.Errors["form"] = err.Error()
 		if errors.Is(err, errReviewRejected) {
-			data.EditForm.Submission = newReplySubmission()
+			form.Submission = newReplySubmission()
 		}
-		app.render(w, r, http.StatusUnprocessableEntity, data)
+		renderErrors(http.StatusUnprocessableEntity)
 	case errors.Is(err, errUploadQuota):
 		form.Errors["form"] = err.Error()
-		app.render(w, r, http.StatusTooManyRequests, data)
+		renderErrors(http.StatusTooManyRequests)
 	case errors.Is(err, errPostFileLimit):
 		form.Errors["form"] = err.Error()
-		app.render(w, r, http.StatusUnprocessableEntity, data)
+		renderErrors(http.StatusUnprocessableEntity)
 	case errors.As(err, &rate):
 		form.Errors["form"] = rate.Error()
-		app.render(w, r, http.StatusTooManyRequests, data)
+		renderErrors(http.StatusTooManyRequests)
 	case errors.Is(err, errEditConflict):
-		data.EditForm.Stale = true
+		form.Stale = true
 		form.Errors["form"] = "这篇帖子已在别处更新。你可以复制本页的草稿，再打开最新版本。"
-		app.render(w, r, http.StatusConflict, data)
+		renderErrors(http.StatusConflict)
 	case errors.Is(err, errNodeUnavailable):
 		form.Errors["node"] = "所选节点已不可用，请选择其他公开节点。"
-		app.render(w, r, http.StatusUnprocessableEntity, data)
+		renderErrors(http.StatusUnprocessableEntity)
 	case errors.Is(err, pgx.ErrNoRows), errors.Is(err, errPostOwner), errors.Is(err, errTrustPermission):
 		app.contentError(w, r, err)
 	default:
-		app.publishError(w, r, data, form.Errors, err)
+		recordPublishError(r, form.Errors, err)
+		renderErrors(http.StatusServiceUnavailable)
 	}
 }
 

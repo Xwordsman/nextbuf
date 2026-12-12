@@ -67,6 +67,7 @@ type topicPublication struct {
 	Errors     map[string]string `json:"errors,omitempty"`
 	Submission string            `json:"submission,omitempty"`
 	Notice     string            `json:"notice,omitempty"`
+	Stale      bool              `json:"stale,omitempty"`
 }
 
 func writeTopicPublication(w http.ResponseWriter, status int, result topicPublication) {

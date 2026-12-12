@@ -492,6 +492,7 @@
 
   const content = composer.querySelector('[data-composer-content]');
   const heading = composer.querySelector('h2');
+  const headingText = heading.querySelector('[data-composer-title]');
   const status = composer.querySelector('[role="status"]');
   const resizeHandle = composer.querySelector('[data-composer-resize]');
   const minimize = composer.querySelector('[data-composer-minimize]');
@@ -499,6 +500,7 @@
   const mobile = matchMedia('(max-width: 768px)');
   const split = matchMedia('(min-width: 900px)');
   let trigger;
+  let editURL;
   let request;
   let initialValues;
   let submitting = false;
@@ -585,17 +587,20 @@
     target.focus({ preventScroll: true });
   }
 
-  function closeComposer() {
-    if (submitting || (hasDraft() && !window.confirm('要放弃尚未发布的内容吗？'))) return;
+  function closeComposer(restoreFocus = true) {
+    const discardMessage = editURL ? '要放弃尚未保存的修改吗？' : '要放弃尚未发布的内容吗？';
+    if (submitting || (hasDraft() && !window.confirm(discardMessage))) return false;
     request?.abort();
     request = undefined;
+    editURL = undefined;
     composer.close();
     content.replaceChildren();
     lastField = undefined;
     showStatus('');
     resume.hidden = true;
     window.removeEventListener('beforeunload', confirmNavigation);
-    trigger?.focus({ preventScroll: true });
+    if (restoreFocus) trigger?.focus({ preventScroll: true });
+    return true;
   }
 
   function loadMarkdown(editor) {
@@ -623,6 +628,7 @@
 
   function syncPreview(form) {
     const preview = form.querySelector('[data-topic-preview]');
+    if (!preview) return;
     const plain = !form.elements.body_format || form.elements.body_format.value === 'text';
     preview.hidden = !split.matches || !plain || Boolean(form.querySelector('[data-markdown-rich]:not([hidden])'));
     preview.parentElement.classList.toggle('has-plain-preview', !preview.hidden);
@@ -654,10 +660,12 @@
     firstError?.focus();
   }
 
-  async function publish(event) {
+  async function submitTopicForm(event) {
     event.preventDefault();
     if (submitting) return;
     const form = event.target;
+    const editing = form.hasAttribute('data-topic-edit');
+    if (editing && form.querySelector('[data-edit-latest]:not([hidden])')) return;
     const body = new FormData(form, event.submitter);
     submitting = true;
     form.inert = true;
@@ -672,7 +680,7 @@
       form.inert = false;
       if (!response.headers.get('Content-Type')?.startsWith('application/json')) {
         if (response.status === 403) {
-          renderErrors(form, { form: '暂时无法提交，请确认登录状态和发帖权限后重试。' });
+          renderErrors(form, { form: `暂时无法提交，请确认登录状态和${editing ? '编辑' : '发帖'}权限后重试。` });
           return;
         }
         throw new Error(`HTTP ${response.status}`);
@@ -680,9 +688,13 @@
       const result = await response.json();
       if (result.submission && result.submission !== form.elements.submission.value) {
         form.elements.submission.value = result.submission;
-        form.elements.draft_revision.value = '0';
+        if (!editing) form.elements.draft_revision.value = '0';
       }
       if (!response.ok && result.errors) {
+        if (editing && result.stale) {
+          form.querySelector('[type="submit"]').hidden = true;
+          form.querySelector('[data-edit-latest]').hidden = false;
+        }
         renderErrors(form, result.errors);
       } else if (response.ok && result.notice) {
         form.inert = true;
@@ -698,7 +710,8 @@
       } else if (response.ok && (result.location || result.queued)) {
         window.removeEventListener('beforeunload', confirmNavigation);
         if (result.location) {
-          location.assign(result.location);
+          if (editing && new URL(result.location, location.href).pathname === location.pathname) location.reload();
+          else location.assign(result.location);
         } else {
           content.replaceChildren();
           minimize.hidden = true;
@@ -717,7 +730,7 @@
     }
   }
 
-  async function loadTopicForm(url, signal) {
+  async function loadTopicForm(url, signal, editing = false) {
     const response = await fetch(url, {
       headers: { Accept: 'text/vnd.nextbuf.topic-form+html' },
       signal,
@@ -725,37 +738,50 @@
     if (!response.ok || response.redirected) throw new Error(`HTTP ${response.status}`);
     const html = await response.text();
     if (signal?.aborted) return;
-    content.innerHTML = html;
+    const fragment = document.createElement('template');
+    fragment.innerHTML = html;
+    const form = fragment.content.querySelector(editing ? '[data-topic-edit]' : '.new-topic-form');
+    if (editing && !form) throw new Error('Missing edit form');
+    content.replaceChildren(fragment.content);
     showStatus('');
-    const form = content.querySelector('form');
     if (!form) return;
-    initializeTopicFields(form);
+    if (editing) headingText.textContent = form.dataset.topicEdit;
+    else initializeTopicFields(form);
     initialValues = formValues(form);
     minimize.hidden = false;
     const editor = form.querySelector('[data-markdown-editor]');
     if (editor && composer.dataset.markdownScript) loadMarkdown(editor);
     syncPreview(form);
-    form.addEventListener('submit', publish);
+    form.addEventListener('submit', submitTopicForm);
     if (composer.open && document.activeElement === heading) showComposer();
   }
 
   async function openComposer(link) {
+    const nextEditURL = link.dataset.composeTopic ? link.href : undefined;
+    if (editURL !== nextEditURL && !closeComposer(false)) return;
     if (content.firstElementChild || request) {
       showComposer();
       return;
     }
+    editURL = nextEditURL;
     trigger = link.closest('details')?.querySelector('summary') || link;
+    headingText.textContent = link.dataset.composeTopic || '发布主题';
     minimize.hidden = true;
     showStatus('正在加载编辑器…');
     showComposer();
     const controller = new AbortController();
     request = controller;
     try {
-      await loadTopicForm(link.href, controller.signal);
+      await loadTopicForm(link.href, controller.signal, Boolean(nextEditURL));
     } catch {
       if (controller.signal.aborted) return;
-      composer.close();
-      location.assign(link.href);
+      if (nextEditURL) {
+        showStatus('暂时无法加载编辑器，请确认登录状态和编辑权限后重试。');
+        status.focus({ preventScroll: true });
+      } else {
+        composer.close();
+        location.assign(link.href);
+      }
     } finally {
       if (request === controller) request = undefined;
     }
@@ -764,12 +790,14 @@
   for (const link of document.querySelectorAll('[data-compose-topic]')) {
     link.setAttribute('aria-haspopup', 'dialog');
     link.setAttribute('aria-controls', composer.id);
-    link.addEventListener('click', event => {
-      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      openComposer(link);
-    });
   }
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('[data-compose-topic]');
+    if (!link) return;
+    event.preventDefault();
+    openComposer(link);
+  });
 
   composer.addEventListener('click', event => {
     if (event.target.closest('[data-composer-close]')) closeComposer();

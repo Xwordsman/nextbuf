@@ -7,9 +7,9 @@
 
 {{define "topic-composer"}}
 <dialog id="topic-composer" class="topic-composer" aria-labelledby="topic-composer-title" data-topic-composer{{if .Site.Markdown.Enabled}} data-markdown-script="{{markdownScript}}" data-markdown-style="{{.Stylesheet}}"{{end}}>
-  <div class="topic-composer-resize" role="separator" tabindex="0" aria-label="调整发帖窗口高度" aria-orientation="horizontal" aria-controls="topic-composer-content" data-composer-resize></div>
+  <div class="topic-composer-resize" role="separator" tabindex="0" aria-label="调整编辑器高度" aria-orientation="horizontal" aria-controls="topic-composer-content" data-composer-resize></div>
   <header class="topic-composer-header">
-    <h2 id="topic-composer-title" tabindex="-1">{{template "icon-edit"}} 发布主题</h2>
+    <h2 id="topic-composer-title" tabindex="-1">{{template "icon-edit"}} <span data-composer-title>发布主题</span></h2>
     <div class="topic-composer-controls">
       <button type="button" aria-label="收起编辑器" title="收起编辑器" data-composer-minimize>{{template "icon-chevron"}}</button>
       <button type="button" aria-label="关闭编辑器" title="关闭编辑器" data-composer-close>{{template "icon-close"}}</button>
@@ -27,11 +27,11 @@
     <p class="panel-description">当前暂无可发帖的公开节点。</p>
   {{end}}
   {{if or .Nodes $form.Draft.Revision $form.Title $form.Body}}
-  <form class="account-form new-topic-form" method="post" action="/topics/new" enctype="multipart/form-data">
+  <form class="account-form new-topic-form topic-composer-form" method="post" action="/topics/new" enctype="multipart/form-data">
     <input type="hidden" name="submission" value="{{$form.Submission}}">
     <input type="hidden" name="draft_revision" value="{{$form.Draft.Revision}}">
     <button type="submit" name="intent" value="publish" hidden{{if not .Nodes}} disabled{{end}}></button>
-    <div class="new-topic-main">
+    <div class="new-topic-main topic-composer-main">
       <p class="form-error" data-topic-error="form" role="alert" tabindex="-1"{{if not (index $form.Errors "form")}} hidden{{end}}>{{index $form.Errors "form"}}</p>
       <div class="new-topic-meta">
         <div class="form-field">
@@ -83,7 +83,7 @@
       {{template "post-body-field" .}}
       {{template "post-enhance-fields" .}}
     </div>
-    <div class="new-topic-footer">
+    <div class="new-topic-footer topic-composer-footer">
       <div class="topic-draft-status" aria-live="polite" data-topic-draft-status>
         {{with $form.Draft.Failure}}<p class="field-error">定时发布失败 · {{.}}</p>
         {{else}}{{with $form.Draft.ScheduledAt}}<p class="field-note">定时于 <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time> 发布，保存草稿可取消定时。</p>
@@ -137,26 +137,30 @@
 
 {{define "edit-post-form"}}
   {{$form := .EditForm}}
-  <form class="account-form" method="post" action="{{$form.Action}}"{{if not $form.MetadataOnly}} enctype="multipart/form-data"{{end}}>
+  <form class="account-form{{if $form.InComposer}} topic-composer-form{{end}}" method="post" action="{{$form.Action}}"{{if not $form.MetadataOnly}} enctype="multipart/form-data"{{end}}{{if $form.InComposer}} data-topic-edit="{{.Title}}"{{end}}>
     <input type="hidden" name="revision" value="{{$form.Revision}}">
     <input type="hidden" name="submission" value="{{$form.Submission}}">
-    {{template "form-error" (index $form.Errors "form")}}
+    {{if $form.InComposer}}<div class="topic-composer-main">
+      <p class="form-error" data-topic-error="form" role="alert" tabindex="-1" hidden></p>
+    {{else}}{{template "form-error" (index $form.Errors "form")}}{{end}}
     {{if eq $form.Position 1}}{{template "post-title-field" $form}}{{end}}
     {{if $form.CanMove}}
     <div class="form-field">
       <label for="edit-node">节点</label>
-      <select id="edit-node" name="node" required{{if index $form.Errors "node"}} aria-invalid="true" aria-describedby="edit-node-error"{{end}}>
+      <select id="edit-node" name="node" required aria-describedby="edit-node-error"{{if index $form.Errors "node"}} aria-invalid="true"{{end}}>
         {{with $form.ClosedNode}}{{if .Slug}}<option value="{{.Slug}}"{{if eq .Slug $form.Node}} selected{{end}}>{{.Name}}（当前关闭）</option>{{end}}{{end}}
         {{range .Nodes}}<option value="{{.Slug}}"{{if eq .Slug $form.Node}} selected{{end}}>{{.Name}}</option>{{end}}
       </select>
-      {{with index $form.Errors "node"}}<p class="field-error" id="edit-node-error" role="alert">{{.}}</p>{{end}}
+      <p class="field-error" id="edit-node-error" data-topic-error="node" role="alert"{{if not (index $form.Errors "node")}} hidden{{end}}>{{index $form.Errors "node"}}</p>
     </div>
     {{end}}
     {{if not $form.MetadataOnly}}{{template "post-body-field" .}}{{if not $form.Stale}}{{template "attachments-field" .Site.Uploads}}{{end}}{{end}}
-    <div class="content-actions">
-      {{if $form.Stale}}<a class="button button-primary" href="{{$form.Action}}" target="_blank" rel="noopener">在新标签页打开最新版本</a>
-      {{else}}<button class="button button-primary" type="submit">保存修改</button>{{end}}
-      <a class="btn-outline-sm" href="{{$form.Back}}">返回主题</a>
+    {{if $form.InComposer}}</div>{{end}}
+    <div class="content-actions{{if $form.InComposer}} topic-composer-footer{{end}}">
+      {{if or $form.Stale $form.InComposer}}<a class="button button-primary" href="{{$form.Action}}" target="_blank" rel="noopener"{{if not $form.Stale}} data-edit-latest hidden{{end}}>在新标签页打开最新版本</a>{{end}}
+      {{if not $form.Stale}}<button class="button button-primary" type="submit">保存修改</button>{{end}}
+      {{if $form.InComposer}}<button class="btn-outline-sm" type="button" data-composer-close>取消</button>
+      {{else}}<a class="btn-outline-sm" href="{{$form.Back}}">返回主题</a>{{end}}
     </div>
   </form>
 {{end}}

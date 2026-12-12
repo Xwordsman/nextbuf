@@ -4356,7 +4356,7 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .field-note { color: var(--muted); }
 .field-error, .form-error { color: var(--error); }
 .form-error { padding: 0.625rem 0.75rem; border-radius: var(--radius); background: var(--error-surface); }
-.new-topic-form {
+:is(.new-topic-form, .topic-composer-form) {
   --error: var(--danger);
   --error-surface: var(--danger-soft);
   --muted: var(--text-muted);
@@ -4364,7 +4364,7 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 .new-topic-main, .new-topic-meta { display: grid; min-width: 0; gap: 12px; }
 .new-topic-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.new-topic-form :is(.form-error, .field-error, .field-note) { margin: 0; }
+:is(.new-topic-form, .topic-composer-form) :is(.form-error, .field-error, .field-note) { margin: 0; }
 .new-topic-form .field-note { color: var(--text-muted); }
 .new-topic-form textarea { display: block; }
 .topic-tag-input > input { min-height: 44px; }
@@ -4691,11 +4691,11 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   color: var(--text-primary);
   box-shadow: 0 -10px 38px #0002, var(--shadow-popover);
 }
-.topic-composer:has(.new-topic-form) {
+.topic-composer:has(.topic-composer-form) {
   height: var(--composer-height, min(78dvh, 720px));
   min-height: min(400px, var(--composer-max-height));
 }
-.topic-composer:not(:has(.new-topic-form)) .topic-composer-resize { display: none; }
+.topic-composer:not(:has(.topic-composer-form)) .topic-composer-resize { display: none; }
 .topic-composer[open] {
   display: flex;
   flex-direction: column;
@@ -4754,8 +4754,8 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .topic-composer-controls button:hover { color: var(--text-primary); background: var(--bg-hover); }
 .topic-composer-content { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .topic-composer-content .panel-description, .topic-composer-status { margin: 0; padding: 16px 22px; }
-.topic-composer .new-topic-form { display: flex; flex: 1; flex-direction: column; gap: 0; min-height: 0; margin: 0; }
-.topic-composer .new-topic-main {
+.topic-composer .topic-composer-form { display: flex; flex: 1; flex-direction: column; gap: 0; min-height: 0; margin: 0; }
+.topic-composer .topic-composer-main {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -4766,13 +4766,14 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   overscroll-behavior: contain;
 }
 .topic-composer .topic-body-field { display: flex; flex: 1; flex-direction: column; }
-.topic-composer .topic-body-field > :is(.topic-plain-editor, .markdown-editor) { flex: 1; }
-.topic-composer .new-topic-footer {
+.topic-composer .topic-body-field > :is(.topic-plain-editor, .markdown-editor, textarea) { flex: 1; }
+.topic-composer .topic-composer-footer {
   flex: none;
   padding: 10px 22px max(10px, env(safe-area-inset-bottom));
   border-block-start: 1px solid var(--border);
   background: var(--bg-canvas);
 }
+.topic-composer [data-topic-edit] .topic-composer-footer { justify-content: flex-end; }
 .topic-composer .topic-writing-columns { display: grid; gap: 12px; min-width: 0; }
 .topic-composer .has-plain-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .topic-composer .new-topic-main .topic-writing-columns > textarea {
@@ -4810,11 +4811,11 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @keyframes topic-composer-enter { from { transform: translateY(16px); opacity: 0; } }
 @media (max-width: 768px) {
   html:has(.topic-composer:modal) { overflow: hidden; }
-  .topic-composer { --composer-max-height: 100dvh; width: 100%; border-inline: 0; }
+  .topic-composer { --composer-max-height: 100dvh; width: 100dvw; border-inline: 0; }
   .topic-composer-resize { height: 24px; }
   .topic-composer-header { padding-inline: 16px 8px; }
-  .topic-composer .new-topic-main { padding-inline: 16px; }
-  .topic-composer .new-topic-footer { padding-inline: 16px; }
+  .topic-composer .topic-composer-main { padding-inline: 16px; }
+  .topic-composer .topic-composer-footer { padding-inline: 16px; }
   .topic-composer :is(input:not([type="file"]), select, textarea) { font-size: 16px; }
 }
 @media (max-width: 520px) {

@@ -51,11 +51,6 @@
     {{end}}
   </section>
 
-  <section class="member-account-section" aria-labelledby="preferences-profile-posts">
-    <h2 id="preferences-profile-posts">帖子</h2>
-    {{template "profile-setting-row" $profile.Signature}}
-  </section>
-
   {{if .Site.Verification.Enabled}}
   <section class="member-account-section" aria-label="身份认证">
     <a class="member-account-row" href="{{verificationRecordsPath}}"><span class="member-account-label">身份认证</span><span class="member-account-value">管理认证{{template "icon-next"}}</span></a>
@@ -63,7 +58,6 @@
   {{end}}
 
   {{range $profile.Fields}}{{template "profile-setting-dialog" .}}{{end}}
-  {{template "profile-setting-dialog" $profile.Signature}}
   <dialog id="member-account-title" class="member-account-dialog" aria-labelledby="profile-title-dialog">
     <h2 id="profile-title-dialog">显示头衔</h2>
     {{if eq $profile.Dialog "title"}}{{template "form-error" $profile.Error}}{{end}}
@@ -84,7 +78,10 @@
 
 {{define "profile-setting-row"}}
 <button class="member-account-row" type="button" data-open-account="{{.Key}}" aria-haspopup="dialog">
-  <span class="member-account-label">{{.Label}}</span>
+  <span class="member-account-label{{if .Multiline}} member-account-summary{{end}}">
+    <span>{{.Label}}</span>
+    {{if .Multiline}}<small>{{.Hint}}</small>{{end}}
+  </span>
   <span class="member-account-value"><span class="profile-setting-value">{{or .Value "未填写"}}</span>{{template "icon-next"}}</span>
 </button>
 {{end}}

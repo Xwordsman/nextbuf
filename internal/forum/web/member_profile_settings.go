@@ -28,8 +28,8 @@ var memberProfileFields = [...]profileFieldSpec{
 	{Key: "company", Label: "所在公司", Column: "profile_company", Limit: 80},
 	{Key: "position", Label: "工作职位", Column: "profile_position", Limit: 80},
 	{Key: "location", Label: "所在地", Column: "profile_location", Limit: 80},
-	{Key: "bio", Label: "个人简介", Column: "profile_bio", Limit: 500, Multiline: true},
-	{Key: "signature", Label: "我的签名", Column: "profile_signature", Hint: "签名显示在你发布的主题正文底部和用户卡片中，清空后隐藏。", Limit: 300, Multiline: true},
+	{Key: "bio", Label: "个人简介", Column: "profile_bio", Hint: "显示在个人主页。", Limit: 500, Multiline: true},
+	{Key: "signature", Label: "个人签名", Column: "profile_signature", Hint: "显示在你发布的主题首帖底部和用户卡片中。", Limit: 300, Multiline: true},
 }
 
 type profileFieldView struct {
@@ -48,7 +48,6 @@ type profileTitleChoice struct {
 
 type memberProfileSettingsView struct {
 	Fields                []profileFieldView
-	Signature             profileFieldView
 	Switches              []profileSwitch
 	Titles                []profileTitleChoice
 	Title, TitleChoice    string
@@ -73,12 +72,7 @@ func (s store) memberProfileSettings(ctx context.Context, id int64) (memberProfi
 	}
 	values := [...]string{name, website, company, position, location, bio, signature}
 	for i, spec := range memberProfileFields {
-		field := profileFieldView{profileFieldSpec: spec, Value: values[i], Input: values[i]}
-		if spec.Key == "signature" {
-			form.Signature = field
-		} else {
-			form.Fields = append(form.Fields, field)
-		}
+		form.Fields = append(form.Fields, profileFieldView{profileFieldSpec: spec, Value: values[i], Input: values[i]})
 	}
 	form.Switches = []profileSwitch{
 		{"online", "显示在线状态", "在线时在社区统计的在线用户名单和头像上展示状态，并在用户卡片显示最后活跃日期。", showOnline},
@@ -196,10 +190,6 @@ func (app *web) updateProfilePreference(r *http.Request, actor sessionUser, form
 					form.Fields[i].Input = input
 					form.Fields[i].Error = form.Error
 				}
-			}
-			if field == "signature" {
-				form.Signature.Input = input
-				form.Signature.Error = form.Error
 			}
 			return err
 		}

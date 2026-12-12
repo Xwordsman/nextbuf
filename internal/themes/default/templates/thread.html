@@ -586,7 +586,7 @@
           <details class="popover-anchor reply-popover" data-dismissible-menu>
             <summary class="reply-action" aria-label="主题更多操作" title="更多操作">{{template "icon-more"}}</summary>
             <div class="popover reply-menu menu-list">
-              {{if $showEdit}}<a class="menu-item" href="{{$topicPath}}/edit/1">{{template "icon-edit"}} {{if $canEdit}}编辑主题{{else}}整理主题{{end}}</a>{{end}}
+              {{if $showEdit}}{{$label := "整理主题"}}{{if $canEdit}}{{$label = "编辑主题"}}{{end}}<a class="menu-item" href="{{$topicPath}}/edit/1" data-compose-topic="{{$label}}">{{template "icon-edit"}} {{$label}}</a>{{end}}
               {{if .PendingReports}}<a class="menu-item" href="{{$topicPath}}/report/1?review=1">{{template "icon-flag"}} 审核举报</a>{{end}}
             </div>
           </details>
