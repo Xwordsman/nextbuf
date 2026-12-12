@@ -88,7 +88,7 @@ func builtinPlugins(site siteSettings) []builtinPlugin {
 		{Directory: "blackhouse", Name: "小黑屋", Description: "管理禁言与停权记录，按设置公开公示。", Icon: "user-off", Path: adminBlackhousePath, Enabled: site.Blackhouse.Enabled, ToggleColumn: "blackhouse_settings"},
 		{Directory: "onlineusers", Name: "在线用户", Description: "在社区统计中显示公开在线状态的活跃会员。", Icon: "activity", Path: adminOnlineUsersPath, Enabled: site.OnlineUsers.Enabled, ToggleColumn: "online_users_settings"},
 		{Directory: "invite", Name: "用户邀请", Description: "管理邀请码、注册验证与邀请奖励。", Icon: "user-plus", Path: adminInvitePath, Enabled: site.Invite.PluginEnabled, Detail: inviteDetail, ToggleColumn: "invite_settings"},
-		{Directory: "ai-agents", Name: "AI 虚拟会员", Description: "管理带公开标识的虚拟会员、代发草稿和自动回复。", Icon: "sparkles", Path: adminAIAgentsPath, Enabled: site.AIAgents.Enabled, ToggleColumn: "ai_agents_settings"},
+		{Directory: "ai-agents", Name: "AI 虚拟会员", Description: "按专业领域分配问题，试答历史帖子，审核或自动发表回复。", Icon: "sparkles", Path: adminAIAgentsPath, Enabled: site.AIAgents.Enabled, ToggleColumn: "ai_agents_settings"},
 		{Directory: "usercard", Name: "用户卡片", Description: "在前台会员入口展示资料卡片。", Icon: "user", Path: adminUserCardPath, Enabled: site.UserCardEnabled, ToggleColumn: "user_card_enabled"},
 		{Directory: "verify", Name: "身份认证", Description: "审核会员认证申请，在前台显示认证标识。", Icon: "certificate", Path: adminVerifyPath, Enabled: site.Verification.Enabled, ToggleColumn: "verification_settings"},
 		{Directory: "tip", Name: "帖子打赏", Description: "用积分打赏主题或回复，支持快捷金额与抽成。", Icon: "heart", Path: adminTipPath, Enabled: site.Tip.Enabled, Requirements: pointsRequired, ToggleColumn: "tip_settings"},

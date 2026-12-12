@@ -15,6 +15,7 @@ import (
 
 	"nextbuf/internal/forum/points"
 	"nextbuf/internal/forum/topics"
+	"nextbuf/internal/plugins/aiagents"
 	"nextbuf/internal/plugins/markdown"
 	"nextbuf/internal/plugins/postenhance"
 )
@@ -23,6 +24,8 @@ var replySubmissionPattern = regexp.MustCompile(`^[A-Z2-7]{26,64}$`)
 var errReplyTarget = errors.New("reply target is unavailable")
 
 type replyForm struct {
+	Agent         string
+	Agents        []aiagents.ReplyChoice
 	Body          string
 	Markdown      bool
 	Submission    string
@@ -34,6 +37,7 @@ type replyForm struct {
 	uploads       []pendingUpload
 	legacyLottery bool
 	aiJob         int64
+	aiOperator    int64
 }
 
 func newReplySubmission() string {
@@ -74,6 +78,10 @@ func (app *web) submitReply(w http.ResponseWriter, r *http.Request, topic topics
 	uploads, uploadIssue, uploadStatus := app.readUploadForm(w, r, false)
 	form.Body, form.Markdown = submittedPostBody(r, false)
 	form.Submission = r.PostForm.Get("submission")
+	form.Agent = r.PostForm.Get("reply_agent")
+	if len(r.PostForm["reply_agent"]) > 1 {
+		form.Errors["form"] = "请只选择一个回复身份。"
+	}
 	if uploadStatus != 0 {
 		form.Errors["form"] = uploadIssue
 		if !replySubmissionPattern.MatchString(form.Submission) {
@@ -121,6 +129,12 @@ func (app *web) submitReply(w http.ResponseWriter, r *http.Request, topic topics
 	case errors.As(err, &rate):
 		form.Errors["form"] = rate.message
 		return form, http.StatusTooManyRequests
+	case errors.Is(err, aiagents.ErrDisabled), errors.Is(err, errAgentPermission):
+		form.Errors["form"] = "当前账号没有使用虚拟会员回复的权限。"
+		return form, http.StatusForbidden
+	case errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob):
+		form.Errors["form"] = "虚拟会员不可用，请刷新后重新选择回复身份。"
+		return form, http.StatusUnprocessableEntity
 	case errors.Is(err, errTrustPermission):
 		form.Errors["form"] = "你的账号当前无法发布回复。"
 		return form, http.StatusForbidden
@@ -153,10 +167,15 @@ func (app *web) submitReply(w http.ResponseWriter, r *http.Request, topic topics
 		case postenhance.PacketReplyEntered:
 			activity = "packet-draw"
 		}
-		location := firstReplyLocation(r, topic.ID, result.position, actor.Username == topic.Username)
+		author, notice := actor.Username, postEnhanceSuccessMessage(activity)
+		if result.agent.ID != 0 {
+			author = result.agent.Username
+			notice = "已使用虚拟会员「" + result.agent.Name + "」回复。"
+		}
+		location := firstReplyLocation(r, topic.ID, result.position, author == topic.Username)
 		if async {
 			writeReplyOutcome(w, http.StatusCreated, replyOutcome{Location: location, Position: result.position, ReplyCount: &result.replyCount,
-				Submission: newReplySubmission(), Notice: postEnhanceSuccessMessage(activity)})
+				Submission: newReplySubmission(), Notice: notice})
 			return form, http.StatusCreated
 		}
 		if activity != "" {
@@ -201,6 +220,8 @@ const replyTargetFilter = `p.topic_id = $1 AND p.position = $2 AND NOT p.is_hidd
 	AND NOT EXISTS (SELECT 1 FROM user_blocks WHERE user_id = $3 AND blocked_id = p.author_id)`
 
 type replyResult struct {
+	postID        int64
+	agent         aiagents.ReplyChoice
 	position      int
 	replyCount    int
 	packet        postenhance.PacketReplyResult
@@ -219,6 +240,7 @@ func (s store) publishReply(ctx context.Context, topicID, actorID int64, form re
 
 func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form replyForm, reviewID int64) (replyResult, error) {
 	var result replyResult
+	var job aiagents.Job
 	err := func() error {
 		settings, err := loadContentWriteSettings(ctx, tx, reviewID)
 		if err != nil {
@@ -240,6 +262,18 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		if topic.hidden {
 			return pgx.ErrNoRows
 		}
+		if form.Agent != "" {
+			job, err = beginAgentReply(ctx, tx, topic, actorID, form, &result)
+			if err != nil || job.Status == "published" {
+				return err
+			}
+			form.aiOperator, form.aiJob, form.Submission = actorID, job.ID, aiagents.Submission(job.ID)
+			actorID = job.AgentID
+		} else if form.aiOperator != 0 {
+			if _, err := aiagents.ChooseReplyAccount(ctx, tx, topic.nodeID, strconv.FormatInt(actorID, 10)); err != nil {
+				return err
+			}
+		}
 		if form.legacyLottery && reviewID == 0 {
 			prefix := "lottery-reply-" + strconv.FormatInt(topicID, 10)
 			form.Submission = prefix
@@ -253,9 +287,9 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 			}
 		}
 		err = tx.QueryRow(ctx, `
-			SELECT p.position, t.reply_count FROM posts p JOIN topics t ON t.id = p.topic_id
+			SELECT p.id, p.position, t.reply_count FROM posts p JOIN topics t ON t.id = p.topic_id
 			WHERE p.topic_id = $1 AND p.author_id = $2 AND p.submission_key = $3
-		`, topic.id, actorID, form.Submission).Scan(&result.position, &result.replyCount)
+		`, topic.id, actorID, form.Submission).Scan(&result.postID, &result.position, &result.replyCount)
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -300,6 +334,9 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		}
 		var targetAuthor int64
 		usersToLock := []int64{actorID}
+		if form.aiOperator != 0 {
+			usersToLock = append(usersToLock, form.aiOperator, topic.authorID)
+		}
 		if form.Target > 0 {
 			err := tx.QueryRow(ctx, `SELECT p.author_id FROM posts p WHERE `+replyTargetFilter,
 				topic.id, form.Target, actorID).Scan(&targetAuthor)
@@ -316,6 +353,11 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		}
 		if len(usersToLock) > 1 {
 			if err := points.LockUsers(ctx, tx, usersToLock...); err != nil {
+				return err
+			}
+		}
+		if form.aiOperator != 0 {
+			if err := checkAgentOperator(ctx, tx, form.aiOperator, actorID, topic, targetAuthor); err != nil {
 				return err
 			}
 		}
@@ -352,6 +394,7 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		if err != nil {
 			return err
 		}
+		result.postID = postID
 		if form.legacyLottery {
 			result.lotteryJoined, err = postenhance.Join(ctx, tx, lottery, actorID, postID, 1, policy.level, pointSettings.Enabled, "")
 			if err != nil {
@@ -414,5 +457,14 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		`, postID, topic.authorID, targetAuthor, actorID, topic.id)
 		return err
 	}()
+	if job.Status == "draft" {
+		if errors.Is(err, errContentQueued) {
+			if saveErr := aiagents.SetResult(ctx, tx, job, "review", "待内容审核", 0, 0, nil); saveErr != nil {
+				return result, saveErr
+			}
+		} else if err == nil {
+			err = aiagents.SetResult(ctx, tx, job, "published", "", result.postID, topicID, nil)
+		}
+	}
 	return result, err
 }

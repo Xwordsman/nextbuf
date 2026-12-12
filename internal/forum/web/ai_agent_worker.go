@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -54,21 +54,19 @@ func RunAIAgents(ctx context.Context, pool *pgxpool.Pool) {
 }
 
 func runAIAgent(ctx context.Context, pool *pgxpool.Pool, job aiagents.Job) error {
-	var fingerprint []byte
-	if job.Kind != "manual" {
+	fingerprint := job.Fingerprint
+	if job.Kind != "manual" && len(fingerprint) == 0 {
 		model, account, discussion, err := readAIGeneration(ctx, pool, job)
 		if err != nil {
 			return failAIAgent(ctx, pool, job, err)
 		}
 		draft, err := model.Generate(ctx, account, job, discussion)
+		job.Generation = draft.Report
 		if err != nil {
 			return failAIAgent(ctx, pool, job, err)
 		}
-		lower := strings.ToLower(draft.Body)
-		if draft.Skip || !validPublishText(draft.Body, min(2000, postBodyLimit), true) ||
-			len(mentionedUsernames(draft.Body, false)) != 0 || strings.Contains(lower, "://") ||
-			strings.Contains(lower, "www.") || aiagents.Duplicate(discussion, draft.Body) {
-			return failAIAgent(ctx, pool, job, aiagents.ErrSkip)
+		if draft.Skip {
+			return failAIAgent(ctx, pool, job, fmt.Errorf("%w %s", aiagents.ErrSkip, draft.Report.Reason))
 		}
 		job.Body = draft.Body
 		snapshot := discussion.Fingerprint()
@@ -88,7 +86,10 @@ func runAIAgent(ctx context.Context, pool *pgxpool.Pool, job aiagents.Job) error
 		if _, _, err := checkAITarget(ctx, tx, job, settings, fingerprint); err != nil {
 			return err
 		}
-		topicID, postID, err := publishAIAgent(ctx, tx, job, 0)
+		if job.Kind != "manual" && !settings.AutoPublish && job.Generation.ApprovedBy == 0 {
+			return aiagents.SetResult(ctx, tx, job, "draft", "等待管理员确认", 0, 0, fingerprint)
+		}
+		topicID, postID, err := publishAIAgent(ctx, tx, job, 0, job.Kind == "manual")
 		if errors.Is(err, errContentQueued) {
 			return aiagents.SetResult(ctx, tx, job, "review", "待内容审核", 0, 0, fingerprint)
 		}
@@ -167,13 +168,18 @@ func checkAITarget(ctx context.Context, tx pgx.Tx, job aiagents.Job, settings ai
 	if fingerprint != nil {
 		current := discussion.Fingerprint()
 		if !bytes.Equal(fingerprint, current[:]) {
-			return account, discussion, aiagents.ErrSkip
+			return account, discussion, fmt.Errorf("%w 公开讨论或参考资料已变化。", aiagents.ErrSkip)
+		}
+		if job.Kind != "manual" {
+			if err := aiagents.ValidateReply(job, account, discussion); err != nil {
+				return account, discussion, err
+			}
 		}
 	}
 	return account, discussion, nil
 }
 
-func publishAIAgent(ctx context.Context, tx pgx.Tx, job aiagents.Job, reviewID int64) (topicID, postID int64, err error) {
+func publishAIAgent(ctx context.Context, tx pgx.Tx, job aiagents.Job, reviewID int64, markdown bool) (topicID, postID int64, err error) {
 	submission := aiagents.Submission(job.ID)
 	if job.TopicID == 0 {
 		var slug string
@@ -189,13 +195,12 @@ func publishAIAgent(ctx context.Context, tx pgx.Tx, job aiagents.Job, reviewID i
 		err = tx.QueryRow(ctx, `SELECT id FROM posts WHERE topic_id=$1 AND position=1`, topicID).Scan(&postID)
 		return topicID, postID, err
 	}
-	result, err := publishReplyTx(ctx, tx, job.TopicID, job.AgentID, replyForm{Body: job.Body, Target: job.Target,
-		Markdown: job.Kind == "manual", Submission: submission, aiJob: job.ID}, reviewID)
-	if err != nil {
-		return 0, 0, err
+	form := replyForm{Body: job.Body, Target: job.Target, Markdown: markdown, Submission: submission, aiJob: job.ID}
+	if job.Frontend {
+		form.aiOperator = job.OperatorID
 	}
-	err = tx.QueryRow(ctx, `SELECT id FROM posts WHERE topic_id=$1 AND position=$2`, job.TopicID, result.position).Scan(&postID)
-	return job.TopicID, postID, err
+	result, err := publishReplyTx(ctx, tx, job.TopicID, job.AgentID, form, reviewID)
+	return job.TopicID, result.postID, err
 }
 
 func failAIAgent(ctx context.Context, pool *pgxpool.Pool, job aiagents.Job, cause error) error {

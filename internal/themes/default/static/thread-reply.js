@@ -100,6 +100,7 @@
 
   function closeEditor() {
     const trigger = floorTrigger;
+    form.dispatchEvent(new Event('thread-reply-closed'));
     replyToTopic();
     setMode('');
     const rect = trigger?.getBoundingClientRect();

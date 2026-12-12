@@ -558,7 +558,7 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
       option.querySelector('strong').textContent = item.name || item.username;
       const label = option.querySelector('.markdown-mention-author');
       label.hidden = !item.author && !item.ai_agent;
-      label.textContent = [item.author && '楼主', item.ai_agent && 'AI 虚拟会员'].filter(Boolean).join(' · ');
+      label.textContent = [item.author && '楼主', item.ai_agent && 'AI 助手'].filter(Boolean).join(' · ');
       option.querySelector('.markdown-mention-username').textContent = `@${item.username}`;
       return option;
     }));

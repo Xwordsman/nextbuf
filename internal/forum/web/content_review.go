@@ -180,7 +180,7 @@ func (app *web) adminContentReviews(w http.ResponseWriter, r *http.Request, acto
 			}
 			seeOther(w, r, back)
 			return
-		case errors.Is(err, aiagents.ErrDisabled), errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob), errors.Is(err, aiagents.ErrTarget), errors.Is(err, aiagents.ErrSkip),
+		case errors.Is(err, errAgentPermission), errors.Is(err, aiagents.ErrDisabled), errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob), errors.Is(err, aiagents.ErrTarget), errors.Is(err, aiagents.ErrSkip),
 			errors.Is(err, postenhance.ErrDisabled), errors.Is(err, postenhance.ErrLotteryLimits), errors.Is(err, postenhance.ErrLotteryTime),
 			errors.Is(err, postenhance.ErrClosed), errors.Is(err, postenhance.ErrFull), errors.Is(err, postenhance.ErrDenied),
 			errors.Is(err, postenhance.ErrLotteryLevel), errors.Is(err, postenhance.ErrLotteryTickets):
@@ -267,11 +267,15 @@ func (s store) resolveContentReview(ctx context.Context, actor, id int64, action
 				return err
 			}
 			if action == "approved" {
-				if _, _, err := checkAITarget(ctx, tx, job, settings, fingerprint); err != nil {
+				if job.Frontend {
+					if !settings.CanReplyAs(job.OperatorID) {
+						return errAgentPermission
+					}
+				} else if _, _, err := checkAITarget(ctx, tx, job, settings, fingerprint); err != nil {
 					return err
 				}
 				job.Title, job.Body = content.Title, content.Body
-				topicID, postID, err := publishAIAgent(ctx, tx, job, id)
+				topicID, postID, err := publishAIAgent(ctx, tx, job, id, content.Markdown)
 				if err != nil {
 					return err
 				}

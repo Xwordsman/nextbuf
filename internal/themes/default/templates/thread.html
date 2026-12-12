@@ -180,6 +180,7 @@
     {{end}}
     <p class="field-error" role="alert" data-reply-submit-error hidden></p>
     <footer class="reply-editor-actions">
+      {{if .Site.AIAgents.CanReplyAs .User.ID}}{{template "ai-reply-identity" .}}{{end}}
       {{if and .Site.Points.Enabled .Site.Points.Reply.Cost}}<p class="field-note">发布回复消耗 {{.Site.Points.Reply.Cost}} {{.Site.Points.Name}}。</p>{{end}}
       <button class="button reply-editor-cancel" type="button" data-reply-close hidden>取消</button>
       <button class="button button-primary" type="submit">评论</button>

@@ -4,20 +4,16 @@
   display: grid;
   gap: 16px;
   min-width: 0;
-  max-width: 74rem;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
   padding-block: 16px 32px;
 }
 
 .ai-admin-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  justify-self: start;
-  width: min(100%, 26rem);
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg-canvas);
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  border-block-end: 1px solid var(--border);
 }
 
 .ai-admin-tabs a {
@@ -27,7 +23,7 @@
   gap: 6px;
   min-height: 44px;
   padding-inline: 12px;
-  border-radius: var(--radius-sm);
+  border-block-end: 2px solid transparent;
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 600;
@@ -35,7 +31,7 @@
 }
 
 .ai-admin-tabs a:hover { background: var(--bg-hover); }
-.ai-admin-tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); }
+.ai-admin-tabs a[aria-current="page"] { border-color: var(--accent); color: var(--accent-ink); }
 .ai-admin :is(a, button, input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .ai-admin-layout,
@@ -53,11 +49,7 @@
 .ai-admin-layout-wide { grid-column: 1 / -1; }
 
 .ai-admin-panel {
-  padding: clamp(14px, 2vw, 24px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-canvas);
-  box-shadow: var(--surface-shadow);
+  padding-block: 8px 16px;
 }
 
 .ai-admin-heading,
@@ -183,15 +175,18 @@
   .ai-admin-toggle input::after { display: none; }
 }
 
-.ai-admin-account-list { margin: 0; padding: 0; list-style: none; }
+.ai-assignment summary { cursor: pointer; color: var(--accent-ink); font-size: 14px; font-weight: 600; }
+.ai-assignment .ai-admin-stack { margin-block-start: 12px; }
+.ai-admin-account-list { margin: 0; padding: 0; list-style: none; max-height: 55vh; overflow: auto; }
 .ai-admin-account-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px 12px;
   padding: 8px;
   overflow-wrap: anywhere;
 }
+.ai-admin-account-list input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .ai-admin-account-list li + li { border-block-start: 1px solid var(--border); }
 .ai-admin-account-list li[data-selected] { border-radius: var(--radius-sm); background: var(--bg-hover); }
 .ai-admin-account-list .ai-admin-meta, .ai-admin-table .ai-admin-meta { display: block; }
@@ -240,12 +235,24 @@
 .ai-admin-table td:nth-child(6) { min-width: 8rem; }
 .ai-admin-table td:last-child { white-space: nowrap; }
 
-@container (min-width: 29rem) {
-  .ai-admin-tabs { display: flex; width: auto; }
-}
+.ai-admin .ai-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ai-counts dd { font-size: 22px; font-variant-numeric: tabular-nums; }
+.ai-admin-accounts .filter-bar > .form-field { flex: 1 1 7rem; }
+.ai-admin-accounts .filter-bar > .filter-bar-search { flex: 2 1 11rem; }
+.ai-test .ai-admin-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ai-source { padding-block-end: 12px; border-bottom: 1px solid var(--border); }
+.ai-source summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.ai-source[open] summary { color: var(--accent-ink); }
+.ai-source p, .ai-answer { margin: 10px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.7; }
+.ai-answer { border-inline-start: 3px solid var(--accent); padding-inline-start: 14px; margin: 0; }
+.ai-report { margin: 0; display: grid; gap: 8px; font-size: 14px; }
+.ai-report div { display: grid; grid-template-columns: 5em minmax(0, 1fr); align-items: baseline; }
+.ai-report dt { color: var(--text-muted); }
+.ai-report dd { margin: 0; overflow-wrap: anywhere; }
 @container (min-width: 52rem) {
-  .ai-admin-settings { grid-template-columns: minmax(0, .9fr) minmax(0, 1.25fr); }
-  .ai-admin-accounts { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr); }
+  .ai-admin-layout { column-gap: 32px; }
+  .ai-admin-settings, .ai-admin-accounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-test { grid-template-columns: minmax(21rem, .7fr) minmax(0, 1.3fr); }
 }
 @container (min-width: 56rem) {
   .ai-admin-compose { grid-template-columns: minmax(0, 1fr) minmax(19rem, .45fr); }

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"nextbuf/internal/plugins/ads"
+	"nextbuf/internal/plugins/aiagents"
 	"nextbuf/internal/plugins/blackhouse"
 	"nextbuf/internal/plugins/checkin"
 	"nextbuf/internal/plugins/markdown"
@@ -41,7 +42,7 @@ func buildForumAssets() (assets struct {
 }) {
 	sources := http.NewServeMux()
 	for _, register := range []func(*http.ServeMux){
-		defaulttheme.RegisterAssets, ads.RegisterAssets, blackhouse.RegisterAssets,
+		defaulttheme.RegisterAssets, ads.RegisterAssets, aiagents.RegisterAssets, blackhouse.RegisterAssets,
 		checkin.RegisterAssets, markdown.RegisterAssets, oauth.RegisterAssets,
 		onlineusers.RegisterAssets, pay.RegisterAssets, postenhance.RegisterAssets,
 		tip.RegisterAssets, usercard.RegisterAssets, verify.RegisterAssets,
@@ -75,7 +76,7 @@ func buildForumAssets() (assets struct {
 		ads.StylesheetURL, verify.StylesheetURL, pay.StylesheetURL, oauth.StylesheetURL,
 		checkin.StylesheetURL, markdown.StylesheetURL, onlineusers.StylesheetURL,
 		postenhance.ActivityPanelsStylesheetURL, usercard.StylesheetURL, shopStylesheetURL,
-		blackhouse.StylesheetURL, tip.StylesheetURL,
+		blackhouse.StylesheetURL, tip.StylesheetURL, aiagents.ReplyStylesheetURL,
 	)
 	assets.site = bundle("community", ".js", "\n;\n",
 		ads.PlacementScriptURL, checkin.DialogScriptURL, usercard.ScriptURL,
@@ -87,7 +88,7 @@ func buildForumAssets() (assets struct {
 		defaulttheme.ThreadTimelineURL, tip.ScriptURL, defaulttheme.ThreadReplyURL,
 		defaulttheme.ReplyActionsURL, defaulttheme.ThreadMoveURL, defaulttheme.ThreadReportURL,
 		defaulttheme.ThreadShareURL, defaulttheme.ThreadHighlightURL, postenhance.LotteryDetailScriptURL,
-		defaulttheme.ThreadScrollURL, defaulttheme.ThreadRelatedURL,
+		defaulttheme.ThreadScrollURL, defaulttheme.ThreadRelatedURL, aiagents.ReplyScriptURL,
 	)
 	assets.member = bundle("member", ".js", "\n;\n",
 		defaulttheme.PrivatePanelURL, blackhouse.ScriptURL, defaulttheme.MemberAccountURL,

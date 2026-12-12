@@ -42,6 +42,7 @@
 
 - 旧 `ai_agent.uid` 对应 `ai_agent_accounts.legacy_uid`。用论坛用户映射取新 `user_id`，保留历史内容的作者关联，并给核实为虚拟会员的账号设置 `users.is_bot=true`。导入虚拟会员时不复制登录凭据和会话。旧 UID 在 Go 中唯一，账号或节点缺失、重复映射须写入试跑报告。
 - 已导入 121 个旧账号的人设及单账号启停标记。最终快照中没有节点偏好，导入器遇到含节点偏好的旧快照会中止，要求先补齐映射。Go 插件及自动回复保持关闭。
+- [127](../internal/database/migrations/127_ai_agent_workspace.sql) 在原账号表上增加领域、答复风格和字数上限，沿用 `user_id`、`legacy_uid` 和历史发言归属。原 `persona` 字段仅作历史留存。资格匹配和模型请求使用新配置。已绑定的旧 UID 只读，管理员可在「账号与领域」筛选待分配账号，批量指定领域和节点。
 - 旧 `ai_agent_log` 随源表归档，`target_id` 需结合动作解释为主题或回复 ID。Go 的 `ai_agent_jobs` 从实际新建的任务开始。
 
 本地结构升级见 [084](../internal/database/migrations/084_php_plugin_alignment.sql) 和 [085](../internal/database/migrations/085_php_order_and_oauth_compatibility.sql)。开放登录已比对旧签名公钥，并用一枚有效的旧令牌验证原账号标识。开放支付已核对商户和订单，导入时没有待处理订单需要复核回调来源。四个开放登录客户端的完整授权流程和开放支付的真实第三方回调仍待联调。

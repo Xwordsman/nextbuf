@@ -24,11 +24,15 @@ func (app *web) adminAIAgents(w http.ResponseWriter, r *http.Request, actor sess
 	ctx := r.Context()
 	params := r.URL.Query()
 	page := aiagents.AdminView{Settings: currentSite(r).AIAgents, Tab: params.Get("tab"), RequestKey: rand.Text()}
-	if !slices.Contains([]string{"settings", "accounts", "compose", "jobs"}, page.Tab) {
+	page.ReplyOperators = page.Settings.ReplyOperators()
+	if !slices.Contains([]string{"settings", "accounts", "compose", "jobs", "test"}, page.Tab) {
 		page.Tab = "settings"
 	}
 	page.ModelReady = aiagents.ModelReady(page.Settings)
-	page.Notice = map[string]string{"settings": "插件设置已保存。", "accounts": "虚拟会员已保存。", "compose": "草稿已保存。", "jobs": "任务已提交，可在此查看执行结果。", "cancelled": "任务已取消。"}[params.Get("saved")]
+	page.Notice = map[string]string{
+		"settings": "插件设置已保存。", "accounts": "虚拟会员已保存。", "assigned": "已更新所选账号的领域和负责节点。",
+		"compose": "草稿已保存。", "jobs": "任务已提交，可在此查看执行结果。", "cancelled": "任务已取消。",
+	}[params.Get("saved")]
 	code := http.StatusOK
 	if r.Method == http.MethodPost {
 		if !parseForm(w, r) {
@@ -47,7 +51,7 @@ func (app *web) adminAIAgents(w http.ResponseWriter, r *http.Request, actor sess
 				page.Error = aiagents.ErrAccount.Error()
 			case errors.Is(err, pgx.ErrNoRows):
 				page.Error = aiagents.ErrJob.Error()
-			case errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob), errors.Is(err, aiagents.ErrTarget),
+			case errors.Is(err, aiagents.ErrReplyOperators), errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob), errors.Is(err, aiagents.ErrTarget),
 				errors.Is(err, aiagents.ErrDisabled), errors.Is(err, aiagents.ErrModel), errors.Is(err, aiagents.ErrSkip):
 				page.Error = err.Error()
 			default:
@@ -68,14 +72,19 @@ func (app *web) adminAIAgents(w http.ResponseWriter, r *http.Request, actor sess
 	if page.Tab == "settings" {
 		page.HasAPIKey, err = aiagents.APIKeyConfigured(ctx, app.store.pool, currentSite(r).AIAgents)
 	}
-	if page.Tab == "compose" || page.Tab == "accounts" {
+	if page.Tab == "compose" || page.Tab == "accounts" || page.Tab == "test" {
 		page.Accounts, err = aiagents.Accounts(ctx, app.store.pool)
 		if err == nil {
 			page.Nodes, err = aiagents.Nodes(ctx, app.store.pool)
 		}
 	}
-	if err == nil && page.Tab == "accounts" && r.Method == http.MethodGet {
+	if err == nil && page.Tab == "test" && r.Method == http.MethodGet {
+		page.Job.AgentID = parseAdminNodeID(params.Get("agent"))
+	}
+	if err == nil && page.Tab == "accounts" && (r.Method == http.MethodGet || r.PostForm.Get("action") == "assign") {
 		page.Account.Enabled = true
+		page.Account.Style = "concise"
+		page.Account.ReplyLimit = 120
 		if id := parseAdminNodeID(params.Get("account")); id > 0 {
 			index := slices.IndexFunc(page.Accounts, func(account aiagents.Account) bool { return account.ID == id })
 			if index < 0 {
@@ -85,6 +94,11 @@ func (app *web) adminAIAgents(w http.ResponseWriter, r *http.Request, actor sess
 			page.Account = page.Accounts[index]
 		}
 	}
+	if page.Tab == "accounts" {
+		page.Search = strings.TrimSpace(params.Get("q"))
+		page.Filter = params.Get("status")
+		page.FilterAccounts()
+	}
 	if err == nil && page.Tab == "compose" && r.Method == http.MethodGet {
 		if id := parseAdminNodeID(params.Get("job")); id > 0 {
 			page.Job, err = aiagents.GetJob(ctx, app.store.pool, id)
@@ -92,13 +106,13 @@ func (app *web) adminAIAgents(w http.ResponseWriter, r *http.Request, actor sess
 				app.problem(w, r, http.StatusNotFound)
 				return
 			}
-			if page.Job.Status != "draft" && page.Job.Body != "" {
+			if (page.Job.Status != "draft" || page.Job.Suggestion()) && page.Job.Body != "" {
 				page.Preview = renderAIAgentDraft(page.Job)
 			}
 		}
 	}
 	if err == nil && page.Tab == "jobs" {
-		if slices.Contains([]string{"draft", "queued", "running", "review", "published", "skipped", "failed", "cancelled"}, params.Get("status")) {
+		if slices.Contains([]string{"suggestion", "draft", "queued", "running", "review", "published", "skipped", "failed", "cancelled"}, params.Get("status")) {
 			page.Filter = params.Get("status")
 		}
 		page.Jobs, err = aiagents.SelectJobs(ctx, app.store.pool, page.Filter, parseAdminNodeID(params.Get("before")))
@@ -121,9 +135,18 @@ func (app *web) updateAIAgents(r *http.Request, actor sessionUser, page *aiagent
 	case "settings":
 		page.Tab = "settings"
 		page.Settings.Direct, page.Settings.Warm = form.Has("direct"), form.Has("warm")
+		page.Settings.AutoPublish = form.Has("auto_publish")
 		page.Settings.Model = strings.TrimSpace(form.Get("model"))
 		page.Settings.Daily, _ = strconv.Atoi(form.Get("daily"))
 		page.Settings.WarmHours, _ = strconv.Atoi(form.Get("warm_hours"))
+		if form.Has("reply_operator_ids") {
+			page.ReplyOperators = form.Get("reply_operator_ids")
+			ids, err := aiagents.ParseReplyOperators(page.ReplyOperators)
+			if err != nil {
+				return "", err
+			}
+			page.Settings.ReplyOperatorIDs = ids
+		}
 		address := strings.TrimSpace(form.Get("api_url"))
 		if address != "" && !aiagents.ValidAPIURL(address) {
 			page.Error = "请填写有效的 HTTPS API 地址。本机可使用 HTTP。地址请省略凭据、查询参数和片段。"
@@ -137,7 +160,7 @@ func (app *web) updateAIAgents(r *http.Request, actor sessionUser, page *aiagent
 		}
 		if page.Settings.Daily < 1 || page.Settings.Daily > 20 || page.Settings.WarmHours < 1 || page.Settings.WarmHours > 24 ||
 			!validPublishText(page.Settings.Model, 150, false) {
-			page.Error = "每日上限须为 1 至 20 条，暖场等待须为 1 至 24 小时，模型名称最多 150 个字符。"
+			page.Error = "每日上限须为 1 至 20 条，无人解答等待须为 1 至 24 小时，模型名称最多 150 个字符。"
 			return "", aiagents.ErrModel
 		}
 		if (page.Settings.Direct || page.Settings.Warm) && !aiagents.ModelReady(page.Settings) {
@@ -152,11 +175,31 @@ func (app *web) updateAIAgents(r *http.Request, actor sessionUser, page *aiagent
 		if err != nil {
 			return "", err
 		}
-		_, err = aiagents.SaveAccount(ctx, pool, account)
+		id, err := aiagents.SaveAccount(ctx, pool, account)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = aiagents.ErrAccount
 		}
-		return "?tab=accounts&saved=accounts", err
+		return "?tab=accounts&saved=accounts&account=" + strconv.FormatInt(id, 10), err
+	case "assign":
+		page.Tab = "accounts"
+		var ids []int64
+		for _, raw := range form["accounts"] {
+			ids = append(ids, parseAdminNodeID(raw))
+		}
+		var assignment aiagents.Account
+		err := parseAIAgentAssignment(form, &assignment)
+		if err != nil || len(ids) == 0 || len(assignment.NodeIDs) == 0 || len(assignment.Specialties) == 0 {
+			page.Error = "请勾选账号和负责节点，填写 1 至 16 个领域关键词，每个最多 40 字。"
+			return "", aiagents.ErrAccount
+		}
+		return "?tab=accounts&saved=assigned", aiagents.AssignAccounts(ctx, pool, ids, assignment.NodeIDs, assignment.Specialties)
+	case "inspect", "test":
+		page.Tab = "test"
+		return "", app.testAIAgent(r, page, action == "test")
+	case "approve":
+		page.Tab = "jobs"
+		revision, _ := strconv.Atoi(form.Get("revision"))
+		return "?tab=jobs&saved=jobs", aiagents.Approve(ctx, pool, parseAdminNodeID(form.Get("job")), revision, actor.ID)
 	case "cancel":
 		page.Tab = "jobs"
 		return "?tab=jobs&saved=cancelled", aiagents.Cancel(ctx, pool, parseAdminNodeID(form.Get("job")))
@@ -170,11 +213,8 @@ func (app *web) updateAIAgents(r *http.Request, actor sessionUser, page *aiagent
 
 func parseAIAgentAccount(form url.Values) (aiagents.Account, error) {
 	a := aiagents.Account{ID: parseAdminNodeID(form.Get("account")), Username: strings.ToLower(strings.TrimSpace(form.Get("username"))),
-		Name: strings.TrimSpace(form.Get("name")), Persona: strings.TrimSpace(form.Get("persona")), Enabled: form.Has("enabled"), NodeIDs: []int64{}}
-	if a.ID == 0 && !usernamePattern.MatchString(a.Username) || !validPublishText(a.Name, 40, false) ||
-		a.Persona != "" && !validPublishText(a.Persona, 4000, true) {
-		return a, aiagents.ErrAccount
-	}
+		Name: strings.TrimSpace(form.Get("name")), Style: form.Get("style"), Enabled: form.Has("enabled")}
+	a.ReplyLimit, _ = strconv.Atoi(form.Get("reply_limit"))
 	if raw := strings.TrimSpace(form.Get("legacy_uid")); raw != "" {
 		id := parseAdminNodeID(raw)
 		if id == 0 {
@@ -182,16 +222,74 @@ func parseAIAgentAccount(form url.Values) (aiagents.Account, error) {
 		}
 		a.LegacyUID = &id
 	}
+	if err := parseAIAgentAssignment(form, &a); err != nil {
+		return a, err
+	}
+	if a.ID == 0 && !usernamePattern.MatchString(a.Username) || a.Name == "" || !validPublishText(a.Name, 40, false) ||
+		!slices.Contains([]string{"concise", "steps", "reference"}, a.Style) || a.ReplyLimit < 30 || a.ReplyLimit > 600 {
+		return a, aiagents.ErrAccount
+	}
+	return a, nil
+}
+
+func parseAIAgentAssignment(form url.Values, a *aiagents.Account) error {
+	a.Specialties = []string{}
+	a.NodeIDs = []int64{}
+	for _, raw := range strings.FieldsFunc(form.Get("specialties"), func(ch rune) bool { return strings.ContainsRune(",，、\n", ch) }) {
+		word := strings.TrimSpace(raw)
+		if word == "" || slices.ContainsFunc(a.Specialties, func(s string) bool { return strings.EqualFold(s, word) }) {
+			continue
+		}
+		if len(a.Specialties) >= 16 || !validPublishText(word, 40, false) {
+			return aiagents.ErrAccount
+		}
+		a.Specialties = append(a.Specialties, word)
+	}
 	for _, raw := range form["node_ids"] {
 		id := parseAdminNodeID(raw)
 		if id == 0 || len(a.NodeIDs) >= 100 {
-			return a, aiagents.ErrTarget
+			return aiagents.ErrTarget
 		}
 		a.NodeIDs = append(a.NodeIDs, id)
 	}
 	slices.Sort(a.NodeIDs)
 	a.NodeIDs = slices.Compact(a.NodeIDs)
-	return a, nil
+	return nil
+}
+
+func (app *web) testAIAgent(r *http.Request, page *aiagents.AdminView, generate bool) error {
+	form := r.PostForm
+	job := aiagents.Job{AgentID: parseAdminNodeID(form.Get("agent")), TopicID: parseAdminNodeID(form.Get("topic")), Kind: "test"}
+	job.Target, _ = strconv.Atoi(form.Get("target"))
+	page.Job = job
+	if job.TopicID == 0 || job.AgentID == 0 || job.Target < 0 || job.Target > 1<<31-1 || form.Get("target") != "" && job.Target == 0 {
+		return aiagents.ErrTarget
+	}
+	var account aiagents.Account
+	var model aiagents.ModelConnection
+	ctx := r.Context()
+	err := pgx.BeginTxFunc(ctx, app.store.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+		var settings aiagents.Settings
+		if err := tx.QueryRow(ctx, `SELECT ai_agents_settings FROM site_settings WHERE singleton FOR SHARE`).Scan(&settings); err != nil {
+			return err
+		}
+		var err error
+		account, page.Discussion, err = checkAITarget(ctx, tx, job, settings, nil)
+		if err != nil || !generate {
+			return err
+		}
+		if !settings.Enabled {
+			return aiagents.ErrDisabled
+		}
+		model, err = aiagents.LoadModel(ctx, tx, settings)
+		return err
+	})
+	if err != nil || !generate {
+		return err
+	}
+	result, err := model.Generate(ctx, account, job, page.Discussion)
+	page.Test = &result
+	return err
 }
 
 func (app *web) submitAIAgent(r *http.Request, actor sessionUser, page *aiagents.AdminView, action string) (string, error) {
@@ -222,6 +320,7 @@ func (app *web) submitAIAgent(r *http.Request, actor sessionUser, page *aiagents
 		if err != nil {
 			return "", err
 		}
+		page.Test = &draft
 		if draft.Skip || !validPublishText(draft.Body, postBodyLimit, true) || job.TopicID == 0 && !validPublishText(draft.Title, postTitleLimit, false) {
 			return "", aiagents.ErrSkip
 		}

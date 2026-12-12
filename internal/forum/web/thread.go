@@ -14,6 +14,7 @@ import (
 	"nextbuf/internal/forum/pagination"
 	"nextbuf/internal/forum/topics"
 	"nextbuf/internal/forum/trust"
+	"nextbuf/internal/plugins/aiagents"
 	"nextbuf/internal/plugins/blackhouse"
 )
 
@@ -203,6 +204,13 @@ func (app *web) renderThread(w http.ResponseWriter, r *http.Request, status int,
 		return
 	}
 	nested := presentation.ReplyLayout == "nested"
+	if site.AIAgents.CanReplyAs(actor.ID) && actor.CanReplyTo(topic) {
+		form.Agents, err = aiagents.ReplyChoices(ctx, app.store.pool, topic.NodeID)
+		if err != nil {
+			app.databaseError(w, r, err)
+			return
+		}
+	}
 	if form.Target > 0 && actor.CanReplyTo(topic) {
 		err := app.store.pool.QueryRow(ctx, `SELECT u.display_name, CASE WHEN $4 AND p.floor_root_position IS NOT NULL THEN 0 ELSE p.position END
 			FROM posts p JOIN users u ON u.id = p.author_id WHERE `+replyTargetFilter+` AND NOT `+blackhouse.RestrictedContent,

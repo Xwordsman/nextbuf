@@ -1,0 +1,61 @@
+{{define "ai-admin-test"}}
+{{$a := .AIAgents}}
+{{$base := "/admin/extensions/plugins/ai-agents"}}
+<div class="ai-admin-layout ai-test">
+  <form class="ai-admin-panel" action="{{$base}}?tab=test" method="post">
+    <header class="ai-admin-heading"><h2>试答历史帖</h2><span class="ai-admin-status">仅预览</span></header>
+    <div class="form-field">
+      <label for="ai-test-account">答复账号</label>
+      <select id="ai-test-account" name="agent" required>
+        <option value="">选择已启用账号</option>
+        {{range $a.Accounts}}{{if .Enabled}}<option value="{{.ID}}"{{if eq .ID $a.Job.AgentID}} selected{{end}}>{{.Name}} @{{.Username}} · {{.StyleLabel}}</option>{{end}}{{end}}
+      </select>
+      <a class="settings-help-link" href="{{$base}}?tab=accounts{{if $a.Job.AgentID}}&amp;account={{$a.Job.AgentID}}{{end}}">管理答复账号</a>
+    </div>
+    <div class="ai-admin-fields">
+      <div class="form-field"><label for="ai-test-topic">主题 ID</label><input id="ai-test-topic" name="topic" type="number" min="1" required value="{{if $a.Job.TopicID}}{{$a.Job.TopicID}}{{end}}"></div>
+      <div class="form-field"><label for="ai-test-target">楼层</label><input id="ai-test-target" name="target" type="number" min="1" value="{{if $a.Job.Target}}{{$a.Job.Target}}{{end}}" placeholder="1（主帖）"></div>
+    </div>
+    {{if not $a.Settings.Enabled}}<p class="field-hint">启用插件后可生成试答。</p>{{else if not $a.ModelReady}}<p class="field-hint">生成试答需要<a class="settings-help-link" href="{{$base}}?tab=settings">配置模型</a>。</p>{{end}}
+    <div class="ai-admin-actions">
+      <button class="btn-outline-sm" name="action" value="inspect">{{template "icon-show"}} 查看上下文</button>
+      <button class="button button-primary" name="action" value="test"{{if or (not $a.ModelReady) (not $a.Settings.Enabled)}} disabled{{end}}>{{template "icon-message"}} 生成试答</button>
+    </div>
+  </form>
+  <div class="ai-admin-stack">
+    {{with $a.Test}}
+    <section class="ai-admin-panel">
+      <header class="ai-admin-heading"><h2>试答结果</h2><span class="ai-admin-status" data-status="{{if .Body}}active{{end}}">{{if .Skip}}已跳过{{else if .Body}}可用草稿{{else}}生成失败{{end}}</span></header>
+      {{with .Body}}<div class="ai-answer">{{.}}</div>{{end}}
+      {{template "ai-report" .Report}}
+    </section>
+    {{end}}
+    <section class="ai-admin-panel">
+      <header class="ai-admin-heading"><h2>公开上下文</h2>{{if $a.Discussion.Title}}<a class="settings-help-link" href="{{.Site.Links.TopicPath $a.Job.TopicID}}">查看原帖</a>{{end}}</header>
+      {{with $a.Discussion.Title}}
+      <strong>{{$a.Discussion.Node}} · {{.}}</strong>
+      {{range $a.Discussion.Posts}}
+      <details class="ai-source"{{if eq .Position $a.Discussion.Target}} open{{end}}>
+        <summary>#{{.Position}} {{.Speaker}}{{if .ReplyTo}} · 回复 #{{.ReplyTo}}{{end}}{{if eq .Position $a.Discussion.Target}} · 待答楼层{{end}}</summary>
+        <p>{{.Body}}</p>
+      </details>
+      {{end}}
+      {{range $a.Discussion.References}}<details class="ai-source"><summary>{{template "icon-book"}} {{.Name}}</summary><p>{{.Excerpt}}</p></details>{{end}}
+      {{else}}<p class="ai-admin-empty">尚未选择主题。</p>{{end}}
+    </section>
+  </div>
+</div>
+{{end}}
+
+{{define "ai-report"}}
+{{if .Model}}
+<dl class="ai-report">
+  <div><dt>模型</dt><dd>{{.Model}}</dd></div>
+  {{with .Selection}}<div><dt>任务</dt><dd>{{.}}</dd></div>{{end}}
+  {{with .Reason}}<div><dt>说明</dt><dd>{{.}}</dd></div>{{end}}
+  {{if .Checks}}<div><dt>质量检查</dt><dd>{{range $i,$check := .Checks}}{{if $i}} → {{end}}{{$check}}{{end}}</dd></div>{{end}}
+  {{if or .InputTokens .OutputTokens}}<div><dt>Token</dt><dd>输入 {{.InputTokens}} · 输出 {{.OutputTokens}}</dd></div>{{end}}
+  {{with .ApprovedBy}}<div><dt>确认人</dt><dd>UID {{.}}</dd></div>{{end}}
+</dl>
+{{end}}
+{{end}}
