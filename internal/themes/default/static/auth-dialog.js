@@ -1,4 +1,24 @@
 (() => {
+  const resetForm = document.querySelector('[data-password-reset]');
+  if (resetForm) {
+    const button = resetForm.querySelector('button[type="submit"]');
+    const label = button.textContent;
+    resetForm.addEventListener('submit', event => {
+      if (button.disabled) {
+        event.preventDefault();
+        return;
+      }
+      button.disabled = true;
+      button.textContent = '正在重置…';
+    });
+    function enableReset() {
+      button.disabled = false;
+      button.textContent = label;
+    }
+    window.addEventListener('pageshow', enableReset);
+    window.navigation?.addEventListener('navigateerror', enableReset);
+  }
+
   const dialog = document.querySelector('[data-auth-dialog]');
   if (typeof dialog?.showModal !== 'function') return;
 

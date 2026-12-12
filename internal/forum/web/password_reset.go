@@ -113,7 +113,7 @@ func (s store) countPasswordResetRequest(ctx context.Context, subject string) er
 	RETURNING failures`, subject).Scan(&count)
 }
 
-const passwordResetAccount = `(u.email_verified_at IS NOT NULL OR u.legacy_recovery_email_hash = sha256(convert_to(u.email, 'UTF8')))
+const passwordResetAccount = trustedAccountEmail + `
 	AND u.password_hash IS NOT NULL
 	AND u.account_closed_at IS NULL AND NOT u.is_bot AND (u.suspended_until > statement_timestamp()) IS NOT TRUE
 	AND ($2 OR g.backend)`
@@ -199,7 +199,7 @@ func (app *web) resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	invalidLink := func() {
 		data.PasswordReset.Token = ""
-		data.Form.Errors["form"] = "重置链接无效、已过期或已使用，请重新申请。"
+		data.Form.Errors["form"] = "重置链接无效、已过期或已使用。如果刚刚提交过新密码，请先用新密码登录。"
 		app.render(w, r, http.StatusGone, data)
 	}
 	if !activationToken.MatchString(token) {
@@ -252,6 +252,7 @@ func (app *web) resetPassword(w http.ResponseWriter, r *http.Request) {
 			`DELETE FROM pending_password_resets WHERE user_id = $1`,
 			`DELETE FROM pending_member_emails WHERE user_id = $1`,
 			`DELETE FROM auth_sessions WHERE user_id = $1`,
+			`DELETE FROM auth_attempts USING users u WHERE u.id = $1 AND scope = 'login' AND subject = 'account:' || u.username`,
 		} {
 			if _, err := tx.Exec(ctx, query, id); err != nil {
 				return err
@@ -270,12 +271,12 @@ func (app *web) resetPassword(w http.ResponseWriter, r *http.Request) {
 		app.databaseError(w, r, err)
 		return
 	}
-	app.notifyPasswordReset(r.Context(), site, email, name)
+	go app.notifyPasswordReset(context.WithoutCancel(r.Context()), site, email, name)
 	seeOther(w, r, "/login?reset=1")
 }
 
 func (app *web) notifyPasswordReset(parent context.Context, site siteSettings, email, name string) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 4*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
 	defer cancel()
 	mailer, err := app.activeMailer(ctx)
 	if err == nil && mailer != nil {

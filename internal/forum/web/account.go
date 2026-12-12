@@ -58,6 +58,8 @@ type sessionUser struct {
 var errSuspended = errors.New("account is suspended")
 var errLoginOTPRequired = errors.New("two-step verification code required")
 
+const trustedAccountEmail = `(u.email_verified_at IS NOT NULL OR u.legacy_recovery_email_hash = sha256(convert_to(u.email, 'UTF8')))`
+
 func authDialogRequest(r *http.Request) bool {
 	return r.Header.Get("X-NextBuf-Auth-Dialog") == "1"
 }
@@ -90,6 +92,20 @@ func (u sessionUser) scopedPatrol() []int64 {
 func (u sessionUser) CanEditBody(post topics.Post) bool {
 	return u.ID != 0 && !u.Silenced && (u.IsAdmin || u.Trust == 4 ||
 		(u.ID == post.AuthorID && editWithinLimit(post.CreatedAt, u.EditMinutes)))
+}
+
+// Use the same login attempt counter for both identifiers. Recheck the email
+// under the user row lock in case it changed after this lookup.
+func (s store) loginUsername(ctx context.Context, identifier string) (string, error) {
+	if !strings.Contains(identifier, "@") {
+		return identifier, nil
+	}
+	var username string
+	err := s.pool.QueryRow(ctx, `SELECT u.username FROM users u WHERE u.email = $1 AND `+trustedAccountEmail, identifier).Scan(&username)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return username, err
 }
 
 func (app *web) login(w http.ResponseWriter, r *http.Request) {
@@ -125,10 +141,15 @@ func (app *web) login(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
+	username, err := app.store.loginUsername(ctx, data.Form.Username)
+	if err != nil {
+		app.databaseError(w, r, err)
+		return
+	}
 	token := rand.Text()
 	ip := app.clientIP(r)
 	enrollTOTP := false
-	err := app.store.authenticate(ctx, "login", data.Form.Username, ip, func(tx pgx.Tx, settings securitySettings) error {
+	err = app.store.authenticate(ctx, "login", username, ip, func(tx pgx.Tx, settings securitySettings) error {
 		if settings.Captcha == "all" && site.Security.Captcha != "all" {
 			return errCaptchaChanged
 		}
@@ -138,7 +159,8 @@ func (app *web) login(w http.ResponseWriter, r *http.Request) {
 		err := tx.QueryRow(ctx, `SELECT u.id, u.password_hash, g.backend, COALESCE(u.suspended_until > now(), false)
 			FROM users u JOIN admin_groups g ON g.id = u.admin_group_id
 			WHERE u.username = $1 AND u.password_hash IS NOT NULL AND u.account_closed_at IS NULL AND ($2 OR g.backend)
-			FOR NO KEY UPDATE OF u FOR SHARE OF g`, data.Form.Username, siteOpen).Scan(&userID, &hash, &backend, &suspended)
+			AND (u.username = $3 OR (u.email = $3 AND `+trustedAccountEmail+`))
+			FOR NO KEY UPDATE OF u FOR SHARE OF g`, username, siteOpen, data.Form.Username).Scan(&userID, &hash, &backend, &suspended)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
