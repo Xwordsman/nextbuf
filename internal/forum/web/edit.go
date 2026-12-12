@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +25,8 @@ var (
 type editForm struct {
 	TopicID      int64
 	Title        string
+	TagText      string
+	Tags         []string
 	Body         string
 	Markdown     bool
 	Node         string
@@ -138,6 +141,13 @@ func (app *web) editPostForm(w http.ResponseWriter, r *http.Request, actor sessi
 		if form.Title == "" || !validPublishText(form.Title, postTitleLimit, false) {
 			form.Errors["title"] = "请输入 1 至 160 个字符的标题。"
 		}
+		if !form.MetadataOnly && r.PostForm.Has("tags") {
+			form.TagText = r.PostForm.Get("tags")
+			form.Tags, err = parseTopicTags(form.TagText)
+			if err != nil {
+				form.Errors["tags"] = err.Error()
+			}
+		}
 	}
 	if form.CanMove && r.PostForm.Has("node") {
 		form.Node = r.PostForm.Get("node")
@@ -239,7 +249,8 @@ func (s store) loadEdit(ctx context.Context, topicID int64, actor sessionUser, f
 	reader := actor.topicReader()
 	err := s.pool.QueryRow(ctx, `
 		SELECT CASE WHEN p.position = 1 THEN t.author_id ELSE p.author_id END,
-		       t.title, p.body, p.body_markdown, p.revision, n.slug, p.created_at, n.name, n.is_public, t.author_id, n.id
+		       t.title, p.body, p.body_markdown, p.revision, n.slug, p.created_at, n.name, n.is_public, t.author_id, n.id,
+		       COALESCE(array_to_string(t.tags, ', '), '')
 		FROM topics t JOIN nodes n ON n.id = t.node_id JOIN posts p ON p.topic_id = t.id
 		JOIN users u ON u.id = p.author_id
 		WHERE t.id = $1 AND p.position = $2 AND p.deleted_at IS NULL AND p.destroyed_at IS NULL
@@ -247,7 +258,7 @@ func (s store) loadEdit(ctx context.Context, topicID int64, actor sessionUser, f
 		AND ($3 OR n.is_public AND NOT t.is_hidden AND t.deleted_at IS NULL AND NOT p.is_hidden)
 		AND (NOT $4 OR n.is_public AND t.deleted_at IS NULL AND (NOT t.is_hidden OR $5 OR COALESCE(t.node_id = ANY($6::bigint[]), false)))
 	`, topicID, form.Position, staff && actor.Backend, form.FrontStaff, reader.PatrolAll, reader.PatrolNodes).
-		Scan(&post.AuthorID, &form.Title, &form.Body, &form.Markdown, &form.Revision, &form.Node, &post.CreatedAt, &nodeName, &nodeOpen, &topicAuthorID, &nodeID)
+		Scan(&post.AuthorID, &form.Title, &form.Body, &form.Markdown, &form.Revision, &form.Node, &post.CreatedAt, &nodeName, &nodeOpen, &topicAuthorID, &nodeID, &form.TagText)
 	if err != nil {
 		return err
 	}
@@ -309,10 +320,12 @@ func saveEditTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form edi
 	var useMarkdown bool
 	var revision int
 	var created time.Time
+	var tags []string
 	err = tx.QueryRow(ctx, `
-		SELECT id, author_id, body, body_markdown, revision, created_at FROM posts
-		WHERE topic_id = $1 AND position = $2 AND deleted_at IS NULL AND destroyed_at IS NULL AND ($3 OR NOT is_hidden)
-	`, topic.id, form.Position, staff).Scan(&postID, &authorID, &body, &useMarkdown, &revision, &created)
+		SELECT p.id, p.author_id, p.body, p.body_markdown, p.revision, p.created_at, t.tags
+		FROM posts p JOIN topics t ON t.id = p.topic_id
+		WHERE p.topic_id = $1 AND p.position = $2 AND p.deleted_at IS NULL AND p.destroyed_at IS NULL AND ($3 OR NOT p.is_hidden)
+	`, topic.id, form.Position, staff).Scan(&postID, &authorID, &body, &useMarkdown, &revision, &created, &tags)
 	if err != nil {
 		return err
 	}
@@ -350,14 +363,17 @@ func saveEditTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form edi
 		}
 	}
 	bodyChanged := form.Body != body || form.Markdown != useMarkdown
-	if !bodyChanged && len(form.uploads) == 0 && reviewID == 0 && nodeID == topic.nodeID && (!firstPost || form.Title == topic.title) {
+	if !firstPost || form.MetadataOnly || slices.Equal(form.Tags, tags) {
+		form.Tags = nil
+	}
+	if !bodyChanged && len(form.uploads) == 0 && reviewID == 0 && nodeID == topic.nodeID && form.Tags == nil && (!firstPost || form.Title == topic.title) {
 		return nil
 	}
 	if form.Revision != revision {
 		return errEditConflict
 	}
 	if reviewID == 0 {
-		item := reviewPayload{Title: form.Title, Body: form.Body, Markdown: form.Markdown, Node: form.Node, Position: form.Position,
+		item := reviewPayload{Title: form.Title, Tags: form.Tags, Body: form.Body, Markdown: form.Markdown, Node: form.Node, Position: form.Position,
 			Revision: form.Revision, MetadataOnly: form.MetadataOnly, CanMove: form.CanMove,
 			AdminEdit: form.Admin, FrontStaffEdit: form.FrontStaff, TitleChanged: firstPost && form.Title != topic.title, BodyChanged: bodyChanged}
 		if err := filterSubmission(ctx, tx, settings, "edit", form.Submission, actorID, topicID, &item, form.uploads, actorID); err != nil {
@@ -367,7 +383,7 @@ func saveEditTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form edi
 	}
 	event := "post_edited"
 	if firstPost {
-		if err := updateTopicTitleAndNode(ctx, tx, topic.id, form.Title, nodeID); err != nil {
+		if err := updateTopicMetadata(ctx, tx, topic.id, form.Title, nodeID, form.Tags); err != nil {
 			return err
 		}
 		event = "topic_edited"
@@ -398,7 +414,8 @@ func saveEditTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form edi
 	return nil
 }
 
-func updateTopicTitleAndNode(ctx context.Context, tx pgx.Tx, topicID int64, title string, nodeID int64) error {
-	_, err := tx.Exec(ctx, `UPDATE topics SET title = $2, is_node_pinned = is_node_pinned AND node_id = $3, node_id = $3 WHERE id = $1`, topicID, title, nodeID)
+func updateTopicMetadata(ctx context.Context, tx pgx.Tx, topicID int64, title string, nodeID int64, tags []string) error {
+	_, err := tx.Exec(ctx, `UPDATE topics SET title = $2, is_node_pinned = is_node_pinned AND node_id = $3,
+		node_id = $3, tags = COALESCE($4, tags) WHERE id = $1`, topicID, title, nodeID, tags)
 	return err
 }

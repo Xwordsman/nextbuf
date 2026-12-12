@@ -21,7 +21,7 @@ var errReviewRejected = errors.New("这次提交已被拒绝，请修改内容�
 
 type reviewPayload struct {
 	Title, Body, Node          string
-	Tags                       []string `json:",omitempty"`
+	Tags                       []string `json:",omitzero"` // On edit, nil preserves existing tags and [] clears them.
 	Position, Target, Revision int
 	MetadataOnly, CanMove      bool
 	AdminEdit                  bool
@@ -292,7 +292,7 @@ func (s store) resolveContentReview(ctx context.Context, actor, id int64, action
 			case "reply":
 				_, err = publishReplyTx(ctx, tx, topic, author, replyForm{Body: content.Body, Markdown: content.Markdown, Target: content.Target, Submission: submission, legacyLottery: content.LegacyLottery}, id)
 			case "edit":
-				err = saveEditTx(ctx, tx, topic, author, editForm{Title: content.Title, Body: content.Body, Markdown: content.Markdown, Node: content.Node,
+				err = saveEditTx(ctx, tx, topic, author, editForm{Title: content.Title, Tags: content.Tags, Body: content.Body, Markdown: content.Markdown, Node: content.Node,
 					Position: content.Position, Revision: content.Revision, MetadataOnly: content.MetadataOnly,
 					CanMove: content.CanMove, Admin: content.AdminEdit, FrontStaff: content.FrontStaffEdit}, id)
 			}

@@ -395,13 +395,11 @@
     }).catch(() => {});
   }
 
-  function initializeTopicFields(form) {
-    initializeNodePicker(form);
-    for (const choice of form.querySelectorAll('[data-activity-choice]')) initializeActivityChoice(choice);
-    initializePollOptions(form);
-    initializeLotteryPrizes(form);
+  function initializeTopicTags(form) {
     const input = form.querySelector('#topic-tags');
+    if (!input) return;
     const chips = form.querySelector('[data-tag-chips]');
+    const error = form.querySelector('#topic-tags-error');
     const tags = document.createElement('input');
     tags.type = 'hidden';
     tags.name = 'tags';
@@ -434,25 +432,46 @@
       syncTags();
     }
 
-    function commitTags() {
-      const next = [...new Set([...selected, ...splitTags(input.value)])];
-      if (next.length <= 5 && next.every(tag => [...tag].length <= 24)) {
-        selected.splice(0, selected.length, ...next);
-        input.value = '';
-        renderTags();
+    function commitTags(label) {
+      const next = new Set([...selected, ...splitTags(input.value)]);
+      if (label) next.add(label);
+      if (next.size > 5 || [...next].some(tag => [...tag].length > 24)) {
+        error.textContent = '最多添加 5 个标签，每个标签最多 24 个字符。';
+        error.hidden = false;
+        input.setAttribute('aria-invalid', 'true');
+        return false;
       }
+      selected.splice(0, selected.length, ...next);
+      input.value = '';
+      renderTags();
       input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
     }
 
-    input.addEventListener('input', syncTags);
-    input.addEventListener('change', commitTags);
+    form.addEventListener('markdown-tag', event => {
+      if (!commitTags(event.detail)) event.preventDefault();
+    });
+    input.addEventListener('input', () => {
+      error.hidden = true;
+      input.removeAttribute('aria-invalid');
+      syncTags();
+    });
+    input.addEventListener('change', () => commitTags());
     input.addEventListener('keydown', event => {
       if (event.isComposing || !['Enter', ',', '，'].includes(event.key)) return;
       event.preventDefault();
       commitTags();
     });
     renderTags();
+  }
 
+  function initializeTopicFields(form) {
+    initializeTopicTags(form);
+    if (!form.matches('.new-topic-form')) return;
+    initializeNodePicker(form);
+    for (const choice of form.querySelectorAll('[data-activity-choice]')) initializeActivityChoice(choice);
+    initializePollOptions(form);
+    initializeLotteryPrizes(form);
     const modes = form.querySelector('.topic-modes');
     const enhancementError = form.querySelector('#topic-enhancement-error');
     let lotteryDateTime = form.querySelector('[data-lottery-date-time]');
@@ -484,7 +503,7 @@
     }
   }
 
-  const standaloneForm = document.querySelector('.new-topic-form');
+  const standaloneForm = document.querySelector('.topic-editor form');
   if (standaloneForm) initializeTopicFields(standaloneForm);
 
   const composer = document.querySelector('[data-topic-composer]');
@@ -745,11 +764,9 @@
     content.replaceChildren(fragment.content);
     showStatus('');
     if (!form) return;
+    initializeTopicFields(form);
     if (editing) headingText.textContent = form.dataset.topicEdit;
-    else {
-      initializeTopicFields(form);
-      form.dispatchEvent(new Event('topic-composer-ready', { bubbles: true }));
-    }
+    else form.dispatchEvent(new Event('topic-composer-ready', { bubbles: true }));
     initialValues = formValues(form);
     minimize.hidden = false;
     const editor = form.querySelector('[data-markdown-editor]');

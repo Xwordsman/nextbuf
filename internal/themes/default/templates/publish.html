@@ -63,16 +63,7 @@
           {{end}}
           <p class="field-error" id="topic-node-error" data-topic-error="node"{{if not (index $form.Errors "node")}} hidden{{end}}>{{index $form.Errors "node"}}</p>
         </div>
-        <div class="form-field">
-          <label class="sr-only" for="topic-tags">添加标签</label>
-          <div class="topic-tag-input" data-tag-input>
-            <span class="topic-tag-chips" data-tag-chips hidden></span>
-            <input id="topic-tags" name="tags" type="text" list="topic-tag-suggestions" value="{{$form.TagText}}" autocomplete="off" placeholder="添加标签" aria-describedby="topic-tags-help topic-tags-error"{{if index $form.Errors "tags"}} aria-invalid="true"{{end}}>
-            <span id="topic-tags-help" class="sr-only">最多添加 5 个标签，多个标签用逗号分隔。</span>
-          </div>
-          <datalist id="topic-tag-suggestions">{{range $form.TagSuggestions}}<option value="{{.}}"></option>{{end}}</datalist>
-          <p class="field-error" id="topic-tags-error" data-topic-error="tags"{{if not (index $form.Errors "tags")}} hidden{{end}}>{{index $form.Errors "tags"}}</p>
-        </div>
+        {{template "topic-tags-field" .}}
       </div>
       {{template "post-enhance-modes" .}}
       <div class="form-field">
@@ -155,6 +146,7 @@
       <p class="field-error" id="edit-node-error" data-topic-error="node" role="alert"{{if not (index $form.Errors "node")}} hidden{{end}}>{{index $form.Errors "node"}}</p>
     </div>
     {{end}}
+    {{if and (eq $form.Position 1) (not $form.MetadataOnly)}}{{template "topic-tags-field" .}}{{end}}
     {{if not $form.MetadataOnly}}{{template "post-body-field" .}}{{if not $form.Stale}}{{template "attachments-field" .Site.Uploads}}{{end}}{{end}}
     {{if $form.InComposer}}</div>{{end}}
     <div class="content-actions{{if $form.InComposer}} topic-composer-footer{{end}}">
@@ -185,6 +177,21 @@
   <label for="topic-title">标题</label>
   <input id="topic-title" name="title" value="{{.Title}}" required aria-describedby="topic-title-error"{{if index .Errors "title"}} aria-invalid="true"{{end}}>
   <p class="field-error" id="topic-title-error" data-topic-error="title"{{if not (index .Errors "title")}} hidden{{end}}>{{index .Errors "title"}}</p>
+</div>
+{{end}}
+
+{{define "topic-tags-field"}}
+{{$form := .TopicForm}}
+{{if eq .Kind "edit-post"}}{{$form = .EditForm}}{{end}}
+<div class="form-field">
+  <label class="sr-only" for="topic-tags">添加标签</label>
+  <div class="topic-tag-input" data-tag-input>
+    <span class="topic-tag-chips" data-tag-chips hidden></span>
+    <input id="topic-tags" name="tags" type="text" list="topic-tag-suggestions" value="{{$form.TagText}}" autocomplete="off" placeholder="添加标签" aria-describedby="topic-tags-help topic-tags-error"{{if index $form.Errors "tags"}} aria-invalid="true"{{end}}>
+    <span id="topic-tags-help" class="sr-only">最多添加 5 个标签，多个标签用逗号分隔。</span>
+  </div>
+  <datalist id="topic-tag-suggestions">{{range .TopicForm.TagSuggestions}}<option value="{{.}}"></option>{{end}}</datalist>
+  <p class="field-error" id="topic-tags-error" data-topic-error="tags" role="alert"{{if not (index $form.Errors "tags")}} hidden{{end}}>{{index $form.Errors "tags"}}</p>
 </div>
 {{end}}
 

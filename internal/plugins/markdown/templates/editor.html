@@ -65,7 +65,7 @@
 {{end}}
 
 {{define "markdown-mentions"}}
-<div class="markdown-mentions" popover="manual" data-markdown-mentions="{{markdownMentionsPath}}" data-markdown-tags="{{markdownTagsPath}}"{{if eq .Kind "thread"}} data-mention-topic="{{.Topic.ID}}"{{else if eq .Kind "edit-post"}} data-mention-topic="{{.EditForm.TopicID}}"{{end}}>
+<div class="markdown-mentions" popover="manual" data-markdown-mentions="{{markdownMentionsPath}}" data-markdown-tags="{{markdownTagsPath}}" data-tag-path="{{.Site.Links.TagPath "_TAG_"}}"{{if eq .Kind "thread"}} data-mention-topic="{{.Topic.ID}}"{{else if eq .Kind "edit-post"}} data-mention-topic="{{.EditForm.TopicID}}"{{end}}>
   <div class="markdown-mentions-header">提到某人</div>
   <div class="markdown-mentions-list" role="listbox" aria-label="可提及的用户"></div>
   <p class="markdown-mentions-status" role="status" hidden></p>

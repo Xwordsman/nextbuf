@@ -284,7 +284,7 @@ func (s store) manageThread(ctx context.Context, topicID, actorID int64, form th
 			if err != nil || nodeID == topic.nodeID {
 				return err
 			}
-			if err := updateTopicTitleAndNode(ctx, tx, topicID, topic.title, nodeID); err != nil {
+			if err := updateTopicMetadata(ctx, tx, topicID, topic.title, nodeID, nil); err != nil {
 				return err
 			}
 			return recordForumEvent(ctx, tx, "topic_moved", nodeID, topicID, post.id, actorID)

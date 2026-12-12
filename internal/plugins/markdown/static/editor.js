@@ -460,6 +460,17 @@ function suggestionAtCaret(field, rich) {
   if (match && !inMarkdownCode(field.value.slice(0, startOfLine), line)) return match;
 }
 
+function insideVisibilityBlock(field, rich, offset) {
+  if (rich) return rich.isActive('visibilityBlock');
+  const stack = [];
+  for (const [, closing, name] of field.value.slice(0, offset).matchAll(/\[(\/?)(reply|hide|like|login)\]/gi)) {
+    const kind = name.toLowerCase().replace('hide', 'reply');
+    if (!closing) stack.push(kind);
+    else if (stack.at(-1) === kind) stack.pop();
+  }
+  return stack.length > 0;
+}
+
 function textareaCaretRect(field, offset) {
   const rect = field.getBoundingClientRect();
   const style = getComputedStyle(field);
@@ -490,6 +501,7 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
   const status = popup.querySelector('[role="status"]');
   const mentionTemplate = popup.querySelector('[data-mention-option]');
   const tagTemplate = popup.querySelector('[data-tag-option]');
+  const tagField = field.form.querySelector('[name="tags"]');
   const viewport = window.visualViewport;
   list.id = `markdown-suggestion-list-${++suggestionListNumber}`;
   let control;
@@ -551,7 +563,7 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
       option.dataset.index = index;
       option.id = `${list.id}-${index}`;
       if (tags) {
-        option.querySelector('strong').textContent = `#${item.label}`;
+        option.querySelector('strong').textContent = item.create ? `创建标签 #${item.label}` : `#${item.label}`;
         return option;
       }
       option.querySelector('img').src = item.avatar;
@@ -569,6 +581,17 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
     position();
   }
 
+  function typedTag(match, results) {
+    const label = match.query;
+    const exact = results.find(item => item.label === label);
+    if (exact) return exact;
+    if (!match.canTag || !/[\p{L}\p{N}]/u.test(label)) return;
+    // Use the site's tag route even when Space arrives before the lookup returns.
+    const ref = encodeURIComponent(label).replaceAll('%2B', '+').replace(/\.html$/, '%2Ehtml');
+    const path = popup.dataset.tagPath.replace('_TAG_', ref);
+    return { label, path, create: !tagField.value.split(/[,，]/).some(tag => tag.trim() === label) };
+  }
+
   function update() {
     const rich = getRich();
     const input = rich?.view.dom || field;
@@ -581,6 +604,7 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
     if (token?.from === match.from && token.type === match.type && token.query === match.query) return;
     token = match;
     const tags = match.type === 'tag';
+    match.canTag = tags && tagField && !insideVisibilityBlock(field, rich, match.from);
     heading.textContent = tags ? '选择标签' : '提到某人';
     list.setAttribute('aria-label', tags ? '可选标签' : '可提及的用户');
     control = input;
@@ -616,6 +640,10 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const results = await response.json();
         if (token === match) {
+          if (match.canTag) {
+            const typed = typedTag(match, results);
+            if (typed && !results.includes(typed)) results.push(typed);
+          }
           const empty = tags ? (match.query ? '没有找到匹配的标签' : '暂无可选标签')
             : (match.query ? '没有找到匹配的用户' : '输入用户名或昵称查找其他用户');
           render(results, results.length ? '' : empty);
@@ -644,11 +672,13 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
     insert(mentionToken.test(`${previous}@`) ? '@' : ' @');
   }
 
-  function choose(index) {
-    const item = items[index];
+  function choose(item) {
     if (!token || !item) return;
-    const { type, from, to } = token;
+    const { type, from, to, canTag } = token;
     close();
+    if (canTag && !editor.dispatchEvent(new CustomEvent('markdown-tag', {
+      bubbles: true, cancelable: true, detail: item.label,
+    }))) return false;
     const rich = getRich();
     const nextCharacter = rich ? rich.state.doc.resolve(to).nodeAfter?.text?.[0] : field.value[to];
     const end = nextCharacter === ' ' ? to + 1 : to;
@@ -662,7 +692,7 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
         const label = item.label.replace(/[\\[\]*_~`<&]/g, '\\$&');
         insertTagLink(`[#${label}](${item.path}) `, from, end);
       }
-      return;
+      return true;
     }
     const text = `@${item.username} `;
     if (rich) rich.chain().focus().insertContentAt({ from, to: end }, { type: 'text', text }).run();
@@ -681,6 +711,11 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
   editor.addEventListener('pointerdown', event => {
     if (event.target === control || control?.contains(event.target)) close();
   });
+  editor.addEventListener('beforeinput', event => {
+    if (!token?.canTag || !token.query || event.target !== control || composing || event.isComposing || !event.cancelable) return;
+    if (event.inputType !== 'insertText' || ![' ', '　'].includes(event.data)) return;
+    if (choose(typedTag(token, items))) event.preventDefault();
+  }, true);
   editor.addEventListener('keydown', event => {
     if (!token || event.target !== control || event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {
@@ -693,7 +728,7 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
       select((active + step + items.length) % items.length, true);
     } else if (event.key === 'Enter' && active >= 0) {
       event.preventDefault();
-      choose(active);
+      choose(items[active]);
     } else if (['Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) close();
   }, true);
   popup.addEventListener('mousedown', event => {
@@ -705,7 +740,7 @@ function initializeSuggestions(editor, field, getRich, insert, insertTagLink) {
   });
   list.addEventListener('click', event => {
     const option = event.target.closest('[role="option"]');
-    if (option) choose(Number(option.dataset.index));
+    if (option) choose(items[Number(option.dataset.index)]);
   });
   editor.querySelector('[data-markdown-command="mention"]').hidden = false;
   return { update, close, startMention };
