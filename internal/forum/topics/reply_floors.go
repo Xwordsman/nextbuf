@@ -25,6 +25,10 @@ const authorFloorFilter = `( (` + authorReplyFilter + `) OR EXISTS (
 	SELECT 1 FROM posts child WHERE child.topic_id = p.topic_id AND child.floor_root_position = p.position
 	AND child.author_id = t.author_id AND NOT child.is_hidden AND child.deleted_at IS NULL AND child.destroyed_at IS NULL))`
 
+// Keep a minimal parent for manual follow-ups under a filtered lottery reply.
+const hideLotteryFloorFilter = `(NOT p.lottery_reply OR EXISTS (
+	SELECT 1 FROM posts child WHERE child.topic_id=p.topic_id AND child.floor_root_position=p.position))`
+
 func ThreadReplyRoot(ctx context.Context, pool *pgxpool.Pool, topicID int64, position int) (int, error) {
 	var root int
 	err := pool.QueryRow(ctx, `SELECT COALESCE(floor_root_position, position) FROM posts WHERE topic_id = $1 AND position = $2`, topicID, position).Scan(&root)
@@ -36,6 +40,9 @@ func ReadFloorPage(ctx context.Context, pool *pgxpool.Pool, topic Topic, reader 
 		WHERE p.topic_id = $1 AND (p.position = 1 OR p.floor_number IS NOT NULL)`
 	if view.AuthorOnly {
 		statement += ` AND (p.position = 1 OR ` + authorFloorFilter + `)`
+	}
+	if view.HideLottery {
+		statement += ` AND ` + hideLotteryFloorFilter
 	}
 	if view.Descending {
 		statement += ` AND p.position > 1`
@@ -86,6 +93,8 @@ func ReadFloorPage(ctx context.Context, pool *pgxpool.Pool, topic Topic, reader 
 			if view.AuthorOnly && (post.Username != topic.Username || post.Hidden || post.Deleted || post.Destroyed) {
 				continue
 			}
+		} else if view.HideLottery && post.LotteryReply {
+			post = Post{Position: post.Position, RootFloorNumber: post.RootFloorNumber, ContextOnly: true, LotteryReply: true}
 		} else if view.AuthorOnly && post.Position > 1 && (post.Username != topic.Username || post.Hidden || post.Deleted || post.Destroyed) {
 			post = Post{Position: post.Position, RootFloorNumber: post.RootFloorNumber, ContextOnly: true}
 		}
@@ -165,6 +174,13 @@ func ThreadTimeline(ctx context.Context, pool *pgxpool.Pool, topicID int64, read
 		WHERE p.topic_id = $1 AND ` + readableTopicFilter
 	if nested {
 		query += ` AND (p.position = 1 OR p.floor_number IS NOT NULL)`
+	}
+	if view.HideLottery {
+		if nested {
+			query += ` AND ` + hideLotteryFloorFilter
+		} else {
+			query += ` AND NOT p.lottery_reply`
+		}
 	}
 	if view.AuthorOnly {
 		filter := authorReplyFilter

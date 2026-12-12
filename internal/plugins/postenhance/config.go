@@ -44,21 +44,28 @@ var (
 	ErrLotteryLevel   = errors.New("你的信任等级未达到本次抽奖的参与要求。")
 	ErrLotteryLimits  = errors.New("请检查参与人数和购票张数，最少值须小于或等于最多值。")
 	ErrLotteryTickets = errors.New("购票张数不在本次抽奖允许的范围内。")
+	ErrLotteryChanged = errors.New("购票信息已更新，请刷新页面后重新确认。")
 )
 
 type Settings struct {
-	Poll               bool  `json:"poll"`
-	MaxOptions         int   `json:"max_options"`
-	Bounty             bool  `json:"bounty"`
-	BountyMin          int64 `json:"bounty_min"`
-	BountyMax          int64 `json:"bounty_max"`
-	Lottery            bool  `json:"lottery"`
-	LotteryCost        int64 `json:"lottery_cost"`
-	LotteryTicketPrice int64 `json:"lottery_ticket_price"`
-	Redpacket          bool  `json:"redpacket"`
-	PacketMin          int64 `json:"packet_min"`
-	PacketMax          int64 `json:"packet_max"`
-	PacketCountMax     int   `json:"packet_count_max"`
+	Poll                bool   `json:"poll"`
+	MaxOptions          int    `json:"max_options"`
+	Bounty              bool   `json:"bounty"`
+	BountyMin           int64  `json:"bounty_min"`
+	BountyMax           int64  `json:"bounty_max"`
+	Lottery             bool   `json:"lottery"`
+	LotteryCost         int64  `json:"lottery_cost"`
+	LotteryTicketPrice  int64  `json:"lottery_ticket_price"`
+	LotteryReply        bool   `json:"lottery_reply"`
+	LotteryReplyText    string `json:"lottery_reply_text"`
+	LotteryReplyBump    bool   `json:"lottery_reply_bump"`
+	LotteryReplyRewards bool   `json:"lottery_reply_rewards"`
+	LotteryReplyTrust   bool   `json:"lottery_reply_trust"`
+	LotteryReplyNotify  bool   `json:"lottery_reply_notify"`
+	Redpacket           bool   `json:"redpacket"`
+	PacketMin           int64  `json:"packet_min"`
+	PacketMax           int64  `json:"packet_max"`
+	PacketCountMax      int    `json:"packet_count_max"`
 }
 
 func (s Settings) Available(points bool) bool {
@@ -68,6 +75,7 @@ func (s Settings) Available(points bool) bool {
 func (s Settings) Valid() bool {
 	return s.MaxOptions >= 2 && s.MaxOptions <= 50 && s.BountyMin >= 1 && s.BountyMax >= s.BountyMin && s.BountyMax <= 1000000 &&
 		s.LotteryCost >= 1 && s.LotteryCost <= 1000000 && s.LotteryTicketPrice >= 1 && s.LotteryTicketPrice <= 1000000 &&
+		uniqueText([]string{s.LotteryReplyText}, 120) &&
 		s.PacketMin >= 1 && s.PacketMax >= s.PacketMin && s.PacketMax <= 1000000 && s.PacketCountMax >= 1 && s.PacketCountMax <= 500
 }
 

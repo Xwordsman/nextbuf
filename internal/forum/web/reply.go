@@ -24,20 +24,22 @@ var replySubmissionPattern = regexp.MustCompile(`^[A-Z2-7]{26,64}$`)
 var errReplyTarget = errors.New("reply target is unavailable")
 
 type replyForm struct {
-	Agent         string
-	Agents        []aiagents.ReplyChoice
-	Body          string
-	Markdown      bool
-	Submission    string
-	Errors        map[string]string
-	Target        int
-	TargetName    string
-	TargetFloor   int
-	Retarget      bool
-	uploads       []pendingUpload
-	legacyLottery bool
-	aiJob         int64
-	aiOperator    int64
+	Agent           string
+	Agents          []aiagents.ReplyChoice
+	Body            string
+	Markdown        bool
+	Submission      string
+	Errors          map[string]string
+	Target          int
+	TargetName      string
+	TargetFloor     int
+	Retarget        bool
+	uploads         []pendingUpload
+	legacyLottery   bool
+	purchase        *postenhance.Purchase
+	lotterySettings postenhance.Settings
+	aiJob           int64
+	aiOperator      int64
 }
 
 func newReplySubmission() string {
@@ -348,6 +350,12 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 			}
 			usersToLock = append(usersToLock, targetAuthor)
 		}
+		if form.purchase != nil {
+			pointSettings.Enabled = pointSettings.Enabled && form.lotterySettings.LotteryReplyRewards
+			if pointSettings.Reply.Mode == "charge" {
+				pointSettings.Reply = points.Rule{}
+			}
+		}
 		if !form.legacyLottery && pointSettings.InteractionRewards() && (pointSettings.OwnerAward > 0 || pointSettings.Reply.Mode == "reward" && pointSettings.Reply.Amount > 0 && pointSettings.Reply.Daily > 0) {
 			usersToLock = append(usersToLock, topic.authorID)
 		}
@@ -378,7 +386,7 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 			return err
 		}
 		if reviewID == 0 {
-			item := reviewPayload{Body: form.Body, Markdown: form.Markdown, Target: form.Target, LegacyLottery: form.legacyLottery, AIJob: form.aiJob}
+			item := reviewPayload{Body: form.Body, Markdown: form.Markdown, Target: form.Target, LegacyLottery: form.legacyLottery, Purchase: form.purchase, AIJob: form.aiJob}
 			if err := filterSubmission(ctx, tx, settings, "reply", form.Submission, actorID, topicID, &item, form.uploads, actorID); err != nil {
 				return err
 			}
@@ -386,17 +394,18 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		}
 		var postID int64
 		err = tx.QueryRow(ctx, `
-			INSERT INTO posts (topic_id, author_id, position, body, submission_key, reply_to_position, body_markdown, public_body, created_at)
-			SELECT $1, $2, COALESCE(max(position), 0) + 1, $3, $4, NULLIF($5, 0), $6, $7, clock_timestamp()
+			INSERT INTO posts (topic_id, author_id, position, body, submission_key, reply_to_position, body_markdown, public_body, created_at, lottery_reply, counts_for_trust)
+			SELECT $1, $2, COALESCE(max(position), 0) + 1, $3, $4, NULLIF($5, 0), $6, $7, clock_timestamp(), $8, $9
 			FROM posts WHERE topic_id = $1
 			RETURNING id, position
-		`, topic.id, actorID, form.Body, form.Submission, form.Target, form.Markdown, markdown.PublicProjection(form.Body, form.Markdown)).Scan(&postID, &result.position)
+		`, topic.id, actorID, form.Body, form.Submission, form.Target, form.Markdown, markdown.PublicProjection(form.Body, form.Markdown),
+			form.purchase != nil, form.purchase == nil || form.lotterySettings.LotteryReplyTrust).Scan(&postID, &result.position)
 		if err != nil {
 			return err
 		}
 		result.postID = postID
 		if form.legacyLottery {
-			result.lotteryJoined, err = postenhance.Join(ctx, tx, lottery, actorID, postID, 1, policy.level, pointSettings.Enabled, "")
+			result.lotteryJoined, err = postenhance.Join(ctx, tx, lottery, actorID, postID, policy.level, pointSettings.Enabled, postenhance.Purchase{Tickets: 1}, nil)
 			if err != nil {
 				return err
 			}
@@ -404,12 +413,21 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 				return err
 			}
 		}
+		bump := form.purchase == nil
+		if form.purchase != nil && form.lotterySettings.LotteryReplyBump {
+			bump, err = postenhance.BumpLotteryReply(ctx, tx, topic.id)
+			if err != nil {
+				return err
+			}
+		}
 		if err := tx.QueryRow(ctx, `
 			UPDATE topics SET reply_count = reply_count + 1,
 				last_activity_at = GREATEST(last_activity_at, (SELECT created_at FROM posts WHERE id = $2)),
-				feed_rank_at = CASE WHEN feed_rank_at = '-infinity' THEN feed_rank_at END
+				lottery_rank_held = NOT $3 AND (feed_rank_at IS NULL OR lottery_rank_held),
+				feed_rank_at = CASE WHEN NOT $3 THEN COALESCE(feed_rank_at, last_activity_at)
+					WHEN feed_rank_at = '-infinity' THEN feed_rank_at END
 			WHERE id = $1 RETURNING reply_count
-		`, topic.id, postID).Scan(&result.replyCount); err != nil {
+		`, topic.id, postID, bump).Scan(&result.replyCount); err != nil {
 			return err
 		}
 		if result.replyCount == nodeHotReplyThreshold {
@@ -427,7 +445,7 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		if err := saveContentUploads(ctx, tx, form.uploads, actorID, postID, reviewID); err != nil {
 			return err
 		}
-		if form.aiJob == 0 {
+		if form.aiJob == 0 && form.purchase == nil {
 			result.packet, err = postenhance.OnReply(ctx, tx, topic.id, actorID, postID)
 			if err != nil {
 				return err
@@ -438,11 +456,18 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 				return err
 			}
 		}
-		if err := recordPublishedContent(ctx, tx, "post_created", topic.nodeID, topic.id, postID, actorID, form.aiJob, form.Body, form.Markdown); err != nil {
-			return err
-		}
-		if err := notifyMentions(ctx, tx, postID, actorID, form.Body, form.Markdown, nil); err != nil {
-			return err
+		if form.purchase != nil {
+			err := recordForumEvent(ctx, tx, "post_created", topic.nodeID, topic.id, postID, actorID)
+			if err != nil || !form.lotterySettings.LotteryReplyNotify {
+				return err
+			}
+		} else {
+			if err := recordPublishedContent(ctx, tx, "post_created", topic.nodeID, topic.id, postID, actorID, form.aiJob, form.Body, form.Markdown); err != nil {
+				return err
+			}
+			if err := notifyMentions(ctx, tx, postID, actorID, form.Body, form.Markdown, nil); err != nil {
+				return err
+			}
 		}
 		_, err = tx.Exec(ctx, `
 			INSERT INTO reply_notifications (post_id, recipient_id)

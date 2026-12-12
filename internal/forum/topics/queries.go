@@ -104,6 +104,7 @@ type Post struct {
 	FloorRoot         int
 	RootFloorNumber   int
 	ContextOnly       bool
+	LotteryReply      bool
 	Blocked           bool
 	Likes             int64
 	Liked             bool
@@ -131,6 +132,7 @@ type ReplyQuote struct {
 	Username, Author, Body string
 	Markdown               bool
 	AuthorRestriction      blackhouse.Restriction
+	LotteryReply           bool
 }
 
 type Cursor struct {
@@ -628,7 +630,7 @@ func RecordView(ctx context.Context, pool *pgxpool.Pool, topicID int64) (int64, 
 }
 
 type ReplyView struct {
-	Descending, AuthorOnly bool
+	Descending, AuthorOnly, HideLottery bool
 }
 
 func ReadPosts(ctx context.Context, pool *pgxpool.Pool, topicID int64, position int, before bool, reader Reader, adminPreview, live bool) ([]Post, error) {
@@ -662,7 +664,7 @@ func readPosts(ctx context.Context, pool *pgxpool.Pool, topicID int64, position 
 		       CASE WHEN reply.visible THEN u.display_name ELSE '' END,
 		       CASE WHEN reply.visible THEN u.username ELSE '' END,
 		       p.created_at, p.author_id, p.is_hidden, p.deleted_at IS NOT NULL, p.destroyed_at IS NOT NULL, p.revision,
-		       COALESCE(p.reply_to_position, 0), COALESCE(p.floor_root_position, 0), COALESCE(p.floor_number, 0), false,
+		       COALESCE(p.reply_to_position, 0), COALESCE(p.floor_root_position, 0), COALESCE(p.floor_number, 0), false, p.lottery_reply,
 		       b.blocked_id IS NOT NULL,
 		       votes.likes, votes.liked, votes.dislikes, votes.disliked,
 		       EXISTS (SELECT 1 FROM reply_reactions WHERE post_id = p.id AND kind = 'bookmark' AND user_id = $5),
@@ -705,6 +707,9 @@ func readPosts(ctx context.Context, pool *pgxpool.Pool, topicID int64, position 
 	if view.AuthorOnly && positions == nil {
 		query += ` AND (p.position = 1 OR (` + authorReplyFilter + `))`
 	}
+	if view.HideLottery {
+		query += ` AND NOT p.lottery_reply`
+	}
 	if view.Descending {
 		query += ` AND p.position > 1`
 	}
@@ -730,7 +735,7 @@ func ReadReplyQuotes(ctx context.Context, pool *pgxpool.Pool, topicID int64, rea
 	rows, err := pool.Query(ctx, `
 		SELECT p.position, u.username, u.display_name,
 		       CASE WHEN NOT `+blackhouse.RestrictedContent+` THEN `+PublicPostBody+` ELSE '' END,
-		       NOT `+blackhouse.RestrictedContent+` AND p.body_markdown, `+blackhouse.ContentRestriction+`
+		       NOT `+blackhouse.RestrictedContent+` AND p.body_markdown, `+blackhouse.ContentRestriction+`, p.lottery_reply
 		FROM posts p JOIN users u ON u.id = p.author_id JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
 		WHERE p.topic_id = $1 AND `+readableTopicFilter+` AND p.position = ANY($6::integer[])
 		  AND NOT p.is_hidden AND p.deleted_at IS NULL AND p.destroyed_at IS NULL
@@ -742,14 +747,17 @@ func ReadReplyQuotes(ctx context.Context, pool *pgxpool.Pool, topicID int64, rea
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ReplyQuote])
 }
 
-func NewReplies(ctx context.Context, pool *pgxpool.Pool, topicID int64, after int, reader Reader, authorOnly bool) (count, first int, err error) {
+func NewReplies(ctx context.Context, pool *pgxpool.Pool, topicID int64, after int, reader Reader, view ReplyView) (count, first int, err error) {
 	query := `SELECT count(*), COALESCE(min(position), 0) FROM (
 		SELECT p.position FROM posts p JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
 		WHERE p.topic_id = $1 AND p.position > GREATEST(1, $6::bigint) AND ` + readableTopicFilter + `
 		AND (NOT p.is_hidden OR ` + PatrolFilter + `) AND (p.deleted_at IS NULL OR $4) AND p.destroyed_at IS NULL
 		AND NOT EXISTS (SELECT 1 FROM user_blocks WHERE user_id = $5 AND blocked_id = p.author_id)`
-	if authorOnly {
+	if view.AuthorOnly {
 		query += ` AND ` + authorReplyFilter
+	}
+	if view.HideLottery {
+		query += ` AND NOT p.lottery_reply`
 	}
 	err = pool.QueryRow(ctx, query+` ORDER BY p.position LIMIT 100) recent`, topicID, reader.PatrolAll, reader.PatrolNodes, reader.Admin, reader.ID, after).Scan(&count, &first)
 	return

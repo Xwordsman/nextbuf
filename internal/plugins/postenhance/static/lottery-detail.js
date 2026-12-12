@@ -121,7 +121,7 @@ function initLottery(lottery) {
         body,
         redirect: 'error',
       });
-      if (response.status === 409 && response.headers.get('Content-Type')?.startsWith('text/plain')) {
+      if ([409, 429].includes(response.status) && response.headers.get('Content-Type')?.startsWith('text/plain')) {
         showError((await response.text()).trim());
         return;
       }
@@ -157,6 +157,10 @@ function initLottery(lottery) {
       }
 
       for (const balance of document.querySelectorAll('[data-point-balance]')) balance.textContent = next.dataset.lotteryBalance;
+      next.dispatchEvent(new CustomEvent('thread-lottery-purchased', { bubbles: true, detail: {
+        position: Number(response.headers.get('X-Lottery-Reply')),
+        count: response.headers.get('X-Thread-Reply-Count'),
+      } }));
       document.querySelector('[data-activity-toast]')?.remove();
       document.body.append(toast);
       toast.dispatchEvent(new Event('activity-toast', { bubbles: true }));

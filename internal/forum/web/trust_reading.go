@@ -94,23 +94,25 @@ func (s store) recordReading(ctx context.Context, userID, topicID int64, positio
 		}
 		now := time.Now().UTC()
 		var inserted int
-		var validTimePosition bool
+		var validTimePosition, countsForTrust bool
 		if err := tx.QueryRow(ctx, `WITH visible AS (
-			SELECT p.id, p.position FROM posts p JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
+			SELECT p.id, p.position, p.counts_for_trust FROM posts p JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
 			WHERE p.topic_id = $2 AND (p.position = ANY($3) OR p.position = $5) AND `+topics.PublicFilter+` AND NOT p.is_hidden
 			AND (p.position = 1 OR NOT EXISTS (SELECT 1 FROM user_blocks WHERE user_id = $1 AND blocked_id = p.author_id))
 		), read_posts AS (
 			INSERT INTO trust_post_reads (user_id, post_id, first_read_at)
 			SELECT $1, id, $4 FROM visible WHERE position = ANY($3) ORDER BY id ON CONFLICT DO NOTHING RETURNING post_id
 		) SELECT ARRAY(SELECT position FROM visible WHERE position = ANY($3) ORDER BY position),
-			(SELECT count(*) FROM read_posts), EXISTS (SELECT 1 FROM visible WHERE position = $5)`,
-			userID, topicID, positions, now, visiblePost).Scan(&confirmed, &inserted, &validTimePosition); err != nil {
+			(SELECT count(*) FROM read_posts r JOIN visible v ON v.id=r.post_id WHERE v.counts_for_trust),
+			EXISTS (SELECT 1 FROM visible WHERE position = $5),
+			EXISTS (SELECT 1 FROM visible WHERE position = $5 AND counts_for_trust)`,
+			userID, topicID, positions, now, visiblePost).Scan(&confirmed, &inserted, &validTimePosition, &countsForTrust); err != nil {
 			return err
 		}
 		if len(confirmed) == 0 && !validTimePosition {
 			return pgx.ErrNoRows
 		}
-		if visiblePost != 0 && !validTimePosition {
+		if visiblePost != 0 && !countsForTrust {
 			seconds = 0
 		}
 		if seconds > 0 {

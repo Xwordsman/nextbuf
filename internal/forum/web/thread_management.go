@@ -43,7 +43,7 @@ func (app *web) loadThreadManagement(r *http.Request, topic topics.Topic, actor 
 	}
 	data.Highlight = topicHighlightSettings(topic.HighlightColor, topic.HighlightBold)
 	var eligible, showOnHome bool
-	err := app.store.pool.QueryRow(r.Context(), `SELECT t.is_pinned, t.feed_rank_at IS NOT NULL,
+	err := app.store.pool.QueryRow(r.Context(), `SELECT t.is_pinned, t.feed_rank_at IS NOT NULL AND NOT t.lottery_rank_held,
 		u.id <> $2 AND NOT u.is_admin AND NOT u.is_bot AND u.account_closed_at IS NULL,
 		COALESCE(u.silenced_until > now(), false), t.home_announced_at IS NOT NULL, n.show_on_home
 		FROM topics t JOIN users u ON u.id = t.author_id JOIN nodes n ON n.id = t.node_id WHERE t.id = $1`, topic.ID, actor.ID).

@@ -196,7 +196,7 @@ func windowCounts(ctx context.Context, tx pgx.Tx, since time.Time) (int, int, er
 		(SELECT count(*) FROM topics t JOIN nodes n ON n.id = t.node_id
 		 WHERE `+topics.PublicFilter+` AND t.created_at > $1),
 		(SELECT count(*) FROM posts p JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
-		 WHERE `+topics.PublicFilter+` AND NOT p.is_hidden AND p.created_at > $1)`, since).Scan(&windowTopics, &windowPosts)
+		 WHERE `+topics.PublicFilter+` AND NOT p.is_hidden AND p.counts_for_trust AND p.created_at > $1)`, since).Scan(&windowTopics, &windowPosts)
 	return windowTopics, windowPosts, err
 }
 
@@ -212,11 +212,11 @@ func lifetimeTrustStats(ctx context.Context, tx pgx.Tx, id int64, engagement boo
 	}
 	err = tx.QueryRow(ctx, `SELECT
 		(SELECT count(DISTINCT p.topic_id) FROM posts p JOIN topics t ON t.id = p.topic_id
-		 WHERE p.author_id = $1 AND p.position > 1 AND t.deleted_at IS NULL AND t.author_id <> $1),
+		 WHERE p.author_id = $1 AND p.position > 1 AND p.counts_for_trust AND t.deleted_at IS NULL AND t.author_id <> $1),
 		(SELECT count(*) FROM reply_reactions l JOIN posts p ON p.id = l.post_id JOIN topics t ON t.id = p.topic_id
-		 WHERE l.user_id = $1 AND l.kind = 'like' AND t.deleted_at IS NULL),
+		 WHERE l.user_id = $1 AND l.kind = 'like' AND p.counts_for_trust AND t.deleted_at IS NULL),
 		(SELECT count(*) FROM posts p JOIN reply_reactions l ON l.post_id = p.id AND l.kind = 'like'
-		 JOIN topics t ON t.id = p.topic_id WHERE p.author_id = $1 AND t.deleted_at IS NULL)`, id).
+		 JOIN topics t ON t.id = p.topic_id WHERE p.author_id = $1 AND p.counts_for_trust AND t.deleted_at IS NULL)`, id).
 		Scan(&stats.replies, &stats.likesGiven, &stats.likesGot)
 	return stats, err
 }
@@ -234,16 +234,16 @@ func windowTrustStats(ctx context.Context, tx pgx.Tx, id int64, since time.Time)
 		 AND day > ($2::timestamptz AT TIME ZONE 'UTC')::date),
 		(SELECT count(*) FROM trust_visit_days WHERE user_id = $1 AND day > ($2::timestamptz AT TIME ZONE 'UTC')::date AND posts_read > 0),
 		(SELECT count(DISTINCT p.topic_id) FROM posts p JOIN topics t ON t.id = p.topic_id
-		 WHERE p.author_id = $1 AND p.position > 1 AND t.deleted_at IS NULL AND t.author_id <> $1 AND p.created_at > $2),
+		 WHERE p.author_id = $1 AND p.position > 1 AND p.counts_for_trust AND t.deleted_at IS NULL AND t.author_id <> $1 AND p.created_at > $2),
 		(SELECT count(*) FROM reply_reactions l JOIN posts p ON p.id = l.post_id JOIN topics t ON t.id = p.topic_id
-		 WHERE l.user_id = $1 AND l.kind = 'like' AND t.deleted_at IS NULL AND l.created_at > $2),
+		 WHERE l.user_id = $1 AND l.kind = 'like' AND p.counts_for_trust AND t.deleted_at IS NULL AND l.created_at > $2),
 		received.total, received.users, received.days, flags.posts, flags.reporters,
 		EXISTS (SELECT 1 FROM member_penalties WHERE user_id = $1 AND revoked_at IS NULL
 		 AND (ends_at > now() OR created_at > now() - interval '6 months'))
 		FROM (SELECT count(*) AS total, count(DISTINCT l.user_id) AS users,
 			count(DISTINCT (l.created_at AT TIME ZONE 'UTC')::date) AS days
 			FROM posts p JOIN topics t ON t.id = p.topic_id JOIN reply_reactions l ON l.post_id = p.id AND l.kind = 'like'
-			WHERE p.author_id = $1 AND t.deleted_at IS NULL AND l.created_at > $2) received
+			WHERE p.author_id = $1 AND p.counts_for_trust AND t.deleted_at IS NULL AND l.created_at > $2) received
 		CROSS JOIN (SELECT count(DISTINCT r.post_id) AS posts, count(DISTINCT r.reporter_id) AS reporters
 			FROM posts p JOIN topics t ON t.id = p.topic_id JOIN post_reports r ON r.post_id = p.id
 			WHERE p.author_id = $1 AND t.deleted_at IS NULL AND r.resolution IN ('confirmed', 'hidden') AND p.created_at > $2

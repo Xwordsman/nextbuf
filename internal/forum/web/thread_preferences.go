@@ -36,6 +36,7 @@ type threadPresentation struct {
 	AscendingURL           string
 	DescendingURL          string
 	ToggleAuthorURL        string
+	ToggleLotteryURL       string
 	Level                  topicNotificationLevel
 	Levels                 []topicNotificationLevel
 }
@@ -59,7 +60,7 @@ func replyPresentation(r *http.Request) threadPresentation {
 	return threadPresentation{
 		Reading:    params.Get("reading") == "1",
 		LegacyFlat: params.Get("view") == "flat",
-		ReplyView:  topics.ReplyView{Descending: params.Get("order") == "desc", AuthorOnly: params.Get("author") == "op"},
+		ReplyView:  topics.ReplyView{Descending: params.Get("order") == "desc", AuthorOnly: params.Get("author") == "op", HideLottery: params.Get("hide-lottery") == "1"},
 	}
 }
 
@@ -85,6 +86,9 @@ func (t threadPresentation) viewQuery(params url.Values) url.Values {
 	}
 	if t.ReplyView.AuthorOnly {
 		params.Set("author", "op")
+	}
+	if t.ReplyView.HideLottery {
+		params.Set("hide-lottery", "1")
 	}
 	if t.LegacyFlat {
 		params.Set("view", "flat")
@@ -142,6 +146,9 @@ func (s store) threadPresentation(ctx context.Context, r *http.Request, topicID,
 	data.AscendingURL = asc.ViewURL(path, "thread-replies", nil)
 	data.DescendingURL = desc.ViewURL(path, "thread-replies", nil)
 	data.ToggleAuthorURL = author.ViewURL(path, "thread-replies", nil)
+	lottery := data
+	lottery.ReplyView.HideLottery = !data.ReplyView.HideLottery
+	data.ToggleLotteryURL = lottery.ViewURL(path, "thread-replies", nil)
 	if data.ReplyView.AuthorOnly {
 		count, err := topics.CountAuthorReplies(ctx, s.pool, topicID)
 		if err != nil {

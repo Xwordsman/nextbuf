@@ -3011,6 +3011,10 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .thread-reply-view .view-btn { width: auto; white-space: nowrap; }
 .thread-reply-view-status { flex-basis: 100%; margin: 0; color: var(--text-muted); font-size: 13px; }
 .thread-reply-view-status:empty { display: none; }
+@media (max-width: 560px) {
+  .thread-reply-filters:has(.thread-reply-lottery) { column-gap: 4px; }
+  .thread-reply-filters:has(.thread-reply-lottery) a { padding-inline: 4px; }
+}
 
 .thread-reply {
   display: grid;

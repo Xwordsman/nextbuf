@@ -25,8 +25,9 @@ type reviewPayload struct {
 	Position, Target, Revision int
 	MetadataOnly, CanMove      bool
 	AdminEdit                  bool
-	FrontStaffEdit             bool `json:",omitempty"`
-	LegacyLottery              bool `json:",omitempty"`
+	FrontStaffEdit             bool                  `json:",omitempty"`
+	LegacyLottery              bool                  `json:",omitempty"`
+	Purchase                   *postenhance.Purchase `json:",omitempty"`
 	Markdown                   bool
 	TitleChanged, BodyChanged  bool
 	Activity                   postenhance.Config `json:",omitzero"`
@@ -183,7 +184,7 @@ func (app *web) adminContentReviews(w http.ResponseWriter, r *http.Request, acto
 		case errors.Is(err, errAgentPermission), errors.Is(err, aiagents.ErrDisabled), errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob), errors.Is(err, aiagents.ErrTarget), errors.Is(err, aiagents.ErrSkip),
 			errors.Is(err, postenhance.ErrDisabled), errors.Is(err, postenhance.ErrLotteryLimits), errors.Is(err, postenhance.ErrLotteryTime),
 			errors.Is(err, postenhance.ErrClosed), errors.Is(err, postenhance.ErrFull), errors.Is(err, postenhance.ErrDenied),
-			errors.Is(err, postenhance.ErrLotteryLevel), errors.Is(err, postenhance.ErrLotteryTickets):
+			errors.Is(err, postenhance.ErrLotteryLevel), errors.Is(err, postenhance.ErrLotteryTickets), errors.Is(err, postenhance.ErrLotteryChanged), errors.Is(err, postenhance.ErrReply):
 			status, data.Review.Error = http.StatusConflict, err.Error()
 		case errors.Is(err, errEditConflict), errors.Is(err, errReplyTarget), errors.Is(err, errNodeUnavailable),
 			errors.Is(err, pgx.ErrNoRows), errors.Is(err, errTopicLocked), errors.Is(err, points.ErrInsufficient),
@@ -290,7 +291,11 @@ func (s store) resolveContentReview(ctx context.Context, actor, id int64, action
 			case "topic":
 				_, err = publishTopicTx(ctx, tx, author, topicForm{Title: content.Title, Body: content.Body, Markdown: content.Markdown, Node: content.Node, Tags: content.Tags, Submission: submission, Activity: content.Activity}, id)
 			case "reply":
-				_, err = publishReplyTx(ctx, tx, topic, author, replyForm{Body: content.Body, Markdown: content.Markdown, Target: content.Target, Submission: submission, legacyLottery: content.LegacyLottery}, id)
+				if content.Purchase != nil {
+					_, _, err = buyLotteryTx(ctx, tx, topic, author, *content.Purchase, content.Body, id)
+				} else {
+					_, err = publishReplyTx(ctx, tx, topic, author, replyForm{Body: content.Body, Markdown: content.Markdown, Target: content.Target, Submission: submission, legacyLottery: content.LegacyLottery}, id)
+				}
 			case "edit":
 				err = saveEditTx(ctx, tx, topic, author, editForm{Title: content.Title, Tags: content.Tags, Body: content.Body, Markdown: content.Markdown, Node: content.Node,
 					Position: content.Position, Revision: content.Revision, MetadataOnly: content.MetadataOnly,

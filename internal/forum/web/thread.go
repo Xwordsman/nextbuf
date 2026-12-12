@@ -57,7 +57,7 @@ func (app *web) thread(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		presentation := replyPresentation(r)
-		count, first, err := topics.NewReplies(ctx, app.store.pool, topicID, loc.Cursor, actor.topicReader(), presentation.ReplyView.AuthorOnly)
+		count, first, err := topics.NewReplies(ctx, app.store.pool, topicID, loc.Cursor, actor.topicReader(), presentation.ReplyView)
 		if err != nil {
 			app.databaseError(w, r, err)
 			return

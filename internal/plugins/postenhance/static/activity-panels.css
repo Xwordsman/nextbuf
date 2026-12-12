@@ -497,6 +497,8 @@ html:has(.lottery-participant-dialog[open]) { overflow: hidden; }
 .lottery-entry-link { text-decoration: underline; text-underline-offset: 2px; }
 .lottery-purchase { display: grid; width: 100%; gap: 8px; }
 .lottery-purchase-note { color: var(--text-secondary); font-size: 0.875rem; }
+.lottery-reply-note { color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.lottery-reply-badge { color: var(--accent-ink); background: var(--bg-subtle); border-radius: 4px; padding: 2px 6px; font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .lottery-purchase [data-lottery-insufficient] { color: var(--danger); font-size: 0.875rem; }
 .lottery-stepper, .lottery-quick-quantity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .lottery-stepper { gap: 0; border: 1px solid var(--border-strong); border-radius: 999px; }

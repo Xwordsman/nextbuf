@@ -243,7 +243,18 @@ func (app *web) postEnhanceAction(w http.ResponseWriter, r *http.Request, actor 
 	path := currentSite(r).Links.TopicPath(topicID)
 	var succeeded bool
 	tickets := 1
+	var replyPosition int
 	err := app.store.writeContent(ctx, nil, func(tx pgx.Tx) error {
+		if action == "buy" {
+			var err error
+			tickets, err = strconv.Atoi(r.PostForm.Get("tickets"))
+			purchase := postenhance.Purchase{Key: r.PostForm.Get("purchase_key"), Tickets: tickets, Reply: r.PostForm.Get("lottery_reply")}
+			if err != nil || inlinePurchase && purchase.Key == "" {
+				return postenhance.ErrInvalid
+			}
+			succeeded, replyPosition, err = buyLotteryTx(ctx, tx, topicID, actor.ID, purchase, "", 0)
+			return err
+		}
 		_, pointsEnabled, err := postenhance.LoadForWrite(ctx, tx)
 		if err != nil {
 			return err
@@ -330,26 +341,14 @@ func (app *web) postEnhanceAction(w http.ResponseWriter, r *http.Request, actor 
 			}
 			changed, err = postenhance.Adopt(ctx, tx, a, recipientID, replyID, position)
 			event = "bounty_awarded"
-		case "join", "buy":
-			if (action == "buy") != a.Config.PaidLottery() {
+		case "join":
+			if a.Config.PaidLottery() {
 				return postenhance.ErrInvalid
 			}
 			if a.Config.Kind == postenhance.Lottery && a.Config.LegacyReply != "" {
 				result, err := publishReplyTx(ctx, tx, topicID, actor.ID, replyForm{legacyLottery: true}, 0)
 				succeeded = err == nil && result.lotteryJoined
 				return err
-			}
-			var purchaseKey string
-			if action == "buy" {
-				var parseErr error
-				tickets, parseErr = strconv.Atoi(r.PostForm.Get("tickets"))
-				if parseErr != nil {
-					return postenhance.ErrInvalid
-				}
-				purchaseKey = r.PostForm.Get("purchase_key")
-				if inlinePurchase && purchaseKey == "" {
-					return postenhance.ErrInvalid
-				}
 			}
 			if a.Config.Kind == postenhance.Lottery && a.Config.Entry == "reply" {
 				err := tx.QueryRow(ctx, `SELECT id FROM posts WHERE topic_id=$1 AND author_id=$2 AND position>1 AND NOT is_hidden
@@ -361,7 +360,7 @@ func (app *web) postEnhanceAction(w http.ResponseWriter, r *http.Request, actor 
 					return err
 				}
 			}
-			changed, err = postenhance.Join(ctx, tx, a, actor.ID, replyID, tickets, policy.level, pointsEnabled, purchaseKey)
+			changed, err = postenhance.Join(ctx, tx, a, actor.ID, replyID, policy.level, pointsEnabled, postenhance.Purchase{Tickets: 1}, nil)
 			if err != nil {
 				return err
 			}
@@ -392,17 +391,30 @@ func (app *web) postEnhanceAction(w http.ResponseWriter, r *http.Request, actor 
 		return
 	}
 	if errors.Is(err, errContentQueued) {
+		if action == "buy" {
+			if inlinePurchase {
+				app.renderLotteryPurchase(w, r, topicID, "已提交审核，审核通过后才会扣款并参加抽奖。")
+			} else {
+				seeOther(w, r, path+"#post-enhancement")
+			}
+			return
+		}
 		app.contentQueued(w, r, actor)
 		return
 	}
 	if err != nil {
 		var rate *trustRateError
 		if errors.As(err, &rate) {
+			if inlinePurchase {
+				http.Error(w, rate.Error(), http.StatusTooManyRequests)
+				return
+			}
 			app.render(w, r, http.StatusTooManyRequests, view{Kind: "enhancement-error", Title: "帖子活动", User: actor, NoIndex: true,
 				Topic: topics.Topic{ID: topicID}, Enhancement: postEnhanceView{Error: rate.Error()}})
 			return
 		}
-		if errors.Is(err, postenhance.ErrInvalid) || errors.Is(err, postenhance.ErrClosed) || errors.Is(err, postenhance.ErrReply) || errors.Is(err, postenhance.ErrFull) || errors.Is(err, postenhance.ErrLotteryLevel) || errors.Is(err, postenhance.ErrLotteryTickets) || errors.Is(err, points.ErrInsufficient) || errors.Is(err, errSensitiveContent) || errors.Is(err, errInvalidFilteredContent) || errors.Is(err, errReviewRejected) {
+		var length *postBodyLengthError
+		if errors.Is(err, postenhance.ErrLotteryChanged) || errors.As(err, &length) || errors.Is(err, postenhance.ErrInvalid) || errors.Is(err, postenhance.ErrClosed) || errors.Is(err, postenhance.ErrReply) || errors.Is(err, postenhance.ErrFull) || errors.Is(err, postenhance.ErrLotteryLevel) || errors.Is(err, postenhance.ErrLotteryTickets) || errors.Is(err, points.ErrInsufficient) || errors.Is(err, errSensitiveContent) || errors.Is(err, errInvalidFilteredContent) || errors.Is(err, errReviewRejected) {
 			if inlinePurchase {
 				http.Error(w, err.Error(), http.StatusConflict)
 			} else {
@@ -419,6 +431,9 @@ func (app *web) postEnhanceAction(w http.ResponseWriter, r *http.Request, actor 
 		if succeeded {
 			message = lotteryPurchaseMessage(tickets)
 		}
+		if replyPosition > 1 {
+			w.Header().Set("X-Lottery-Reply", strconv.Itoa(replyPosition))
+		}
 		app.renderLotteryPurchase(w, r, topicID, message)
 		return
 	}
@@ -429,6 +444,88 @@ func (app *web) postEnhanceAction(w http.ResponseWriter, r *http.Request, actor 
 		path += "#post-enhancement"
 	}
 	seeOther(w, r, path)
+}
+
+func buyLotteryTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, purchase postenhance.Purchase, reviewedBody string, reviewID int64) (bool, int, error) {
+	settings, pointsEnabled, err := postenhance.LoadForWrite(ctx, tx)
+	if err != nil {
+		return false, 0, err
+	}
+	topic, err := lockTopic(ctx, tx, topicID)
+	if err != nil {
+		return false, 0, err
+	}
+	if topic.hidden || topic.locked {
+		return false, 0, errTrustPermission
+	}
+	a, err := postenhance.Lock(ctx, tx, topicID)
+	if err != nil {
+		return false, 0, err
+	}
+	if !a.Config.PaidLottery() {
+		return false, 0, postenhance.ErrInvalid
+	}
+	if settings.LotteryReplyRewards {
+		if err := points.LockUsers(ctx, tx, actorID, topic.authorID); err != nil {
+			return false, 0, err
+		}
+	}
+	policy, err := lockTrustPolicy(ctx, tx, actorID)
+	if err != nil {
+		return false, 0, err
+	}
+	var denied, pending bool
+	err = tx.QueryRow(ctx, `SELECT (SELECT is_bot FROM users WHERE id=$1) OR EXISTS (
+		SELECT 1 FROM user_blocks WHERE (user_id,blocked_id) IN (($1,$2),($2,$1))),
+		EXISTS (SELECT 1 FROM content_reviews WHERE author_id=$1 AND topic_id=$3 AND resolved_at IS NULL AND payload ? 'Purchase')`,
+		actorID, a.OwnerID, topicID).Scan(&denied, &pending)
+	if err != nil {
+		return false, 0, err
+	}
+	if denied || policy.suspended || policy.silenced {
+		return false, 0, errTrustPermission
+	}
+	if pending && reviewID == 0 {
+		return false, 0, errContentQueued
+	}
+	var replyID int64
+	if a.Config.Entry == "reply" {
+		err = tx.QueryRow(ctx, `SELECT id FROM posts WHERE topic_id=$1 AND author_id=$2 AND position>1 AND NOT is_hidden
+			AND deleted_at IS NULL AND destroyed_at IS NULL ORDER BY position LIMIT 1`, topicID, actorID).Scan(&replyID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, 0, postenhance.ErrReply
+		}
+		if err != nil {
+			return false, 0, err
+		}
+	}
+	var position int
+	submission := "lottery-buy-" + strconv.FormatInt(topicID, 10) + "-" + purchase.Key
+	changed, err := postenhance.Join(ctx, tx, a, actorID, replyID, policy.level, pointsEnabled, purchase, func() (int64, error) {
+		if reviewID == 0 {
+			if !settings.LotteryReply && purchase.Reply == "" {
+				return replyID, nil
+			}
+			if !settings.LotteryReply || purchase.Key == "" || purchase.Reply != settings.LotteryReplyText {
+				return 0, postenhance.ErrLotteryChanged
+			}
+			reviewedBody = settings.LotteryReplyText
+		}
+		form := replyForm{Body: reviewedBody, purchase: &purchase, lotterySettings: settings, Submission: submission}
+		result, err := publishReplyTx(ctx, tx, topicID, actorID, form, reviewID)
+		replyID, position = result.postID, result.position
+		return replyID, err
+	})
+	if !changed && err == nil && purchase.Reply != "" {
+		// Recover the original floor if the buyer missed the first response.
+		err = tx.QueryRow(ctx, `SELECT COALESCE(max(position),0) FROM posts WHERE topic_id=$1 AND author_id=$2
+			AND lottery_reply AND submission_key=$3 AND NOT is_hidden AND deleted_at IS NULL AND destroyed_at IS NULL`,
+			topicID, actorID, submission).Scan(&position)
+	}
+	if err != nil || !changed {
+		return false, position, err
+	}
+	return true, position, recordForumEvent(ctx, tx, "lottery_joined", topic.nodeID, topicID, replyID, actorID)
 }
 
 func (app *web) renderLotteryPurchase(w http.ResponseWriter, r *http.Request, topicID int64, message string) {
@@ -456,6 +553,7 @@ func (app *web) renderLotteryPurchase(w http.ResponseWriter, r *http.Request, to
 		return
 	}
 	enhancement.Success = message
+	w.Header().Set("X-Thread-Reply-Count", strconv.Itoa(topic.ReplyCount))
 	renderPage(w, r, http.StatusOK, "lottery-purchase-result", view{Site: currentSite(r), Topic: topic, User: actor, Enhancement: enhancement})
 }
 
@@ -515,13 +613,22 @@ func (app *web) adminPostEnhance(w http.ResponseWriter, r *http.Request, actor s
 		form.Settings = postenhance.Settings{Poll: fields.Has("poll"), MaxOptions: int(number("max_options")),
 			Bounty: fields.Has("bounty"), BountyMin: number("bounty_min"), BountyMax: number("bounty_max"),
 			Lottery: fields.Has("lottery"), LotteryCost: number("lottery_cost"), LotteryTicketPrice: number("lottery_ticket_price"),
+			LotteryReply: fields.Has("lottery_reply"), LotteryReplyText: strings.TrimSpace(fields.Get("lottery_reply_text")),
+			LotteryReplyBump: fields.Has("lottery_reply_bump"), LotteryReplyRewards: fields.Has("lottery_reply_rewards"),
+			LotteryReplyTrust: fields.Has("lottery_reply_trust"), LotteryReplyNotify: fields.Has("lottery_reply_notify"),
 			Redpacket: fields.Has("redpacket"), PacketMin: number("packet_min"), PacketMax: number("packet_max"), PacketCountMax: int(number("packet_count_max"))}
-		err := postenhance.Save(r.Context(), app.store.pool, form.Settings)
+		var err error
+		if minimum := currentSite(r).Posting.ReplyMinLength; form.Settings.LotteryReply && nonWhitespaceLength(form.Settings.LotteryReplyText) < minimum {
+			err = &postBodyLengthError{min: minimum}
+		} else {
+			err = postenhance.Save(r.Context(), app.store.pool, form.Settings)
+		}
 		if err == nil {
 			seeOther(w, r, adminPostEnhancePath+"?saved=1")
 			return
 		}
-		if !errors.Is(err, postenhance.ErrInvalid) {
+		var length *postBodyLengthError
+		if !errors.Is(err, postenhance.ErrInvalid) && !errors.As(err, &length) {
 			app.databaseError(w, r, err)
 			return
 		}

@@ -155,6 +155,7 @@
     <h2>{{if eq .Kind "topic"}}新主题{{else if eq .Kind "reply"}}新回复{{else}}帖子编辑{{end}} · {{.Author}}{{if $review.ID}} · #{{.ID}}{{end}}</h2>
     {{if .TopicID}}<p class="field-hint"><a class="point-settings-link" href="{{$.Site.Links.TopicPath .TopicID}}">查看原主题</a>{{if .Content.Position}} · 第 {{.Content.Position}} 楼{{end}}</p>{{end}}
     {{with .Content.Title}}<p><strong>{{.}}</strong></p>{{end}}
+    {{with .Content.Purchase}}<p class="field-hint">抽奖自动回复 · 通过后将为该会员购买 {{.Tickets}} 张奖券并扣除票款。</p>{{end}}
     {{with .Content.Body}}<div class="post-body{{if $item.Content.Markdown}} markdown-body{{end}}">{{renderPostBody . $item.Content.Markdown}}</div>{{end}}
     {{if .Attachments}}
     <ul>{{range .Attachments}}<li><a class="point-settings-link" href="/admin/forum/attachments/{{.Key}}/file">{{.Name}}</a></li>{{end}}</ul>

@@ -126,6 +126,7 @@ func (loc threadLocation) view(r *http.Request, actor sessionUser) threadPresent
 
 type threadReplyQuote struct {
 	Username, Author, Excerpt string
+	HiddenLottery             bool
 }
 
 func (app *web) readThreadQuotes(r *http.Request, topic topics.Topic, posts []topics.Post, actor sessionUser) (map[int]threadReplyQuote, error) {
@@ -144,7 +145,12 @@ func (app *web) readThreadQuotes(r *http.Request, topic topics.Topic, posts []to
 		return nil, err
 	}
 	quotes := make(map[int]threadReplyQuote, len(targets))
+	hideLottery := replyPresentation(r).ReplyView.HideLottery
 	for _, target := range targets {
+		if hideLottery && target.LotteryReply {
+			quotes[target.Position] = threadReplyQuote{HiddenLottery: true}
+			continue
+		}
 		text := target.Body
 		if target.Markdown {
 			text = html.UnescapeString(stripHTMLTags(string(markdown.Render(text, true))))
@@ -171,6 +177,7 @@ func (entry threadPostEntry) MoreRepliesURL() string {
 func (entry threadPostEntry) QuoteURL() string {
 	presentation := entry.Page.Thread
 	presentation.ReplyView.AuthorOnly = false
+	presentation.ReplyView.HideLottery = false
 	return presentation.ReplyURL(entry.Page.Site.Links, entry.Page.Topic.ID, entry.Target, false)
 }
 

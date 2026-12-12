@@ -335,6 +335,9 @@
       <a href="{{.Thread.DescendingURL}}"{{if .Thread.ReplyView.Descending}} aria-current="true"{{end}}>倒序</a>
     </nav>
     <a class="thread-reply-author" href="{{.Thread.ToggleAuthorURL}}"{{if .Thread.ReplyView.AuthorOnly}} aria-current="true" aria-label="取消只看楼主"{{end}}>只看楼主</a>
+    {{if or .Enhancement.Config.PaidLottery .Thread.ReplyView.HideLottery}}
+    <a class="thread-reply-lottery" href="{{.Thread.ToggleLotteryURL}}"{{if .Thread.ReplyView.HideLottery}} aria-current="true"{{end}}>{{if .Thread.ReplyView.HideLottery}}显示{{else}}隐藏{{end}}抽奖回复</a>
+    {{end}}
     {{if .Thread.ReplyView.AuthorOnly}}<span class="thread-reply-author-count">楼主 <span data-thread-author-count>{{.Thread.AuthorReplies}}</span> 条</span>{{end}}
   </div>
   <form class="view-switcher" aria-label="回复显示方式" method="post" action="{{topicActionPath .Topic.ID}}/reply-layout{{.Thread.ReplyLayoutQuery}}" data-reply-view>
@@ -374,7 +377,7 @@
   {{- end}}
   <article id="post-{{.Position}}" class="thread-post{{if gt .Position 1}} thread-reply{{end}}" aria-label="{{$postLabel}}" data-post-position="{{.Position}}"{{if .ContextOnly}} data-floor-context{{end}}{{if not $nestedChild}} data-timeline-marker="{{if not $flat}}{{.RootFloorNumber}}{{end}}"{{if and (not .ContextOnly) (not .Destroyed) $canReadTrash (or (not .Hidden) $patrol)}} data-post-date="{{$page.Site.Time.TimelineDate .CreatedAt}}"{{end}}{{end}}>
     {{if .ContextOnly}}
-    <p class="post-content post-status"><a class="post-position" href="{{$page.Thread.Link $postURL}}">#{{.Position}}</a> 楼主在此楼有回复</p>
+    <p class="post-content post-status"><a class="post-position" href="{{$page.Thread.Link $postURL}}">#{{.Position}}</a> {{if .LotteryReply}}已隐藏抽奖回复{{else}}楼主在此楼有回复{{end}}</p>
     {{else if .Destroyed}}
     <p class="post-content post-status">{{with $displayFloor}}#{{.}} {{end}}该回复已删除。</p>
     {{else if or (not $canReadTrash) (and .Hidden (not $patrol))}}
@@ -416,6 +419,7 @@
             {{template "thread-author-title" .}}
           </span>{{end}}
           {{if and (not .Hidden) (not .Deleted) (not .Blocked)}}
+            {{if and .LotteryReply (not .AuthorRestriction)}}<span class="lottery-reply-badge">参与抽奖</span>{{end}}
             {{$claim := index $page.Enhancement.ReplyClaims .Position}}
             {{if $claim.Amount}}
             <span class="packet-reply-claim">
@@ -448,6 +452,7 @@
           <span class="icon ti-quote" aria-hidden="true"></span><strong{{if $quoteCard}} data-user-card="{{$quote.Username}}" data-user-card-profile="{{$page.Site.Links.UserPath $quote.Username}}"{{end}}>{{$quote.Author}}</strong><span class="post-position">第 {{.Target}} 楼</span>
         </a>
         {{with $quote.Excerpt}}<p>{{.}}</p>{{end}}
+        {{else if $quote.HiddenLottery}}<a href="{{$quoteURL}}">已隐藏第 {{.Target}} 楼的抽奖回复，查看原文</a>
         {{else}}<span>引用的{{if eq .Target 1}}首帖{{else}}回复{{end}}暂不可查看</span>{{end}}
       </blockquote>
       {{else if and .FloorRoot (ne .Target .FloorRoot)}}

@@ -69,6 +69,7 @@ type Detail struct {
 	UsesReply, Blocked                            bool
 	Count                                         int64
 	LotteryParticipants                           []LotteryParticipant
+	PurchasePending                               bool
 	TicketCount                                   int64
 	MyTickets, PurchaseMinimum, TicketsRemaining  int
 	Received                                      int64
@@ -126,12 +127,13 @@ func Read(ctx context.Context, db *pgxpool.Pool, topicID, userID int64) (Detail,
 	}
 	if a.Config.Kind == Lottery {
 		if err := db.QueryRow(ctx, `SELECT count(*), COALESCE(sum(tickets),0), COALESCE(max(tickets) FILTER (WHERE user_id=$2),0),
+			EXISTS (SELECT 1 FROM content_reviews WHERE author_id=$2 AND topic_id=$1 AND resolved_at IS NULL AND payload ? 'Purchase'),
 			COALESCE((SELECT jsonb_agg(jsonb_build_object('Username', p.username, 'Name', p.name, 'AvatarKey', p.avatar_key) ORDER BY p.id DESC)
 			FROM (SELECT m.id, u.username, COALESCE(NULLIF(u.display_name,''),u.username) AS name, COALESCE(u.avatar_key,'') AS avatar_key
 				FROM post_enhancement_members m JOIN users u ON u.id=m.user_id
 				WHERE m.topic_id=$1 ORDER BY m.id DESC LIMIT 12) p), '[]'::jsonb)
 			FROM post_enhancement_members WHERE topic_id=$1 AND user_id IS NOT NULL`, topicID, userID).
-			Scan(&detail.Count, &detail.TicketCount, &detail.MyTickets, &detail.LotteryParticipants); err != nil {
+			Scan(&detail.Count, &detail.TicketCount, &detail.MyTickets, &detail.PurchasePending, &detail.LotteryParticipants); err != nil {
 			return Detail{}, err
 		}
 		detail.PurchaseMinimum, detail.TicketsRemaining = a.Config.purchaseRange(detail.MyTickets)

@@ -128,8 +128,17 @@ func Adopt(ctx context.Context, tx pgx.Tx, a Activity, userID, postID int64, pos
 
 var lotteryPurchaseKeyPattern = regexp.MustCompile(`^[A-Z2-7]{26,64}$`)
 
-// Join runs under the activity lock. Each paid purchase adds to the same member record.
-func Join(ctx context.Context, tx pgx.Tx, a Activity, userID, postID int64, tickets, level int, pointsEnabled bool, purchaseKey string) (bool, error) {
+// A purchase under review retains the terms shown to the buyer.
+type Purchase struct {
+	Key     string
+	Tickets int
+	Reply   string
+}
+
+// Join runs under the activity lock. Publish only after validating the first purchase,
+// before any debit or membership write so that a pending review can commit on its own.
+func Join(ctx context.Context, tx pgx.Tx, a Activity, userID, postID int64, level int, pointsEnabled bool, purchase Purchase, publish func() (int64, error)) (bool, error) {
+	tickets, purchaseKey := purchase.Tickets, purchase.Key
 	if a.Config.Kind != Lottery || !a.Open() {
 		return false, ErrClosed
 	}
@@ -162,6 +171,9 @@ func Join(ctx context.Context, tx pgx.Tx, a Activity, userID, postID int64, tick
 	if held > 0 && purchaseKey == "" {
 		return false, nil
 	}
+	if held > 0 && purchase.Reply != "" {
+		return false, ErrLotteryChanged
+	}
 	if expired {
 		return false, ErrClosed
 	}
@@ -173,18 +185,42 @@ func Join(ctx context.Context, tx pgx.Tx, a Activity, userID, postID int64, tick
 		return false, ErrFull
 	}
 	amount := a.Config.Amount * int64(tickets)
-	if _, err := tx.Exec(ctx, `INSERT INTO post_enhancement_members (topic_id,user_id,post_id,amount,tickets) VALUES ($1,$2,NULLIF($3,0),$4,$5)
+	if held == 0 && publish != nil {
+		var enough bool
+		if err := tx.QueryRow(ctx, `SELECT copper_balance >= $2 FROM users WHERE id=$1`, userID, amount).Scan(&enough); err != nil {
+			return false, err
+		}
+		if !enough {
+			return false, points.ErrInsufficient
+		}
+		var err error
+		postID, err = publish()
+		if err != nil {
+			return false, err
+		}
+	}
+	joined, err := tx.Exec(ctx, `INSERT INTO post_enhancement_members (topic_id,user_id,post_id,amount,tickets)
+		SELECT $1,$2,NULLIF($3::bigint,0),$4,$5 WHERE $6::timestamptz IS NULL OR $6 > clock_timestamp()
 		ON CONFLICT (topic_id,user_id) DO UPDATE SET amount=post_enhancement_members.amount+EXCLUDED.amount,
-			tickets=post_enhancement_members.tickets+EXCLUDED.tickets`, a.TopicID, userID, postID, amount, tickets); err != nil {
+			tickets=post_enhancement_members.tickets+EXCLUDED.tickets`, a.TopicID, userID, postID, amount, tickets, a.Deadline)
+	if err != nil {
 		return false, err
 	}
-	var err error
+	if joined.RowsAffected() == 0 {
+		return false, ErrClosed
+	}
 	if purchaseKey != "" {
 		err = points.ChargeLotteryPurchase(ctx, tx, a.TopicID, userID, purchaseKey, amount)
 	} else {
 		err = points.SettleEnhancement(ctx, tx, a.TopicID, userID, "enhance_lottery_join", -amount)
 	}
 	return err == nil, err
+}
+
+func BumpLotteryReply(ctx context.Context, tx pgx.Tx, topicID int64) (bool, error) {
+	updated, err := tx.Exec(ctx, `UPDATE post_enhancements SET last_reply_bump_at=clock_timestamp()
+		WHERE topic_id=$1 AND (last_reply_bump_at IS NULL OR last_reply_bump_at <= clock_timestamp() - interval '10 minutes')`, topicID)
+	return updated.RowsAffected() == 1, err
 }
 
 // LockCancellationUsers runs before the caller takes any user locks for this transaction.

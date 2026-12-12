@@ -42,6 +42,7 @@
   let loading = false;
   let checking = false;
   let pending = false;
+  let lotteryPosition = 0;
   let publication;
   let observer;
   let contentRevision = 0;
@@ -286,8 +287,12 @@
   }
 
   function resumeLoading() {
-    if (publication) void loadPublished();
-    else if (pending && !checking) {
+    if (loading) return;
+    if (publication) return void loadPublished();
+    const position = lotteryPosition;
+    lotteryPosition = 0;
+    if (position > latestPosition) return void loadLive(false, true);
+    if (pending && !checking) {
       pending = false;
       void check();
     }
@@ -381,7 +386,7 @@
     location.reload();
   });
 
-  async function loadLive(explicit = false) {
+  async function loadLive(explicit = false, preservePosition = false) {
     if (loading) return;
     loading = true;
     observer?.disconnect();
@@ -400,7 +405,7 @@
         posts[0].tabIndex = -1;
         posts[0].focus({ preventScroll: true });
         posts[0].scrollIntoView({ block: 'start' });
-      } else if (follow && posts.length && !posts[0].parentElement.hidden && previousBottom > 0) {
+      } else if (!preservePosition && follow && posts.length && !posts[0].parentElement.hidden && previousBottom > 0) {
         const required = posts[0].getBoundingClientRect().top + Math.min(96, posts[0].offsetHeight) - innerHeight;
         if (required > 0) window.scrollBy({ top: required, behavior: 'instant' });
       }
@@ -452,6 +457,24 @@
   }
 
   if (prompt) {
+    stream.addEventListener('thread-lottery-purchased', async event => {
+      const { position, count } = event.detail;
+      if (replyCount && count !== null) replyCount.textContent = count;
+      if (!position || authorOnly || new URL(stream.dataset.livePath, location.href).searchParams.has('hide-lottery')) return;
+      if (descending ? startsWithOpening : !hasNext) {
+        lotteryPosition = position;
+        resumeLoading();
+        return;
+      }
+      // Keep the intervening pages in order. Only advance the timeline endpoint.
+      try {
+        const chunk = await fetchChunk(liveURL(position - 1, true));
+        const post = chunk.querySelector(`#post-${position}`);
+        if (post) stream.dispatchEvent(new CustomEvent('thread-last-post', { detail: post }));
+      } catch {
+        void check();
+      }
+    });
     document.addEventListener('nextbuf:live-thread', check);
     button.addEventListener('click', () => {
       const target = unloadedReply || firstNew;

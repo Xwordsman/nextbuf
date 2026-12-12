@@ -25,6 +25,16 @@
       <label class="settings-check"><input type="checkbox" name="lottery"{{if $s.Lottery}} checked{{end}}> 允许发布抽奖</label>
       <div class="form-field"><label for="enhance-lottery-cost">发起费用（{{.Site.Points.Name}}）</label><input id="enhance-lottery-cost" name="lottery_cost" type="number" min="1" max="1000000" value="{{$s.LotteryCost}}" required></div>
       <div class="form-field"><label for="enhance-lottery-ticket-price">单张奖券价格（{{.Site.Points.Name}}）</label><input id="enhance-lottery-ticket-price" name="lottery_ticket_price" type="number" min="1" max="1000000" value="{{$s.LotteryTicketPrice}}" required></div>
+      <label class="settings-check"><input type="checkbox" name="lottery_reply"{{if $s.LotteryReply}} checked{{end}}> 首次购票时以参与者身份自动回复</label>
+      <div class="form-field">
+        <label for="enhance-lottery-reply">统一回复文案</label>
+        <input id="enhance-lottery-reply" name="lottery_reply_text" type="text" maxlength="120" value="{{$s.LotteryReplyText}}" required>
+        <p class="field-hint">购票前向参与者展示。适用于新抽奖和进行中的购票抽奖，每人每帖只回复一次。</p>
+      </div>
+      <label class="settings-check"><input type="checkbox" name="lottery_reply_bump"{{if $s.LotteryReplyBump}} checked{{end}}> 自动回复提升主题（每个主题每 10 分钟最多一次）</label>
+      <label class="settings-check"><input type="checkbox" name="lottery_reply_rewards"{{if $s.LotteryReplyRewards}} checked{{end}}> 按回帖规则奖励参与者和楼主</label>
+      <label class="settings-check"><input type="checkbox" name="lottery_reply_trust"{{if $s.LotteryReplyTrust}} checked{{end}}> 自动回复计入信任等级考核</label>
+      <label class="settings-check"><input type="checkbox" name="lottery_reply_notify"{{if $s.LotteryReplyNotify}} checked{{end}}> 自动回复通知楼主和关注主题的会员</label>
     </div>
   </div></fieldset>
   <fieldset class="settings-group"><div class="settings-row">
@@ -36,7 +46,7 @@
       <div class="form-field"><label for="enhance-packet-count">红包份数上限</label><input id="enhance-packet-count" name="packet_count_max" type="number" min="1" max="500" value="{{$s.PacketCountMax}}" required></div>
     </div>
   </div></fieldset>
-  <p class="field-hint">设置适用于新活动。悬赏、红包和抽奖需启用积分。</p>
+  <p class="field-hint">费用和额度适用于新活动。悬赏、红包和抽奖需启用积分。</p>
   <div class="settings-actions"><button class="button button-primary" type="submit">保存设置</button></div>
 </form>
 {{end}}

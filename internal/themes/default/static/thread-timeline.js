@@ -107,6 +107,17 @@
     settleTimer = setTimeout(stopJump, 170);
   }
 
+  function advanceLast(post) {
+    if (markerOf(post) <= last) return;
+    last = markerOf(post);
+    slider.max = last;
+    for (const link of [lastLink, dockLastLink].filter(Boolean)) {
+      link.dataset.timelineJump = positionOf(post);
+      link.href = postURL(positionOf(post));
+    }
+    if (post.dataset.postDate) lastLink.textContent = post.dataset.postDate;
+  }
+
   function refreshPosts() {
     markers = [];
     postsByPosition.clear();
@@ -114,14 +125,7 @@
       postsByPosition.set(positionOf(post), post);
       if (!post.hasAttribute('data-timeline-marker')) continue;
       markers.push(post);
-      if (markerOf(post) <= last) continue;
-      last = markerOf(post);
-      slider.max = last;
-      for (const link of [lastLink, dockLastLink].filter(Boolean)) {
-        link.dataset.timelineJump = positionOf(post);
-        link.href = postURL(positionOf(post));
-      }
-      if (post.dataset.postDate) lastLink.textContent = post.dataset.postDate;
+      advanceLast(post);
     }
     track.hidden = last === 0;
     lastLink.hidden = last === 0;
@@ -177,6 +181,7 @@
   });
 
   stream.addEventListener('thread-posts-added', refreshPosts);
+  stream.addEventListener('thread-last-post', event => advanceLast(event.detail));
   window.addEventListener('scroll', () => {
     if (jumping) {
       clearTimeout(settleTimer);

@@ -60,13 +60,13 @@ const adminTopicFilters = topics.Source + ` WHERE ($1::bigint = 0 OR t.id = $1)
 	WHEN 'closed' THEN NOT n.is_public AND t.deleted_at IS NULL WHEN 'pinned' THEN t.is_pinned AND t.deleted_at IS NULL
 	WHEN 'node-pinned' THEN t.is_node_pinned AND t.deleted_at IS NULL
 	WHEN 'featured' THEN t.is_featured AND t.deleted_at IS NULL WHEN 'locked' THEN t.is_locked AND t.deleted_at IS NULL
-	WHEN 'promoted' THEN isfinite(t.feed_rank_at) AND t.deleted_at IS NULL WHEN 'demoted' THEN t.feed_rank_at = '-infinity' AND t.deleted_at IS NULL
+	WHEN 'promoted' THEN isfinite(t.feed_rank_at) AND NOT t.lottery_rank_held AND t.deleted_at IS NULL WHEN 'demoted' THEN t.feed_rank_at = '-infinity' AND t.deleted_at IS NULL
 	WHEN 'trash' THEN t.deleted_at IS NOT NULL
 	ELSE true END`
 
 const adminTopicColumns = `SELECT t.id, t.view_count, t.title, n.name, u.display_name, u.username,
 	t.created_at, t.reply_count, n.is_public, t.is_pinned, t.is_featured, t.is_locked, t.is_hidden,
-	(t.deleted_at IS NOT NULL), COALESCE(isfinite(t.feed_rank_at), false), COALESCE(t.feed_rank_at = '-infinity', false), t.is_node_pinned, t.deleted_at,
+	(t.deleted_at IS NOT NULL), COALESCE(isfinite(t.feed_rank_at), false) AND NOT t.lottery_rank_held, COALESCE(t.feed_rank_at = '-infinity', false), t.is_node_pinned, t.deleted_at,
 	last_reply.created_at, COALESCE(last_reply.display_name, '')`
 
 const adminTopicLastReply = ` LEFT JOIN LATERAL (
@@ -316,6 +316,9 @@ func applyAdminTopicAction(ctx context.Context, tx pgx.Tx, topic lockedTopic, po
 		return recordForumEvent(ctx, tx, changeEvent(action), topic.nodeID, topic.id, post.id, actorID)
 	}
 	condition := change.Column + " IS DISTINCT FROM " + change.Value
+	if change.Column == "feed_rank_at" {
+		change.Value += ", lottery_rank_held = false"
+	}
 	updated, err := tx.Exec(ctx, `UPDATE topics SET `+change.Column+` = `+change.Value+` WHERE id = $1 AND `+condition, topic.id)
 	if err != nil || updated.RowsAffected() == 0 {
 		return err

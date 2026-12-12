@@ -180,6 +180,8 @@
     {{else if and $activity.UsesReply (not $activity.CanJoin) (not $config.LegacyReply)}}
       <p>先发表一条公开回帖，再回来报名。</p>
       <a class="btn-primary-sm lottery-button" data-lottery-join href="{{.Site.Links.ReplyComposerURL .Topic.ID 0}}">去回帖</a>
+    {{else if $activity.PurchasePending}}
+      <p>购票申请审核中，审核通过后扣款并参与抽奖。</p>
     {{else if $paid}}
       {{template "lottery-purchase" .}}
     {{else}}
@@ -237,6 +239,10 @@
 <form class="lottery-purchase" method="post" action="{{$activity.Action}}" data-lottery-join data-lottery-ticket-price="{{$config.Amount}}">
   <input type="hidden" name="purchase_key" value="{{$activity.LotteryPurchaseKey}}">
   <p class="lottery-purchase-note">{{if $activity.MyTickets}}已持有 <strong>{{$activity.MyTickets}}</strong> 张 · 还可购买 <strong>{{$activity.TicketsRemaining}}</strong> 张{{else}}首次至少购买 <strong>{{$activity.PurchaseMinimum}}</strong> 张 · 每人最多 <strong>{{$activity.TicketsRemaining}}</strong> 张{{end}} · 余额 <strong>{{.User.PointBalance}}</strong> {{$unit}}</p>
+  {{if and (not $activity.MyTickets) .Site.PostEnhance.LotteryReply}}
+    <input type="hidden" name="lottery_reply" value="{{.Site.PostEnhance.LotteryReplyText}}">
+    <p class="lottery-reply-note">首次购票将以你的账号公开回复「{{.Site.PostEnhance.LotteryReplyText}}」</p>
+  {{end}}
   <div class="lottery-purchase-controls">
     <div class="lottery-quantity">
       <div class="lottery-stepper">
