@@ -28,9 +28,34 @@ type LotteryParticipant struct {
 	AvatarKey string
 }
 
+type LotteryPrize struct {
+	Label, Reward string
+	Quota         int
+	Winners       []LotteryParticipant
+}
+
+// Older lotteries stored the prize description in both fields.
+func (p Prize) display(rank int) LotteryPrize {
+	if p.Name != "" && p.Reward != "" && p.Name != p.Reward {
+		return LotteryPrize{Label: p.Name, Reward: p.Reward, Quota: p.Quota}
+	}
+	numerals := [...]string{"一", "二", "三", "四", "五", "六", "七", "八", "九", "十",
+		"十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十"}
+	label := fmt.Sprintf("第%d奖", rank)
+	if rank > 0 && rank <= len(numerals) {
+		label = numerals[rank-1] + "等奖"
+	}
+	reward := p.Reward
+	if reward == "" {
+		reward = p.Name
+	}
+	return LotteryPrize{Label: label, Reward: reward, Quota: p.Quota}
+}
+
 type LotteryRosterEntry struct {
 	Username, Name, AvatarKey string
 	Tickets                   int
+	Prize                     int
 }
 
 func (p LotteryRosterEntry) TicketShare(total int64) string {
@@ -40,6 +65,14 @@ func (p LotteryRosterEntry) TicketShare(total int64) string {
 type LotteryRoster struct {
 	Participants []LotteryRosterEntry
 	Tickets      int64
+	prizes       []Prize
+}
+
+func (r LotteryRoster) PrizeLabel(rank int) string {
+	if rank < 1 || rank > len(r.prizes) {
+		return ""
+	}
+	return r.prizes[rank-1].display(rank).Label
 }
 
 type PacketReplyClaim struct {
@@ -50,14 +83,17 @@ type PacketReplyClaim struct {
 func ReadLotteryRoster(ctx context.Context, db *pgxpool.Pool, topicID, viewerID int64) (LotteryRoster, error) {
 	var roster LotteryRoster
 	err := db.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(jsonb_build_object('Username', u.username, 'Name', u.display_name,
-			'AvatarKey', COALESCE(u.avatar_key,''), 'Tickets', m.tickets) ORDER BY m.created_at, m.id)
-			FILTER (WHERE u.id IS NOT NULL), '[]'::jsonb), COALESCE(sum(m.tickets) FILTER (WHERE u.id IS NOT NULL),0)
+			'AvatarKey', COALESCE(u.avatar_key,''), 'Tickets', m.tickets,
+			'Prize', CASE WHEN a.status='settled' THEN m.prize END) ORDER BY m.created_at, m.id)
+			FILTER (WHERE u.id IS NOT NULL), '[]'::jsonb), COALESCE(sum(m.tickets) FILTER (WHERE u.id IS NOT NULL),0),
+		CASE WHEN a.status='settled' THEN (SELECT jsonb_agg(prize - 'Codes' ORDER BY idx)
+			FROM jsonb_array_elements(a.config->'Prizes') WITH ORDINALITY AS entries(prize,idx)) END
 		FROM post_enhancements a JOIN topics t ON t.id=a.topic_id JOIN nodes n ON n.id=t.node_id
 		LEFT JOIN post_enhancement_members m ON m.topic_id=a.topic_id AND m.user_id IS NOT NULL
 		LEFT JOIN users u ON u.id=m.user_id
 		WHERE a.topic_id=$1 AND a.kind='lottery' AND `+topics.PublicFilter+`
 		AND NOT EXISTS (SELECT 1 FROM user_blocks WHERE (user_id,blocked_id) IN (($2,a.owner_id),(a.owner_id,$2)))
-		GROUP BY a.topic_id`, topicID, viewerID).Scan(&roster.Participants, &roster.Tickets)
+		GROUP BY a.topic_id`, topicID, viewerID).Scan(&roster.Participants, &roster.Tickets, &roster.prizes)
 	return roster, err
 }
 
@@ -69,6 +105,7 @@ type Detail struct {
 	UsesReply, Blocked                            bool
 	Count                                         int64
 	LotteryParticipants                           []LotteryParticipant
+	LotteryPrizes                                 []LotteryPrize
 	PurchasePending                               bool
 	TicketCount                                   int64
 	MyTickets, PurchaseMinimum, TicketsRemaining  int
@@ -115,7 +152,7 @@ func Read(ctx context.Context, db *pgxpool.Pool, topicID, userID int64) (Detail,
 	if err != nil {
 		return Detail{}, err
 	}
-	if prize > 0 && prize <= len(a.Config.Prizes) {
+	if a.Status == "settled" && prize > 0 && prize <= len(a.Config.Prizes) {
 		winnerPrize := a.Config.Prizes[prize-1]
 		detail.Prize = winnerPrize.Name
 		if winnerPrize.Reward != "" && winnerPrize.Reward != winnerPrize.Name {
@@ -126,6 +163,13 @@ func Read(ctx context.Context, db *pgxpool.Pool, topicID, userID int64) (Detail,
 		detail.Config.Prizes[i].Codes = nil
 	}
 	if a.Config.Kind == Lottery {
+		for i, prize := range a.Config.Prizes {
+			detail.LotteryPrizes = append(detail.LotteryPrizes, prize.display(i+1))
+		}
+		if a.Status == "settled" {
+			err := detail.readLotteryResults(ctx, db)
+			return detail, err
+		}
 		if err := db.QueryRow(ctx, `SELECT count(*), COALESCE(sum(tickets),0), COALESCE(max(tickets) FILTER (WHERE user_id=$2),0),
 			EXISTS (SELECT 1 FROM content_reviews WHERE author_id=$2 AND topic_id=$1 AND resolved_at IS NULL AND payload ? 'Purchase'),
 			COALESCE((SELECT jsonb_agg(jsonb_build_object('Username', p.username, 'Name', p.name, 'AvatarKey', p.avatar_key) ORDER BY p.id DESC)
@@ -144,6 +188,33 @@ func Read(ctx context.Context, db *pgxpool.Pool, topicID, userID int64) (Detail,
 		}
 	}
 	return detail, nil
+}
+
+func (d *Detail) readLotteryResults(ctx context.Context, db *pgxpool.Pool) error {
+	rows, err := db.Query(ctx, `SELECT COALESCE(m.prize,0), count(m.user_id),
+		COALESCE(sum(m.tickets) FILTER (WHERE m.user_id IS NOT NULL),0),
+		jsonb_agg(jsonb_build_object('Username', u.username, 'Name', COALESCE(NULLIF(u.display_name,''),u.username,'已注销用户'),
+			'AvatarKey', COALESCE(u.avatar_key,'')) ORDER BY m.prize_slot) FILTER (WHERE m.prize IS NOT NULL)
+		FROM post_enhancement_members m LEFT JOIN users u ON m.prize IS NOT NULL AND u.id=m.user_id
+		WHERE m.topic_id=$1 GROUP BY m.prize`, d.TopicID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var rank int
+		var people, tickets int64
+		var winners []LotteryParticipant
+		if err := rows.Scan(&rank, &people, &tickets, &winners); err != nil {
+			return err
+		}
+		d.Count += people
+		d.TicketCount += tickets
+		if rank > 0 && rank <= len(d.LotteryPrizes) {
+			d.LotteryPrizes[rank-1].Winners = winners
+		}
+	}
+	return rows.Err()
 }
 
 func (d *Detail) readPoll(ctx context.Context, db *pgxpool.Pool, userID int64) error {

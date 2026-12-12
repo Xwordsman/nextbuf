@@ -91,18 +91,33 @@
 
 {{define "lottery-detail"}}
 {{$activity := .Enhancement}}{{$config := $activity.Config}}{{$unit := .Site.Points.Name}}{{$paid := $config.PaidLottery}}
+{{$settled := eq $activity.Status "settled"}}
 <section id="post-enhancement" class="activity-panel lottery-panel" aria-labelledby="post-enhancement-title"{{if and $paid .User.ID}} data-lottery-balance="{{.User.PointBalance}}"{{end}}>
   <header class="lottery-heading">
     <span class="lottery-heading-icon icon ti-sparkles" aria-hidden="true"></span>
     <div>
       <h2 id="post-enhancement-title">{{.Topic.Title}}</h2>
-      {{with $activity.Deadline}}<p><time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time> {{if $config.LegacyManualDraw}}报名截止{{else}}开奖{{end}}</p>{{end}}
+      {{if $settled}}
+        {{with $activity.ClosedAt}}<p>已于 <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time> 开奖</p>{{end}}
+      {{else}}
+        {{with $activity.Deadline}}<p><time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time> {{if $config.LegacyManualDraw}}报名截止{{else}}开奖{{end}}</p>{{end}}
+      {{end}}
     </div>
     <span class="lottery-status"{{if $activity.Open}} data-lottery-status{{end}}>
-      {{if $activity.Open}}进行中{{else if eq $activity.Status "settled"}}已开奖{{else if eq $activity.Status "failed"}}已流拍{{else if eq $activity.Status "cancelled"}}已取消{{else}}等待开奖{{end}}
+      {{if $activity.Open}}进行中{{else if $settled}}已开奖{{else if eq $activity.Status "failed"}}已流拍{{else if eq $activity.Status "cancelled"}}已取消{{else}}等待开奖{{end}}
     </span>
   </header>
 
+  {{if $settled}}
+  <div class="lottery-section lottery-result" data-lottery-entry>
+    <span class="icon ti-info-circle" aria-hidden="true"></span>
+    <div>
+      <h3>{{if $activity.Prize}}你获得了「{{$activity.Prize}}」{{else if $activity.Participated}}本次未中奖{{else}}已开奖{{end}}</h3>
+      <p>共 {{$activity.Count}} 人参与{{if $config.TicketLottery}}，售出 {{$activity.TicketCount}} 张票{{end}}。</p>
+    </div>
+    {{if $activity.Prize}}<a class="lottery-entry-link" href="/lottery-wins">查看我的中奖记录</a>{{end}}
+  </div>
+  {{else}}
   <div class="lottery-section lottery-overview">
     {{if and $activity.Open $activity.Deadline}}
       <div data-lottery-countdown="{{dateTime $activity.Deadline}}" hidden>
@@ -122,42 +137,57 @@
       {{end}}
     </div>
   </div>
+  {{end}}
 
-  <div class="lottery-section lottery-people">
+  <div class="lottery-section lottery-people{{if $settled}} lottery-result-people{{end}}">
     <h3>参与者</h3>
-    {{if $activity.LotteryParticipants}}
+    {{if $activity.Count}}
+      {{if not $settled}}
       <ul class="lottery-avatars" role="list">
         {{range $activity.LotteryParticipants}}
           <li><a href="{{$.Site.Links.UserPath .Username}}"{{if and $.Site.UserCardEnabled (not $.Topic.Hidden) (not $.Topic.Deleted)}} data-user-card="{{.Username}}"{{end}} title="{{.Name}}" aria-label="{{.Name}}">{{template "member-avatar" (memberAvatar .Username .Name .AvatarKey 30 "" "")}}</a></li>
         {{end}}
         {{with $activity.OtherLotteryParticipants}}<li class="lottery-people-extra"><span aria-hidden="true">+{{.}}</span><span class="sr-only">还有 {{.}} 位参与者</span></li>{{end}}
       </ul>
+      {{end}}
       <button class="lottery-people-open" type="button" data-lottery-roster-url="{{$activity.Action}}/participants" aria-label="全部参与者" aria-haspopup="dialog" aria-controls="lottery-participant-dialog" hidden>
-        全部<span class="icon ti-chevron-right" aria-hidden="true"></span>
+        {{if $settled}}查看全部 {{$activity.Count}} 位参与者{{else}}全部{{end}}<span class="icon ti-chevron-right" aria-hidden="true"></span>
       </button>
       {{template "lottery-participant-dialog"}}
     {{else}}<p>还没有人参与</p>{{end}}
   </div>
 
-  {{with $config.Prizes}}
+  {{with $activity.LotteryPrizes}}
     <div class="lottery-section lottery-prizes">
       <h3>奖项</h3>
       <ul role="list">
         {{range .}}
-          <li><strong>{{.Name}}</strong>{{if and .Reward (ne .Name .Reward)}}<span>{{.Reward}}</span>{{end}}<span class="lottery-prize-quota">{{.Quota}} 名</span></li>
+          <li>
+            <div class="lottery-prize-description"><strong class="lottery-prize-label">{{.Label}}</strong><span>{{.Reward}}</span></div>
+            {{if $settled}}
+              <div class="lottery-winners">
+                {{if .Winners}}<span class="lottery-prize-quota">{{len .Winners}} 名</span>{{end}}
+                {{range .Winners}}
+                  {{if .Username}}
+                    <a class="lottery-winner" href="{{$.Site.Links.UserPath .Username}}"{{if $.Site.UserCardEnabled}} data-user-card="{{.Username}}"{{end}}>
+                      {{template "member-avatar" (memberAvatar .Username .Name .AvatarKey 28 "" "")}}<strong>{{.Username}}</strong>
+                    </a>
+                  {{else}}<span class="lottery-winner">已注销用户</span>{{end}}
+                {{else}}<span class="lottery-prize-quota">无人中奖</span>{{end}}
+              </div>
+            {{else}}<span class="lottery-prize-quota">{{.Quota}} 名</span>{{end}}
+          </li>
         {{end}}
       </ul>
     </div>
   {{end}}
 
+  {{if not $settled}}
   <div class="lottery-section lottery-entry" data-lottery-entry>
     {{if eq $activity.Status "failed"}}
       <p>本次抽奖流拍。{{if $config.Amount}}票款已原额退回。{{end}}</p>
     {{else if eq $activity.Status "cancelled"}}
       <p>{{if $config.Amount}}票款已原额退回。{{else}}活动已取消。{{end}}</p>
-    {{else if eq $activity.Status "settled"}}
-      {{if $activity.Prize}}<p>你获得了 <strong>{{$activity.Prize}}</strong>。<a class="lottery-entry-link" href="/lottery-wins">查看我的中奖记录</a></p>
-      {{else if $activity.Participated}}<p>本次未中奖。</p>{{else}}<p>本次抽奖已结束。</p>{{end}}
     {{else if $activity.Expired}}
       <p>参与已截止，等待开奖。</p>
     {{else if and $activity.Participated (not $paid)}}
@@ -190,6 +220,7 @@
     {{end}}
     {{if $activity.CanDraw}}<form method="post" action="{{$activity.Action}}"><button class="btn-outline-sm lottery-button" name="action" value="draw">立即开奖</button></form>{{end}}
   </div>
+  {{end}}
 </section>
 {{end}}
 
@@ -228,7 +259,10 @@
         {{template "member-avatar" (memberAvatar .Username .Name .AvatarKey 36 "" "")}}
         <span class="lottery-participant-name"><strong>{{.Username}}</strong><small>占总票数 {{.TicketShare $.Tickets}}</small></span>
       </a>
-      <strong class="lottery-participant-tickets">{{.Tickets}} 张</strong>
+      <div class="lottery-participant-result">
+        {{with $.PrizeLabel .Prize}}<strong class="lottery-prize-label" title="{{.}}">{{.}}</strong>{{end}}
+        <strong class="lottery-participant-tickets">{{.Tickets}} 张</strong>
+      </div>
     </li>
   {{end}}
 </ol>

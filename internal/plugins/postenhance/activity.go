@@ -19,14 +19,14 @@ type Activity struct {
 	RemainingCount, Accepted    int
 	Status                      string
 	Config                      Config
-	Deadline                    *time.Time
+	Deadline, ClosedAt          *time.Time
 	Expired                     bool
 }
 
 func (a Activity) Open() bool { return a.Status == "open" && !a.Expired }
 
 const activityColumns = `SELECT topic_id, COALESCE(owner_id, 0), remaining, remaining_count,
-	COALESCE(accepted_position, 0), status, config, deadline, COALESCE(deadline <= clock_timestamp(), false)
+	COALESCE(accepted_position, 0), status, config, deadline, closed_at, COALESCE(deadline <= clock_timestamp(), false)
 	FROM post_enhancements WHERE topic_id = $1`
 
 func Lock(ctx context.Context, tx pgx.Tx, topicID int64) (Activity, error) {
@@ -34,7 +34,7 @@ func Lock(ctx context.Context, tx pgx.Tx, topicID int64) (Activity, error) {
 }
 
 func scanActivity(row pgx.Row) (a Activity, err error) {
-	err = row.Scan(&a.TopicID, &a.OwnerID, &a.Remaining, &a.RemainingCount, &a.Accepted, &a.Status, &a.Config, &a.Deadline, &a.Expired)
+	err = row.Scan(&a.TopicID, &a.OwnerID, &a.Remaining, &a.RemainingCount, &a.Accepted, &a.Status, &a.Config, &a.Deadline, &a.ClosedAt, &a.Expired)
 	return a, err
 }
 

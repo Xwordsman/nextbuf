@@ -299,6 +299,16 @@ label.poll-option-name::before {
 .lottery-overview > div { flex: 1 0 13rem; }
 .lottery-overview-stats { display: grid; gap: 4px; }
 .lottery-overview-stats strong, .lottery-purchase-note strong { color: var(--text-primary); }
+.lottery-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  background: var(--bg-subtle);
+  font-size: 0.875rem;
+}
+.lottery-result > div { flex: 1 1 10rem; }
+.lottery-result p { margin-block-start: 2px; color: var(--text-secondary); }
 .lottery-countdown { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 5px; }
 .lottery-countdown > span {
   display: grid;
@@ -348,6 +358,9 @@ label.poll-option-name::before {
   -webkit-tap-highlight-color: transparent;
 }
 .lottery-people-open:hover { background: var(--bg-hover); }
+.lottery-result-people:has(.lottery-people-open[hidden]) { display: none; }
+.lottery-result-people .lottery-people-open { flex: 1; justify-content: space-between; font-weight: 500; }
+.lottery-result-people .icon.ti-chevron-right { color: var(--accent-ink); }
 
 html:has(.lottery-participant-dialog[open]) { overflow: hidden; }
 .lottery-participant-dialog {
@@ -470,27 +483,52 @@ html:has(.lottery-participant-dialog[open]) { overflow: hidden; }
 .lottery-participant-name { display: grid; min-width: 0; }
 .lottery-participant-profile strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
 .lottery-participant-profile small { color: var(--text-secondary); font-size: 0.75rem; }
-.lottery-participant-tickets { padding-inline-end: 8px; font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lottery-participant-result { display: flex; align-items: center; gap: 10px; padding-inline-end: 8px; }
+.lottery-participant-result .lottery-prize-label { max-width: 7em; text-align: center; }
+.lottery-participant-tickets { font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 400px) {
+  .lottery-participant-list li { grid-template-columns: 1.25rem minmax(0, 1fr) auto; gap: 5px; }
+  .lottery-participant-result { flex-direction: column; align-items: flex-end; gap: 2px; padding-inline-end: 0; }
+  .lottery-participant-profile { gap: 6px; }
+}
 
 .lottery-prizes ul { margin-block-start: 5px; padding: 0; list-style: none; }
 .lottery-prizes li {
   display: flex;
-  align-items: baseline;
-  gap: 8px 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
   padding-block: 9px;
   border-block-start: 1px solid var(--border);
+  font-size: 0.875rem;
 }
 .lottery-prizes li:last-child { padding-block-end: 0; }
-.lottery-prizes li > strong {
+.lottery-prize-description { display: flex; flex: 1 1 12rem; align-items: center; gap: 10px; font-weight: 600; }
+.lottery-prize-label {
+  flex: none;
   min-width: 0;
+  max-width: 45%;
   padding: 3px 8px;
   border-radius: 7px;
   background: var(--lottery-prize-bg);
   color: var(--lottery-prize-fg);
   font-size: 0.8125rem;
+  line-height: 1.4;
 }
-.lottery-prizes li > span:not(.lottery-prize-quota) { min-width: 0; }
-.lottery-prize-quota { flex: none; margin-inline-start: auto; color: var(--text-secondary); font-size: 0.875rem; }
+.lottery-prize-quota { flex: none; color: var(--text-secondary); }
+.lottery-winners { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; max-width: 100%; }
+.lottery-winner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 4px 10px 4px 4px;
+  border-radius: 20px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+}
+.lottery-winner:hover strong { text-decoration: underline; }
 
 .lottery-entry, .lottery-purchase-controls, .lottery-quantity { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .lottery-entry, .lottery-purchase-controls { justify-content: space-between; }
