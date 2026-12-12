@@ -88,10 +88,10 @@
     return reply?.firstElementChild ?? group.firstElementChild;
   }
 
-  async function fetchChunk(path) {
+  async function fetchChunk(path, signal) {
     for (;;) {
       const revision = contentRevision;
-      const response = await fetch(path, { headers: { Accept: mediaType } });
+      const response = await fetch(path, { headers: { Accept: mediaType }, signal });
       if (!response.ok || !response.headers.get('Content-Type')?.startsWith(mediaType)) throw new Error('Reply unavailable');
       const template = document.createElement('template');
       template.innerHTML = await response.text();
@@ -167,6 +167,7 @@
 
   document.addEventListener('nextbuf:member-penalty-changed', event => {
     contentRevision++;
+    observer?.discard();
     penaltyRefresh = penaltyRefresh.then(() => refreshMemberPosts(event.detail)).catch(() => {
       const toast = document.querySelector('[data-activity-toast]');
       if (!toast) return;
@@ -217,8 +218,8 @@
     return bottom >= 0 && bottom <= innerHeight + 100;
   };
 
-  async function append(path, live = false, requireLoadedFloors = false) {
-    const chunk = await fetchChunk(path);
+  async function append(page, live = false, requireLoadedFloors = false) {
+    const chunk = await page;
     const roots = [...chunk.querySelectorAll(':scope > [data-reply-group]')];
     const incoming = live ? [...chunk.querySelectorAll('[data-reply-group]')].sort((a, b) => positionOf(a) - positionOf(b)) : roots;
     let position = live ? latestPosition : nextBoundary;
@@ -319,9 +320,8 @@
   }
 
   function observeNext() {
-    if (!observer || !next?.hidden) return;
-    observer.unobserve(footer);
-    observer.observe(footer);
+    observer?.disconnect();
+    observer?.observe();
   }
 
   async function loadPublished() {
@@ -329,7 +329,7 @@
     const result = publication;
     publication = undefined;
     loading = true;
-    observer?.unobserve(footer);
+    observer?.disconnect();
     publishedLocation.hidden = true;
     status.textContent = '正在定位刚发布的回复…';
     const outsideAuthorFilter = authorOnly && !new URL(result.location, location.href).searchParams.has('author');
@@ -338,7 +338,7 @@
       while (latestPosition < result.position) {
         const live = nested || descending || authorOnly;
         const previous = latestPosition;
-        const { nextPath } = await append(liveURL(latestPosition, live), live);
+        const { nextPath } = await append(fetchChunk(liveURL(latestPosition, live)), live);
         if (!nested && !descending) updateNext(live && nextPath ? liveURL(latestPosition).href : nextPath);
         if (latestPosition === previous) break;
       }
@@ -384,9 +384,10 @@
   async function loadLive(explicit = false) {
     if (loading) return;
     loading = true;
+    observer?.disconnect();
     button.setAttribute('aria-busy', 'true');
     try {
-      const { posts, nextPath, follow, previousBottom, missing } = await append(liveURL(latestPosition, true), true, true);
+      const { posts, nextPath, follow, previousBottom, missing } = await append(fetchChunk(liveURL(latestPosition, true)), true, true);
       if (missing) {
         unloadedReply = replyURL(missing);
         prompt.hidden = false;
@@ -413,6 +414,7 @@
     } finally {
       loading = false;
       button.removeAttribute('aria-busy');
+      observeNext();
       resumeLoading();
     }
   }
@@ -461,14 +463,12 @@
   }
   if (!footer?.hasAttribute('data-thread-scroll') || !('IntersectionObserver' in window)) return;
 
-  observer = new IntersectionObserver(async ([entry]) => {
-    if (!entry.isIntersecting || !next || editing() || loading) return;
-    observer.unobserve(footer);
+  const nextPageURL = () => next?.hidden && !loading && !editing() ? next.href : null;
+  observer = createPageObserver(footer, nextPageURL, fetchChunk, async (path, page) => {
     loading = true;
-    status.textContent = '正在加载回复…';
+    const timer = setTimeout(() => { status.textContent = '正在加载回复…'; }, 200);
     try {
-      const path = next.href;
-      const { nextPath } = await append(path);
+      const { nextPath } = await append(page);
       if (nextPath && new URL(nextPath, location.href).href === path) throw new Error('Repeated reply page');
       updateNext(nextPath);
       status.textContent = nextPath ? '已加载更多回复' : '';
@@ -478,11 +478,12 @@
       pagination.hidden = next.hidden = false;
       if (related) related.hidden = false;
     } finally {
+      clearTimeout(timer);
       loading = false;
       observeNext();
       resumeLoading();
     }
-  }, { rootMargin: '0px 0px 250px' });
+  });
   if (next) updateNext(next.href);
   observeNext();
   editor?.closest('details').addEventListener('toggle', observeNext);

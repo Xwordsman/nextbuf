@@ -240,39 +240,44 @@ function observeFeedScroll() {
   const count = footer.querySelector("[data-feed-count]");
   const status = document.querySelector("[data-feed-load-status]");
   const seen = new Set([...stream.querySelectorAll(":scope > [data-topic-id]")].map((topic) => topic.dataset.topicId));
-  let loading = false;
 
-  const observer = new IntersectionObserver(async ([entry]) => {
-    if (!entry.isIntersecting || loading) return;
-    observer.unobserve(next);
-    loading = true;
-    status.textContent = "正在加载主题…";
+  async function fetchPage(path, signal) {
+    const response = await fetch(path, { headers: { Accept: "text/vnd.nextbuf.feed+html" }, signal });
+    if (!response.ok) throw new Error("Feed request failed");
+    const template = document.createElement("template");
+    template.innerHTML = await response.text();
+    const chunk = template.content.querySelector("[data-feed-chunk]");
+    if (!chunk) throw new Error("Missing feed");
+    return chunk;
+  }
+
+  const observer = createPageObserver(footer, () => next.href, fetchPage, async (path, page) => {
+    const loading = setTimeout(() => { status.textContent = "正在加载主题…"; }, 200);
     try {
-      const response = await fetch(next.href, { headers: { Accept: "text/vnd.nextbuf.feed+html" } });
-      if (!response.ok) throw new Error("Feed request failed");
-      const template = document.createElement("template");
-      template.innerHTML = await response.text();
-      const chunk = template.content.querySelector("[data-feed-chunk]");
-      if (!chunk || !footer.isConnected) return;
-      const nextPath = chunk.querySelector('a[rel="next"]')?.getAttribute("href");
+      const chunk = await page;
+      if (!footer.isConnected) return;
+      const nextPath = chunk.querySelector(':scope > a[rel="next"]')?.getAttribute("href");
+      if (nextPath && new URL(nextPath, location.href).href === path) throw new Error("Repeated feed page");
+      const batch = document.createDocumentFragment();
       for (const item of [...chunk.children]) {
         if (item.hasAttribute("data-feed-ad")) {
-          stream.append(item);
+          batch.append(item);
           continue;
         }
         const id = item.dataset.topicId;
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        stream.append(item);
+        batch.append(item);
         item.querySelectorAll("[data-card-images]").forEach(initializeCardImages);
         const share = item.querySelector("[data-share]");
         if (navigator.clipboard && share) share.hidden = false;
       }
+      stream.append(batch);
       count.textContent = `当前显示 ${seen.size} 篇主题`;
       status.textContent = nextPath ? "已加载更多主题" : "已显示全部主题";
       if (nextPath) {
         next.href = nextPath;
-        observer.observe(next);
+        observer.observe();
       } else {
         if (document.activeElement === next) {
           status.tabIndex = -1;
@@ -283,11 +288,11 @@ function observeFeedScroll() {
     } catch {
       status.textContent = "暂时无法自动加载，可点击下一页继续阅读。";
     } finally {
-      loading = false;
+      clearTimeout(loading);
     }
-  }, { rootMargin: "0px 0px 250px" });
-  observer.observe(next);
-  return () => observer.disconnect();
+  });
+  observer.observe();
+  return observer.disconnect;
 }
 
 (() => {

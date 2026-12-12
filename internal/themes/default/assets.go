@@ -49,8 +49,13 @@ var memberAccountScript []byte
 //go:embed static/private-panel.js
 var privatePanelScript []byte
 
+//go:embed static/scroll-pages.js
+var scrollPagesScript []byte
+
 //go:embed static/feed-layout.js
-var feedScript []byte
+var feedLayoutScript []byte
+
+var feedScript = bytes.Join([][]byte{scrollPagesScript, feedLayoutScript}, []byte("\n"))
 
 //go:embed static/topic-composer.js
 var topicComposerScript []byte
@@ -59,7 +64,9 @@ var topicComposerScript []byte
 var timelineScript []byte
 
 //go:embed static/thread-scroll.js
-var threadScrollScript []byte
+var threadScrollSource []byte
+
+var threadScrollScript = bytes.Join([][]byte{scrollPagesScript, threadScrollSource}, []byte("\n"))
 
 //go:embed static/thread-related.js
 var threadRelatedScript []byte

@@ -62,7 +62,7 @@ func (app *web) previewMarkdown(w http.ResponseWriter, r *http.Request, actor se
 		return
 	}
 	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
-	writePage(w, http.StatusOK, string(markdown.RenderEditable(body, r.URL.Path == markdownEditablePath)))
+	writePage(w, http.StatusOK, []byte(markdown.RenderEditable(body, r.URL.Path == markdownEditablePath)))
 }
 
 type markdownMention struct {

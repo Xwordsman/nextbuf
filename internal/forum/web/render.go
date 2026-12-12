@@ -386,11 +386,19 @@ func renderPage(w http.ResponseWriter, r *http.Request, status int, name string,
 		http.Error(w, "页面暂时无法加载", http.StatusInternalServerError)
 		return ""
 	}
-	writePage(w, status, body.String())
+	content := []byte(body.String())
+	if name == "feed-chunk" || name == "thread-posts-chunk" {
+		w.Header().Add("Vary", "Accept-Encoding")
+		if len(content) >= 1024 && acceptsGzip(r) && w.Header().Get("Content-Encoding") == "" {
+			content = gzipContent(content)
+			w.Header().Set("Content-Encoding", "gzip")
+		}
+	}
+	writePage(w, status, content)
 	return body.String()
 }
 
-func writePage(w http.ResponseWriter, status int, body string) {
+func writePage(w http.ResponseWriter, status int, body []byte) {
 	if w.Header().Get("Content-Type") == "" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	}
@@ -400,7 +408,7 @@ func writePage(w http.ResponseWriter, status int, body string) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(status)
-	_, _ = w.Write([]byte(body))
+	_, _ = w.Write(body)
 }
 
 func pageCSP(imageSources string, allowFrames bool) string {

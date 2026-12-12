@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 
 	"nextbuf/internal/plugins/ads"
 	"nextbuf/internal/plugins/blackhouse"
@@ -67,7 +68,7 @@ func buildForumAssets() (assets struct {
 			body.WriteString(separator)
 		}
 		content := body.Bytes()
-		return browserBundle{path: "/assets/" + name + "-" + themes.AssetVersion(content) + ext, content: content, gzip: gzipBundle(content)}
+		return browserBundle{path: "/assets/" + name + "-" + themes.AssetVersion(content) + ext, content: content, gzip: gzipContent(content)}
 	}
 	assets.style = bundle("community", ".css", "\n",
 		defaulttheme.StylesheetURL, defaulttheme.HomeStylesheetURL, verify.BadgeStylesheetURL,
@@ -119,15 +120,20 @@ func serveShopStylesheet(w http.ResponseWriter, r *http.Request) {
 	http.ServeFileFS(w, r, shop.Files, "static/shop.css")
 }
 
-func gzipBundle(content []byte) []byte {
+var gzipWriters = sync.Pool{New: func() any { return gzip.NewWriter(nil) }}
+
+func gzipContent(content []byte) []byte {
 	var compressed bytes.Buffer
-	writer := gzip.NewWriter(&compressed)
+	writer := gzipWriters.Get().(*gzip.Writer)
+	writer.Reset(&compressed)
 	_, _ = writer.Write(content)
 	_ = writer.Close()
+	writer.Reset(nil)
+	gzipWriters.Put(writer)
 	return compressed.Bytes()
 }
 
-func acceptsBundleGzip(r *http.Request) bool {
+func acceptsGzip(r *http.Request) bool {
 	for _, value := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
 		name, param, _ := strings.Cut(value, ";")
 		if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
@@ -144,10 +150,10 @@ func acceptsBundleGzip(r *http.Request) bool {
 
 func serveBrowserBundle(w http.ResponseWriter, r *http.Request, name, contentType string, plain, compressed []byte) {
 	w.Header().Add("Vary", "Accept-Encoding")
-	if r.Header.Get("Range") == "" && acceptsBundleGzip(r) {
+	if r.Header.Get("Range") == "" && acceptsGzip(r) {
 		w.Header().Set("Content-Encoding", "gzip")
 		if len(compressed) == 0 {
-			compressed = gzipBundle(plain)
+			compressed = gzipContent(plain)
 		}
 		w.Header().Set("Content-Length", strconv.Itoa(len(compressed)))
 		plain = compressed

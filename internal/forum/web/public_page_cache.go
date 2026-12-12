@@ -91,7 +91,7 @@ func (app *web) cachedPublicPage(w http.ResponseWriter, r *http.Request, actor s
 		w.Header().Add("Vary", "Accept")
 		w.Header().Set("Content-Security-Policy", page.CSP)
 		w.Header().Add("Server-Timing", "nextbuf_page_cache;desc=HIT")
-		writePage(w, http.StatusOK, page.Body)
+		writePage(w, http.StatusOK, []byte(page.Body))
 		return r, true
 	}
 	w.Header().Add("Server-Timing", "nextbuf_page_cache;desc=MISS")
