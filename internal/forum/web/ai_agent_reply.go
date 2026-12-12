@@ -6,18 +6,59 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"nextbuf/internal/forum/points"
 	"nextbuf/internal/plugins/aiagents"
 )
 
-var errAgentPermission = errors.New("操作会员已失去虚拟会员回复权限。")
+var errAgentPermission = errors.New("操作会员已失去虚拟会员发帖或回复权限。")
 
-func beginAgentReply(ctx context.Context, tx pgx.Tx, topic lockedTopic, operator int64, form replyForm, result *replyResult) (aiagents.Job, error) {
+func requireAgentOperator(ctx context.Context, tx pgx.Tx, operator int64) error {
 	settings, err := activeAISettings(ctx, tx)
 	if err != nil {
-		return aiagents.Job{}, err
+		return err
 	}
 	if !settings.CanReplyAs(operator) {
-		return aiagents.Job{}, errAgentPermission
+		return errAgentPermission
+	}
+	return nil
+}
+
+func agentTopicNode(ctx context.Context, tx pgx.Tx, operator int64, slug string) (int64, error) {
+	if err := requireAgentOperator(ctx, tx, operator); err != nil {
+		return 0, err
+	}
+	if slug == "" { // An unfinished draft may not have a node yet.
+		return 0, nil
+	}
+	nodeID, err := writableNodeID(ctx, tx, slug, 0)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, errNodeUnavailable
+	}
+	return nodeID, err
+}
+
+func checkAgentTopicOperator(ctx context.Context, tx pgx.Tx, operator, agent int64) error {
+	if err := points.LockUsers(ctx, tx, operator, agent); err != nil {
+		return err
+	}
+	var allowed bool
+	if err := tx.QueryRow(ctx, `SELECT NOT op.is_bot AND bot.is_bot FROM users op, users bot
+		WHERE op.id=$1 AND bot.id=$2`, operator, agent).Scan(&allowed); err != nil {
+		return err
+	}
+	if !allowed {
+		return errAgentPermission
+	}
+	policy, err := lockTrustPolicy(ctx, tx, operator)
+	if err != nil {
+		return err
+	}
+	return policy.checkPublish(ctx, tx, operator, false)
+}
+
+func beginAgentReply(ctx context.Context, tx pgx.Tx, topic lockedTopic, operator int64, form replyForm, result *replyResult) (aiagents.Job, error) {
+	if err := requireAgentOperator(ctx, tx, operator); err != nil {
+		return aiagents.Job{}, err
 	}
 	job, err := aiagents.StartReply(ctx, tx, aiagents.Job{
 		TopicID: topic.id, Target: form.Target, OperatorID: operator, Body: form.Body,

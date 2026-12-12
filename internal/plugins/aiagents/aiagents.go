@@ -139,6 +139,9 @@ func (j Job) StatusLabel() string {
 
 func (j Job) KindLabel() string {
 	if j.Frontend {
+		if j.TopicID == 0 {
+			return "前台手动发帖"
+		}
 		return "前台手动回复"
 	}
 	return map[string]string{"manual": "手动撰写", "direct": "定向提问", "warm": "无人解答"}[j.Kind]
@@ -217,8 +220,9 @@ func SaveAccount(ctx context.Context, pool *pgxpool.Pool, account Account) (int6
 			return err
 		}
 		if account.ID == 0 {
-			if err := tx.QueryRow(ctx, `INSERT INTO users (username, display_name, is_bot, show_profile_level)
-				VALUES ($1,$2,true,false) ON CONFLICT (username) DO NOTHING RETURNING id`, account.Username, account.Name).Scan(&account.ID); err != nil {
+			if err := tx.QueryRow(ctx, `INSERT INTO users (username, display_name, is_bot, trust_level)
+				SELECT $1, $2, true, COALESCE((registration_settings->>'initial_trust')::smallint, 0)
+				FROM site_settings WHERE singleton ON CONFLICT (username) DO NOTHING RETURNING id`, account.Username, account.Name).Scan(&account.ID); err != nil {
 				return err
 			}
 			_, err := tx.Exec(ctx, `INSERT INTO ai_agent_accounts (user_id, legacy_uid, specialties, node_ids, enabled, reply_style, reply_limit) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
@@ -273,7 +277,7 @@ func AssignAccounts(ctx context.Context, pool *pgxpool.Pool, ids, nodes []int64,
 
 const jobColumns = `j.id,j.agent_id,j.topic_id,j.node_id,j.trigger_post_id,j.published_post_id,j.published_topic_id,j.target_position,j.revision,j.attempts,
 	j.kind,j.status,j.title,j.body,j.brief,j.note,u.display_name,j.run_at,j.updated_at,j.generation,j.context_hash,
-	COALESCE(j.operator_id,0),j.request_key LIKE 'front-reply:%',u.username`
+	COALESCE(j.operator_id,0),(j.request_key LIKE 'front-reply:%' OR j.request_key LIKE 'front-topic:%'),u.username`
 
 func SelectJobs(ctx context.Context, pool *pgxpool.Pool, status string, before int64) ([]Job, error) {
 	rows, err := pool.Query(ctx, `SELECT `+jobColumns+` FROM ai_agent_jobs j JOIN users u ON u.id=j.agent_id

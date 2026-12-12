@@ -746,7 +746,10 @@
     showStatus('');
     if (!form) return;
     if (editing) headingText.textContent = form.dataset.topicEdit;
-    else initializeTopicFields(form);
+    else {
+      initializeTopicFields(form);
+      form.dispatchEvent(new Event('topic-composer-ready', { bubbles: true }));
+    }
     initialValues = formValues(form);
     minimize.hidden = false;
     const editor = form.querySelector('[data-markdown-editor]');
@@ -807,7 +810,7 @@
     closeComposer();
   });
   composer.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.defaultPrevented || composer.matches(':modal') || event.target.closest('.markdown-fullscreen[open]')) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || composer.matches(':modal') || event.target.closest('dialog') !== composer) return;
     event.preventDefault();
     closeComposer();
   });
@@ -819,7 +822,7 @@
   });
   resume.addEventListener('click', showComposer);
   content.addEventListener('focusin', event => {
-    if (event.target.matches('input, select, textarea, [contenteditable="true"], .topic-node-trigger, .topic-activity-trigger, [data-draw-trigger]') && !event.target.closest('.topic-node-picker, .topic-activity-options[popover]')) {
+    if (event.target.closest('dialog') === composer && event.target.matches('input, select, textarea, [contenteditable="true"], .topic-node-trigger, .topic-activity-trigger, [data-draw-trigger]') && !event.target.closest('.topic-node-picker, .topic-activity-options[popover]')) {
       lastField = event.target;
     }
   });

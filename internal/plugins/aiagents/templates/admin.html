@@ -55,9 +55,9 @@
     </div>{{end}}
     {{if not $a.Settings.Enabled}}<p class="field-hint">可在<a class="settings-help-link" href="/admin/extensions/plugins">插件管理</a>中启用插件。</p>{{end}}
     <div class="form-field">
-      <label for="ai-reply-operators">前台手动回复 · 授权会员 UID</label>
+      <label for="ai-reply-operators">前台手动发帖与回复 · 授权会员 UID</label>
       <input id="ai-reply-operators" name="reply_operator_ids" value="{{$a.ReplyOperators}}" placeholder="例如 1, 25, 108" aria-describedby="ai-reply-hint" autocomplete="off">
-      <p id="ai-reply-hint" class="field-hint">授权会员可在帖子回复框中指定或随机选择虚拟会员，手动撰写并发表。多个 UID 用逗号分隔，留空关闭。无需配置模型。</p>
+      <p id="ai-reply-hint" class="field-hint">授权会员可在发帖和回复时指定或随机选择虚拟会员。多个 UID 用逗号分隔，留空关闭。无需配置模型。</p>
     </div>
   </section>
   <section class="ai-admin-panel" aria-labelledby="ai-automation-heading">
@@ -185,7 +185,7 @@
     </div>
     <fieldset class="ai-admin-node-picker" aria-describedby="ai-nodes-hint">
       <legend>负责节点</legend>
-      <p class="field-hint" id="ai-nodes-hint">留空时，所有公开节点都可定向提问和前台手动回复。自动回答无人解答的主题需要指定节点。</p>
+      <p class="field-hint" id="ai-nodes-hint">留空时，所有公开节点都可定向提问、手动发帖和回复。自动回答无人解答的主题需要指定节点。</p>
       {{if $a.Nodes}}
       <div class="ai-admin-node-options">
         {{range $a.Nodes}}
@@ -369,4 +369,3 @@
 {{end}}
 
 {{define "ai-admin-job-status"}}<span class="ai-admin-status" data-status="{{.Status}}">{{.StatusLabel}}</span>{{end}}
-{{define "ai-agent-badge"}}<span class="profile-pill ai-agent-badge" title="社区虚拟会员，内容由模型生成或授权会员手动撰写" aria-label="社区 AI 虚拟会员">AI</span>{{end}}

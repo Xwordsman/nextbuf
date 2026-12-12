@@ -20,6 +20,32 @@
 .ai-reply-identity[data-delegated] .ai-reply-switch,
 .ai-reply-switch:hover { color: var(--accent); border-color: currentColor; }
 .ai-reply-identity[data-delegated] ~ .field-note { display: none; }
+.new-topic-footer .ai-reply-identity { margin-inline-end: 0; }
+.new-topic-footer .ai-reply-switch {
+  min-height: 42px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  background: var(--bg-canvas);
+}
+.new-topic-footer .ai-reply-identity + .topic-draft-status { flex: 1; }
+.ai-reply-picker [data-no-agents] { margin: 8px 10px; }
+@media (max-width: 640px) {
+  .new-topic-footer:has(.ai-reply-identity) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .new-topic-footer .ai-reply-identity + .topic-draft-status { grid-column: 1 / -1; order: -1; }
+  .new-topic-footer .ai-reply-identity + .topic-draft-status:empty { display: none; }
+}
+@media (max-width: 520px) {
+  .new-topic-footer .ai-reply-switch { gap: 4px; padding-inline: 8px; }
+  .new-topic-footer .ai-reply-switch .ti-user { display: none; }
+  .new-topic-footer:has(.ai-reply-identity) .topic-footer-actions { gap: 5px; }
+  .new-topic-footer:has(.ai-reply-identity) .topic-footer-actions :is(.button, .btn-outline-sm) {
+    min-width: 0;
+    padding-inline: 7px;
+  }
+}
 .ai-reply-picker { overscroll-behavior: contain; }
 .ai-reply-picker .form-field { margin-block: 12px; }
 .ai-reply-options { max-height: min(380px, 48dvh); overflow-y: auto; overscroll-behavior: contain; }

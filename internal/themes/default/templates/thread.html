@@ -34,7 +34,6 @@
       {{if $showVerification}}{{template "verification-linked-mark" $author.Verification}}{{end}}
       <span class="topic-author-handle">@{{.Topic.Username}}</span>
     </a>
-    {{if $author.AIAgent}}{{template "ai-agent-badge"}}{{end}}
     {{if and (not .Topic.Hidden) (not .Topic.Deleted) (not .Topic.AuthorRestriction) (index .Ads.Partners .Topic.Username)}}{{template "ads-partner-mark"}}{{end}}
     {{template "thread-author-restriction" .}}
     {{with $author.ID}}{{template "member-uid" (memberUID . (index $.ShopLooks $.Topic.Username).Marked)}}{{end}}
@@ -408,7 +407,6 @@
             {{if $showVerification}}{{template "verification-linked-mark" $author.Verification}}{{end}}
             <span class="topic-author-handle">@{{.Username}}</span>
           </a>
-          {{if $author.AIAgent}}{{template "ai-agent-badge"}}{{end}}
           {{if .AuthorRestriction}}{{template "member-restriction-badge" (restrictionBadge .AuthorRestriction .RestrictionEnds $page.Site.Time (printf "restriction-post-%d" .Position))}}{{end}}
           {{if and $replyProfile (not .AuthorRestriction) (index $page.Ads.Partners .Username)}}{{template "ads-partner-mark"}}{{end}}
           {{with $author.ID}}{{template "member-uid" (memberUID . $look.Marked)}}{{end}}

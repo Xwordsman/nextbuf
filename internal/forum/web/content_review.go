@@ -89,7 +89,7 @@ func (s store) writeContent(ctx context.Context, uploads []pendingUpload, write 
 	return err
 }
 
-func filterSubmission(ctx context.Context, tx pgx.Tx, settings contentWriteSettings, kind, submission string, author, topic int64, item *reviewPayload, uploads []pendingUpload) error {
+func filterSubmission(ctx context.Context, tx pgx.Tx, settings contentWriteSettings, kind, submission string, author, topic int64, item *reviewPayload, uploads []pendingUpload, uploadOwner int64) error {
 	var resolution string
 	err := tx.QueryRow(ctx, `SELECT COALESCE(resolution, '') FROM content_reviews WHERE author_id = $1 AND kind = $2 AND submission = $3`,
 		author, kind, submission).Scan(&resolution)
@@ -122,7 +122,7 @@ func filterSubmission(ctx context.Context, tx pgx.Tx, settings contentWriteSetti
 	if err != nil {
 		return err
 	}
-	if err := saveUploads(ctx, tx, uploads, author, nil, &id, ""); err != nil {
+	if err := saveUploads(ctx, tx, uploads, uploadOwner, nil, &id, ""); err != nil {
 		return err
 	}
 	return errContentQueued
@@ -275,7 +275,7 @@ func (s store) resolveContentReview(ctx context.Context, actor, id int64, action
 					return err
 				}
 				job.Title, job.Body = content.Title, content.Body
-				topicID, postID, err := publishAIAgent(ctx, tx, job, id, content.Markdown)
+				topicID, postID, err := publishAIAgent(ctx, tx, job, id, content)
 				if err != nil {
 					return err
 				}

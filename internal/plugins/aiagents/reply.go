@@ -50,16 +50,21 @@ func ParseReplyOperators(value string) ([]int64, error) {
 type ReplyChoice struct {
 	ID             int64
 	Name, Username string
+	NodeSlugs      string
 }
 
-const replyChoices = `SELECT u.id, u.display_name, u.username
+const availableAccounts = `
 	FROM ai_agent_accounts a JOIN users u ON u.id=a.user_id
 	WHERE a.enabled AND u.is_bot AND u.account_closed_at IS NULL
 	AND (u.silenced_until>now() OR u.suspended_until>now()) IS NOT TRUE
-	AND (cardinality(a.node_ids)=0 OR $1=ANY(a.node_ids))`
+	AND ($1::bigint=0 OR cardinality(a.node_ids)=0 OR $1=ANY(a.node_ids))`
 
 func ReplyChoices(ctx context.Context, pool *pgxpool.Pool, nodeID int64) ([]ReplyChoice, error) {
-	rows, err := pool.Query(ctx, replyChoices+` ORDER BY u.username`, nodeID)
+	// The new-topic composer can change nodes without reloading the form.
+	rows, err := pool.Query(ctx, `SELECT u.id, u.display_name, u.username,
+		CASE WHEN $1::bigint=0 AND cardinality(a.node_ids)>0 THEN
+			COALESCE((SELECT string_agg(n.slug,' ') FROM nodes n WHERE n.id=ANY(a.node_ids) AND n.is_public), '-')
+		ELSE '' END`+availableAccounts+` ORDER BY u.username`, nodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +81,7 @@ func ChooseReplyAccount(ctx context.Context, tx pgx.Tx, nodeID int64, choice str
 			return account, ErrAccount
 		}
 	}
-	err := tx.QueryRow(ctx, replyChoices+` AND ($2::bigint=0 OR a.user_id=$2)
+	err := tx.QueryRow(ctx, `SELECT u.id, u.display_name, u.username`+availableAccounts+` AND ($2::bigint=0 OR a.user_id=$2)
 		ORDER BY random() LIMIT 1 FOR SHARE OF a`, nodeID, id).Scan(&account.ID, &account.Name, &account.Username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrAccount
@@ -94,6 +99,19 @@ func StartReply(ctx context.Context, tx pgx.Tx, job Job, nodeID int64, choice, s
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return prior, err
 	}
+	return startFrontendJob(ctx, tx, job, nodeID, choice, key)
+}
+
+func TopicRequestKey(operator int64, submission string) string {
+	return fmt.Sprintf("front-topic:%d:%s", operator, submission)
+}
+
+// The composer lock serializes publishes and checks for a completed request first.
+func StartTopic(ctx context.Context, tx pgx.Tx, job Job, choice, submission string) (Job, error) {
+	return startFrontendJob(ctx, tx, job, job.NodeID, choice, TopicRequestKey(job.OperatorID, submission))
+}
+
+func startFrontendJob(ctx context.Context, tx pgx.Tx, job Job, nodeID int64, choice, key string) (Job, error) {
 	account, err := ChooseReplyAccount(ctx, tx, nodeID, choice)
 	if err != nil {
 		return job, err

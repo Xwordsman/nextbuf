@@ -1,30 +1,43 @@
 {{define "ai-reply-identity"}}
-{{if .ReplyForm.Agents}}
-  {{$choice := .ReplyForm.Agent}}
-  {{$found := or (eq $choice "") (eq $choice "random")}}
+{{$topic := eq .Kind "new-topic"}}
+{{$choice := .ReplyForm.Agent}}
+{{$agents := .ReplyForm.Agents}}
+{{$label := "回复身份"}}
+{{if $topic}}
+  {{$choice = .TopicForm.Agent}}
+  {{$agents = .TopicForm.Agents}}
+  {{$label = "发帖身份"}}
+{{end}}
+{{if or $topic $agents}}
+  {{$found := or (eq $choice "") (and $agents (eq $choice "random"))}}
   <div class="ai-reply-identity">
-    <select name="reply_agent" aria-label="回复身份" autocomplete="off">
+    <select name="{{if $topic}}topic_agent{{else}}reply_agent{{end}}" aria-label="{{$label}}" autocomplete="off">
       <option value="">本人</option>
-      <option value="random"{{if eq $choice "random"}} selected{{end}}>随机虚拟会员</option>
-      <optgroup label="指定虚拟会员">
-        {{range .ReplyForm.Agents}}<option value="{{.ID}}" data-name="{{.Name}}" data-username="{{.Username}}"{{if eq $choice (printf "%d" .ID)}}{{$found = true}} selected{{end}}>{{.Name}} @{{.Username}} · UID {{.ID}}</option>{{end}}
+      {{if $agents}}
+      <option value="random"{{if eq $choice "random"}} selected{{end}}>随机账号</option>
+      <optgroup label="指定账号">
+        {{range $agents}}<option value="{{.ID}}" data-name="{{.Name}}" data-username="{{.Username}}"{{with .NodeSlugs}} data-nodes="{{.}}"{{end}}{{if eq $choice (printf "%d" .ID)}}{{$found = true}} selected{{end}}>{{.Name}} @{{.Username}} · UID {{.ID}}</option>{{end}}
       </optgroup>
+      {{end}}
       {{if not $found}}<option value="unavailable" selected hidden>请重新选择身份</option>{{end}}
     </select>
     <button class="ai-reply-switch" type="button" aria-haspopup="dialog" hidden>{{template "icon-user"}}<span></span>{{template "icon-chevron"}}</button>
-    <dialog class="member-account-dialog ai-reply-picker" aria-labelledby="ai-reply-heading">
+    <dialog class="member-account-dialog ai-reply-picker" aria-label="选择{{$label}}">
       <header class="thread-report-heading">
-        <h2 id="ai-reply-heading">选择回复身份</h2>
+        <h2>选择{{$label}}</h2>
         <button class="reply-action" type="button" aria-label="关闭">{{template "icon-close"}}</button>
       </header>
+      {{if $agents}}
       <div class="form-field">
-        <input type="search" aria-label="搜索虚拟会员" placeholder="搜索昵称、用户名或 UID" autocomplete="off" autofocus>
+        <input type="search" aria-label="搜索账号" placeholder="搜索昵称、用户名或 UID" autocomplete="off" autofocus>
       </div>
+      {{end}}
       <div class="ai-reply-options"></div>
-      <p class="field-hint" role="status" hidden>没有找到匹配的虚拟会员</p>
+      <p class="field-hint" role="status" hidden>没有找到匹配的账号</p>
+      <p class="field-hint" data-no-agents hidden>当前节点暂无可选账号{{if .User.IsAdmin}} · <a href="/admin/extensions/plugins/ai-agents?tab=accounts">管理账号</a>{{end}}</p>
     </dialog>
   </div>
 {{else}}
-  <span class="field-note">当前节点暂无可用虚拟会员{{if .User.IsAdmin}} · <a href="/admin/extensions/plugins/ai-agents?tab=accounts">管理账号</a>{{end}}</span>
+  <span class="field-note">当前节点暂无可选账号{{if .User.IsAdmin}} · <a href="/admin/extensions/plugins/ai-agents?tab=accounts">管理账号</a>{{end}}</span>
 {{end}}
 {{end}}

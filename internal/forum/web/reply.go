@@ -130,10 +130,10 @@ func (app *web) submitReply(w http.ResponseWriter, r *http.Request, topic topics
 		form.Errors["form"] = rate.message
 		return form, http.StatusTooManyRequests
 	case errors.Is(err, aiagents.ErrDisabled), errors.Is(err, errAgentPermission):
-		form.Errors["form"] = "当前账号没有使用虚拟会员回复的权限。"
+		form.Errors["form"] = "当前账号没有切换回复身份的权限。"
 		return form, http.StatusForbidden
 	case errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob):
-		form.Errors["form"] = "虚拟会员不可用，请刷新后重新选择回复身份。"
+		form.Errors["form"] = "所选账号不可用，请刷新后重新选择回复身份。"
 		return form, http.StatusUnprocessableEntity
 	case errors.Is(err, errTrustPermission):
 		form.Errors["form"] = "你的账号当前无法发布回复。"
@@ -170,7 +170,7 @@ func (app *web) submitReply(w http.ResponseWriter, r *http.Request, topic topics
 		author, notice := actor.Username, postEnhanceSuccessMessage(activity)
 		if result.agent.ID != 0 {
 			author = result.agent.Username
-			notice = "已使用虚拟会员「" + result.agent.Name + "」回复。"
+			notice = "已使用「" + result.agent.Name + "」回复。"
 		}
 		location := firstReplyLocation(r, topic.ID, result.position, author == topic.Username)
 		if async {
@@ -379,7 +379,7 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		}
 		if reviewID == 0 {
 			item := reviewPayload{Body: form.Body, Markdown: form.Markdown, Target: form.Target, LegacyLottery: form.legacyLottery, AIJob: form.aiJob}
-			if err := filterSubmission(ctx, tx, settings, "reply", form.Submission, actorID, topicID, &item, form.uploads); err != nil {
+			if err := filterSubmission(ctx, tx, settings, "reply", form.Submission, actorID, topicID, &item, form.uploads, actorID); err != nil {
 				return err
 			}
 			form.Body = item.Body

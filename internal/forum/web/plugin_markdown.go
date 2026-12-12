@@ -70,7 +70,6 @@ type markdownMention struct {
 	Name     string `json:"name"`
 	Avatar   string `json:"avatar"`
 	Author   bool   `json:"author"`
-	AIAgent  bool   `json:"ai_agent,omitempty"`
 }
 
 func (app *web) markdownMentionSuggestions(w http.ResponseWriter, r *http.Request, actor sessionUser) {
@@ -103,7 +102,7 @@ func (app *web) markdownMentionSuggestions(w http.ResponseWriter, r *http.Reques
 			GROUP BY p.author_id
 		)
 		SELECT recipient.username, recipient.display_name, COALESCE(recipient.avatar_key, ''),
-			COALESCE(recipient.id = (SELECT author_id FROM topic), false) AS author, recipient.is_bot
+			COALESCE(recipient.id = (SELECT author_id FROM topic), false) AS author
 		FROM users recipient LEFT JOIN participants p ON p.author_id = recipient.id
 		LEFT JOIN ai_agent_accounts a ON $4 AND a.user_id = recipient.id AND a.enabled
 		WHERE ($1 = 0 OR EXISTS (SELECT 1 FROM topic)) AND `+mentionRecipientFilter+`
@@ -124,7 +123,7 @@ func (app *web) markdownMentionSuggestions(w http.ResponseWriter, r *http.Reques
 		for rows.Next() {
 			var item markdownMention
 			var key string
-			if err := rows.Scan(&item.Username, &item.Name, &key, &item.Author, &item.AIAgent); err != nil {
+			if err := rows.Scan(&item.Username, &item.Name, &key, &item.Author); err != nil {
 				app.databaseError(w, r, err)
 				return
 			}

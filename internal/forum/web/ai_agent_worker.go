@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -89,7 +90,7 @@ func runAIAgent(ctx context.Context, pool *pgxpool.Pool, job aiagents.Job) error
 		if job.Kind != "manual" && !settings.AutoPublish && job.Generation.ApprovedBy == 0 {
 			return aiagents.SetResult(ctx, tx, job, "draft", "等待管理员确认", 0, 0, fingerprint)
 		}
-		topicID, postID, err := publishAIAgent(ctx, tx, job, 0, job.Kind == "manual")
+		topicID, postID, err := publishAIAgent(ctx, tx, job, 0, reviewPayload{Markdown: job.Kind == "manual"})
 		if errors.Is(err, errContentQueued) {
 			return aiagents.SetResult(ctx, tx, job, "review", "待内容审核", 0, 0, fingerprint)
 		}
@@ -179,7 +180,18 @@ func checkAITarget(ctx context.Context, tx pgx.Tx, job aiagents.Job, settings ai
 	return account, discussion, nil
 }
 
-func publishAIAgent(ctx context.Context, tx pgx.Tx, job aiagents.Job, reviewID int64, markdown bool) (topicID, postID int64, err error) {
+func finishAgentTopic(ctx context.Context, tx pgx.Tx, job aiagents.Job, topicID int64) error {
+	if topicID == 0 {
+		return aiagents.SetResult(ctx, tx, job, "review", "待内容审核", 0, 0, nil)
+	}
+	var postID int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM posts WHERE topic_id=$1 AND position=1`, topicID).Scan(&postID); err != nil {
+		return err
+	}
+	return aiagents.SetResult(ctx, tx, job, "published", "", postID, topicID, nil)
+}
+
+func publishAIAgent(ctx context.Context, tx pgx.Tx, job aiagents.Job, reviewID int64, content reviewPayload) (topicID, postID int64, err error) {
 	submission := aiagents.Submission(job.ID)
 	if job.TopicID == 0 {
 		var slug string
@@ -187,15 +199,22 @@ func publishAIAgent(ctx context.Context, tx pgx.Tx, job aiagents.Job, reviewID i
 		if err != nil {
 			return 0, 0, err
 		}
-		topicID, err = publishTopicTx(ctx, tx, job.AgentID, topicForm{Node: slug, Title: job.Title, Body: job.Body,
-			Markdown: true, Submission: submission, aiJob: job.ID}, reviewID)
+		form := topicForm{Node: slug, Title: job.Title, Body: job.Body, Markdown: content.Markdown,
+			Tags: content.Tags, Activity: content.Activity, Submission: submission, aiJob: job.ID}
+		if job.Frontend {
+			if _, err := aiagents.ChooseReplyAccount(ctx, tx, job.NodeID, strconv.FormatInt(job.AgentID, 10)); err != nil {
+				return 0, 0, err
+			}
+			form.aiOperator = job.OperatorID
+		}
+		topicID, err = publishTopicTx(ctx, tx, job.AgentID, form, reviewID)
 		if err != nil {
 			return 0, 0, err
 		}
 		err = tx.QueryRow(ctx, `SELECT id FROM posts WHERE topic_id=$1 AND position=1`, topicID).Scan(&postID)
 		return topicID, postID, err
 	}
-	form := replyForm{Body: job.Body, Target: job.Target, Markdown: markdown, Submission: submission, aiJob: job.ID}
+	form := replyForm{Body: job.Body, Target: job.Target, Markdown: content.Markdown, Submission: submission, aiJob: job.ID}
 	if job.Frontend {
 		form.aiOperator = job.OperatorID
 	}

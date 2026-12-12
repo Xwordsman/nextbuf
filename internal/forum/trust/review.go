@@ -36,6 +36,7 @@ type trustCandidate struct {
 	level      int
 	registered *time.Time
 	promoted   *time.Time
+	override   *Rules
 }
 
 type trustStats struct {
@@ -54,44 +55,78 @@ func trustReviewCutoff(now time.Time) time.Time {
 	return cutoff
 }
 
-// Discourse checks TL0 and TL1 when a member opens a topic. Limit the locked
-// section to one account and read only the rules for the next level.
+const basicCandidates = `SELECT u.id, u.trust_level, u.registered_at, ts.settings
+	FROM users u LEFT JOIN trust_settings ts ON ts.level = u.trust_level + 1
+	WHERE NOT u.trust_locked AND u.trust_level < 2`
+
+func (user trustCandidate) promoteBasic(ctx context.Context, tx pgx.Tx) (bool, error) {
+	rules := ForLevel(user.level+1, user.override)
+	if user.registered != nil && time.Since(*user.registered) < time.Duration(rules.Minutes)*time.Minute {
+		return false, nil
+	}
+	stats, err := lifetimeTrustStats(ctx, tx, user.id, user.level == 1)
+	if err != nil || !basicTrustMet(rules, stats) {
+		return false, err
+	}
+	err = WriteLevel(ctx, tx, user.id, 0, user.level, user.level+1, false)
+	return err == nil, err
+}
+
+// ReviewBasic checks TL0 and TL1 when a member opens a topic.
 func ReviewBasic(ctx context.Context, pool *pgxpool.Pool, id int64) (bool, error) {
 	promoted := false
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		var user trustCandidate
-		var override *Rules
-		err := tx.QueryRow(ctx, `SELECT u.id, u.trust_level, u.registered_at, ts.settings
-			FROM users u LEFT JOIN trust_settings ts ON ts.level = u.trust_level + 1
-			WHERE u.id = $1 AND NOT u.trust_locked AND u.trust_level < 2
-			FOR NO KEY UPDATE OF u`, id).Scan(&user.id, &user.level, &user.registered, &override)
+		err := tx.QueryRow(ctx, basicCandidates+` AND u.id = $1 FOR NO KEY UPDATE OF u`, id).
+			Scan(&user.id, &user.level, &user.registered, &user.override)
 		if err == pgx.ErrNoRows {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		rules := ForLevel(user.level+1, override)
-		if user.registered != nil && time.Since(*user.registered) < time.Duration(rules.Minutes)*time.Minute {
-			return nil
-		}
-		stats, err := lifetimeTrustStats(ctx, tx, id, user.level == 1)
-		if err != nil || !basicTrustMet(rules, stats) {
-			return err
-		}
-		if err := WriteLevel(ctx, tx, id, 0, user.level, user.level+1, false); err != nil {
-			return err
-		}
-		promoted = true
-		return nil
+		promoted, err = user.promoteBasic(ctx, tx)
+		return err
 	})
 	return promoted && err == nil, err
+}
+
+// Managed accounts have no browser session to trigger ReviewBasic.
+func reviewBasicAgents(ctx context.Context, tx pgx.Tx, cutoff time.Time) error {
+	rows, err := tx.Query(ctx, basicCandidates+`
+		AND u.is_bot AND u.account_closed_at IS NULL
+		AND EXISTS (SELECT FROM ai_agent_accounts a WHERE a.user_id = u.id)
+		AND (u.trust_reviewed_at IS NULL OR u.trust_reviewed_at < $1)
+		ORDER BY u.trust_reviewed_at NULLS FIRST, u.id LIMIT 40 FOR NO KEY UPDATE OF u SKIP LOCKED`, cutoff)
+	if err != nil {
+		return err
+	}
+	candidates, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (trustCandidate, error) {
+		var user trustCandidate
+		err := row.Scan(&user.id, &user.level, &user.registered, &user.override)
+		return user, err
+	})
+	if err != nil || len(candidates) == 0 {
+		return err
+	}
+	ids := make([]int64, 0, len(candidates))
+	for _, user := range candidates {
+		if _, err := user.promoteBasic(ctx, tx); err != nil {
+			return err
+		}
+		ids = append(ids, user.id)
+	}
+	_, err = tx.Exec(ctx, `UPDATE users SET trust_reviewed_at = $2 WHERE id = ANY($1)`, ids, cutoff)
+	return err
 }
 
 func reviewBatch(ctx context.Context, pool *pgxpool.Pool) error {
 	now := time.Now().UTC()
 	cutoff := trustReviewCutoff(now)
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if err := reviewBasicAgents(ctx, tx, cutoff); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `SELECT id, trust_level, registered_at, trust_promoted_at
 			FROM users WHERE NOT trust_locked AND trust_level IN (2, 3)
 			AND (trust_reviewed_at IS NULL OR trust_reviewed_at < $1)

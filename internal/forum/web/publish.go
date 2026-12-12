@@ -20,6 +20,7 @@ import (
 
 	"nextbuf/internal/forum/points"
 	"nextbuf/internal/forum/topics"
+	"nextbuf/internal/plugins/aiagents"
 	"nextbuf/internal/plugins/markdown"
 	"nextbuf/internal/plugins/postenhance"
 )
@@ -32,6 +33,8 @@ var (
 )
 
 type topicForm struct {
+	Agent          string
+	Agents         []aiagents.ReplyChoice
 	Node           string
 	Title          string
 	Body           string
@@ -47,6 +50,7 @@ type topicForm struct {
 	removeFiles    []string
 	uploads        []pendingUpload
 	aiJob          int64
+	aiOperator     int64
 }
 
 type attachmentFieldView struct {
@@ -107,6 +111,17 @@ func (app *web) createTopic(w http.ResponseWriter, r *http.Request, actor sessio
 		return
 	}
 	data.TopicForm.TagSuggestions = suggestions
+	loadAgents := func() bool {
+		if site.AIAgents.CanReplyAs(actor.ID) {
+			choices, err := aiagents.ReplyChoices(r.Context(), app.store.pool, 0)
+			if err != nil {
+				app.databaseError(w, r, err)
+				return false
+			}
+			data.TopicForm.Agents = choices
+		}
+		return true
+	}
 	if r.Method != http.MethodPost {
 		data.TopicForm.Markdown = site.Markdown.Enabled
 		data.TopicForm.Submission = newTopicSubmission()
@@ -122,6 +137,9 @@ func (app *web) createTopic(w http.ResponseWriter, r *http.Request, actor sessio
 				data.TopicForm.Enhance.Kind = ""
 			}
 		}
+		if !loadAgents() {
+			return
+		}
 		if r.Header.Get("Accept") == topicComposerMediaType {
 			data.Site = site
 			renderPage(w, r, http.StatusOK, "new-topic-form", data)
@@ -136,9 +154,15 @@ func (app *web) createTopic(w http.ResponseWriter, r *http.Request, actor sessio
 			writeTopicPublication(w, status, topicPublication{Errors: issues, Submission: data.TopicForm.Submission})
 			return
 		}
-		app.render(w, r, status, data)
+		if loadAgents() {
+			app.render(w, r, status, data)
+		}
 	}
 	uploads, uploadIssue, uploadStatus := app.readUploadForm(w, r, false)
+	data.TopicForm.Agent = r.PostForm.Get("topic_agent")
+	if len(r.PostForm["topic_agent"]) > 1 {
+		issues["form"] = "请只选择一个发帖身份。"
+	}
 	data.TopicForm.Node = r.PostForm.Get("node")
 	data.TopicForm.Title = strings.TrimSpace(r.PostForm.Get("title"))
 	data.TopicForm.Body, data.TopicForm.Markdown = submittedPostBody(r, false)
@@ -150,6 +174,10 @@ func (app *web) createTopic(w http.ResponseWriter, r *http.Request, actor sessio
 	}
 	if data.TopicForm.Submission == saved.Submission {
 		data.TopicForm.Draft = saved.Draft
+		if saved.Agent != "" && !r.PostForm.Has("topic_agent") {
+			data.TopicForm.Agent = saved.Agent
+			issues["form"] = "请确认草稿的发帖身份。"
+		}
 	}
 	data.TopicForm.Draft.Revision, _ = strconv.Atoi(r.PostForm.Get("draft_revision"))
 	data.TopicForm.Draft.ScheduleValue = r.PostForm.Get("schedule_at")
@@ -255,6 +283,12 @@ func (app *web) createTopic(w http.ResponseWriter, r *http.Request, actor sessio
 		case errors.As(err, &rate):
 			issues["form"] = rate.message
 			renderErrors(http.StatusTooManyRequests)
+		case errors.Is(err, aiagents.ErrDisabled), errors.Is(err, errAgentPermission):
+			issues["form"] = "当前账号没有切换发帖身份的权限。"
+			renderErrors(http.StatusForbidden)
+		case errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob):
+			issues["form"] = "所选账号不可用，请重新选择发帖身份。"
+			renderErrors(http.StatusUnprocessableEntity)
 		case errors.Is(err, errTrustPermission):
 			issues["form"] = "你的账号当前无法发布主题。"
 			renderErrors(http.StatusForbidden)
@@ -382,14 +416,14 @@ func (s store) publishTopic(ctx context.Context, actorID int64, form topicForm) 
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if revision != form.Draft.Revision {
-			if errors.Is(err, pgx.ErrNoRows) {
-				// The previous submission may have committed and removed the draft.
-				topicID, err = completedTopicSubmission(ctx, tx, actorID, form.Submission)
-				if !errors.Is(err, pgx.ErrNoRows) {
-					return err
-				}
+		if errors.Is(err, pgx.ErrNoRows) {
+			// A retry may follow a committed publish, including a random author or a removed draft.
+			topicID, err = completedTopicSubmission(ctx, tx, actorID, form.Submission)
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
 			}
+		}
+		if revision != form.Draft.Revision {
 			return errTopicDraftChanged
 		}
 		topicID, err = publishComposedTopic(ctx, tx, actorID, form)
@@ -405,9 +439,12 @@ func completedTopicSubmission(ctx context.Context, tx pgx.Tx, actorID int64, sub
 		WHERE t.slug = $1 AND t.author_id = $2 AND n.is_public
 		UNION ALL
 		SELECT 0, COALESCE(resolution, '') FROM content_reviews WHERE submission = $1 AND author_id = $2 AND kind = 'topic'
-		ORDER BY 1 DESC LIMIT 1`, submission, actorID).Scan(&topicID, &resolution)
+		UNION ALL
+		SELECT j.published_topic_id, j.status FROM ai_agent_jobs j
+		WHERE j.request_key=$3 AND j.operator_id=$2
+		ORDER BY 1 DESC LIMIT 1`, submission, actorID, aiagents.TopicRequestKey(actorID, submission)).Scan(&topicID, &resolution)
 	if err == nil && topicID == 0 {
-		if resolution == "rejected" {
+		if resolution == "rejected" || resolution == "failed" {
 			return 0, errReviewRejected
 		}
 		return 0, errContentQueued
@@ -420,6 +457,13 @@ func publishTopicTx(ctx context.Context, tx pgx.Tx, actorID int64, form topicFor
 		settings, err := loadContentWriteSettings(ctx, tx, reviewID)
 		if err != nil {
 			return err
+		}
+		uploadOwner := actorID
+		if form.aiOperator != 0 {
+			uploadOwner = form.aiOperator
+			if err := checkAgentTopicOperator(ctx, tx, form.aiOperator, actorID); err != nil {
+				return err
+			}
 		}
 		policy, err := lockTrustPolicy(ctx, tx, actorID)
 		if err != nil {
@@ -457,7 +501,7 @@ func publishTopicTx(ctx context.Context, tx pgx.Tx, actorID int64, form topicFor
 		}
 		if reviewID == 0 {
 			item := reviewPayload{Title: form.Title, Body: form.Body, Markdown: form.Markdown, Node: form.Node, Tags: form.Tags, Activity: form.Activity, AIJob: form.aiJob}
-			if err := filterSubmission(ctx, tx, settings, "topic", form.Submission, actorID, 0, &item, form.uploads); err != nil {
+			if err := filterSubmission(ctx, tx, settings, "topic", form.Submission, actorID, 0, &item, form.uploads, uploadOwner); err != nil {
 				return err
 			}
 			form.Title, form.Body = item.Title, item.Body
@@ -497,7 +541,7 @@ func publishTopicTx(ctx context.Context, tx pgx.Tx, actorID int64, form topicFor
 				return err
 			}
 		}
-		if err := saveContentUploads(ctx, tx, form.uploads, actorID, postID, reviewID); err != nil {
+		if err := saveContentUploads(ctx, tx, form.uploads, uploadOwner, postID, reviewID); err != nil {
 			return err
 		}
 		if err := notifyMentions(ctx, tx, postID, actorID, form.Body, form.Markdown, nil); err != nil {

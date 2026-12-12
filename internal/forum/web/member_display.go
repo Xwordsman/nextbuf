@@ -16,7 +16,6 @@ type publicAuthor struct {
 	Level                     int
 	ShowLevel                 bool
 	BlackhouseEligible        bool
-	AIAgent                   bool
 	TrustNumber, TrustName    string
 	Verification              verify.Badge
 }
@@ -70,14 +69,13 @@ func (app *web) populateMemberDisplay(r *http.Request, data *view) {
 		SELECT u.id, u.username, CASE WHEN u.username = $2 THEN u.profile_signature ELSE '' END,
 		       CASE WHEN NOT $3::boolean THEN '' WHEN u.is_admin THEN '管理员'
 		            WHEN g.patrol = 'all' THEN '超级版主' WHEN g.patrol = 'nodes' THEN '版主' ELSE '' END,
-		       u.trust_level, u.show_profile_level AND NOT u.is_bot,
+		       u.trust_level, u.show_profile_level,
 		       NOT u.is_admin AND NOT u.is_bot AND u.account_closed_at IS NULL,
 		       COALESCE(ts.settings->>'Name', ''),
-		       COALESCE(v.kind, ''), COALESCE(v.title, ''), COALESCE(v.organization, ''), a.user_id IS NOT NULL
+		       COALESCE(v.kind, ''), COALESCE(v.title, ''), COALESCE(v.organization, '')
 		FROM users u LEFT JOIN admin_groups g ON g.id = u.admin_group_id AND $3
-		LEFT JOIN trust_settings ts ON ts.level = u.trust_level AND u.show_profile_level AND NOT u.is_bot
+		LEFT JOIN trust_settings ts ON ts.level = u.trust_level AND u.show_profile_level
 		LEFT JOIN user_verifications v ON $4 AND v.user_id = u.id AND v.status = 'approved'
-		LEFT JOIN ai_agent_accounts a ON a.user_id = u.id
 		WHERE u.username = ANY($1)
 	`, usernames, signatureAuthor, isThread, settings.Enabled)
 	if err != nil {
@@ -87,7 +85,7 @@ func (app *web) populateMemberDisplay(r *http.Request, data *view) {
 	profiles, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (publicAuthor, error) {
 		var author publicAuthor
 		err := row.Scan(&author.ID, &author.Username, &author.Signature, &author.Role, &author.Level, &author.ShowLevel, &author.BlackhouseEligible, &author.TrustName,
-			&author.Verification.Kind, &author.Verification.Title, &author.Verification.Organization, &author.AIAgent)
+			&author.Verification.Kind, &author.Verification.Title, &author.Verification.Organization)
 		return author, err
 	})
 	if err != nil {

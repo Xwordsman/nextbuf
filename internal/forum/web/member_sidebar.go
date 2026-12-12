@@ -55,7 +55,7 @@ func (app *web) populateSidebarMember(r *http.Request, data *view) {
 func (s store) sidebarMember(ctx context.Context, user sessionUser, site siteSettings) (sidebarMemberView, error) {
 	member := sidebarMemberView{Level: user.Trust, TrustNumber: site.TrustLabel(user.Trust), RepliesURL: site.Links.userActivityPath(user.Username, "replies", 1)}
 	var override *trust.Rules
-	err := s.pool.QueryRow(ctx, `SELECT u.profile_signature, u.show_profile_level AND NOT u.is_bot, ts.settings,
+	err := s.pool.QueryRow(ctx, `SELECT u.profile_signature, u.show_profile_level, ts.settings,
 		CASE WHEN u.show_profile_title THEN COALESCE(bt.name, u.profile_title) ELSE '' END,
 		COALESCE(bt.title_style, ''), COALESCE(v.kind, ''), COALESCE(v.title, ''), COALESCE(v.organization, ''),
 		`+profileTopicCount+`, `+profileReplyCount+`,

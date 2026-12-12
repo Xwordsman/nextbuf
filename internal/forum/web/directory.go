@@ -25,7 +25,6 @@ type profileIdentity struct {
 	Website, Company, Position, Location, Bio          string
 	Level                                              int
 	Bot, Admin, Closed, ShowLevel, HasCover            bool
-	AIAgent                                            bool
 	AllowFollowers, IndexProfile, PublicLikes          bool
 	RegisteredAt                                       *time.Time
 	Verification                                       verify.Badge
@@ -43,16 +42,15 @@ func (s store) profileIdentity(ctx context.Context, site siteSettings, username 
 		u.profile_cover IS NOT NULL AND u.account_closed_at IS NULL,
 		u.allow_followers AND u.account_closed_at IS NULL, u.index_profile AND u.account_closed_at IS NULL AND NOT u.is_bot, u.public_likes AND u.account_closed_at IS NULL,
 		COALESCE(v.kind, ''), COALESCE(v.title, ''), COALESCE(v.organization, ''),
-		`+blackhouse.ContentRestriction+`, `+blackhouse.ContentRestrictionEnd+`, a.user_id IS NOT NULL FROM users u
+		`+blackhouse.ContentRestriction+`, `+blackhouse.ContentRestrictionEnd+` FROM users u
 		LEFT JOIN trust_settings ts ON ts.level = u.trust_level
 		LEFT JOIN active_badge_titles bt ON bt.user_id = u.id AND u.show_profile_title
 		LEFT JOIN public_user_verifications v ON v.user_id = u.id AND $2
-		LEFT JOIN ai_agent_accounts a ON a.user_id = u.id
 		WHERE u.username = $1`, username, showVerification).Scan(&profile.ID, &profile.Name, &profile.Level, &override, &profile.Avatar,
 		&profile.Title, &profile.Style, &profile.Bot, &profile.Admin, &profile.Closed, &profile.RegisteredAt,
 		&profile.Website, &profile.Company, &profile.Position, &profile.Location, &profile.Bio, &profile.ShowLevel, &profile.HasCover,
 		&profile.AllowFollowers, &profile.IndexProfile, &profile.PublicLikes,
-		&profile.Verification.Kind, &profile.Verification.Title, &profile.Verification.Organization, &profile.Restriction, &profile.RestrictionEnds, &profile.AIAgent)
+		&profile.Verification.Kind, &profile.Verification.Title, &profile.Verification.Organization, &profile.Restriction, &profile.RestrictionEnds)
 	if err == nil {
 		profile.TrustNumber = site.TrustLabel(profile.Level)
 		profile.TrustName = trust.ForLevel(profile.Level, override).Name

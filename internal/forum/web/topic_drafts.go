@@ -12,6 +12,7 @@ import (
 
 	"nextbuf/internal/forum/media"
 	"nextbuf/internal/forum/points"
+	"nextbuf/internal/plugins/aiagents"
 	"nextbuf/internal/plugins/postenhance"
 )
 
@@ -28,6 +29,7 @@ type topicDraftState struct {
 }
 
 type topicDraftPayload struct {
+	Agent             string `json:",omitempty"`
 	Node, Title, Body string
 	Tags              []string
 	Markdown          bool
@@ -53,7 +55,7 @@ func (s store) topicDraft(ctx context.Context, author int64, siteTime timeSettin
 	if draft.ScheduledAt != nil {
 		draft.ScheduleValue = siteTime.local(*draft.ScheduledAt).Format(topicScheduleLayout)
 	}
-	form.Node, form.Title, form.Body = payload.Node, payload.Title, payload.Body
+	form.Node, form.Title, form.Body, form.Agent = payload.Node, payload.Title, payload.Body, payload.Agent
 	form.Tags, form.TagText = payload.Tags, strings.Join(payload.Tags, ", ")
 	form.Markdown, form.Enhance = payload.Markdown, payload.Enhance
 	return form, nil
@@ -79,7 +81,16 @@ func (s store) saveTopicDraft(ctx context.Context, author int64, form topicForm,
 		if err := lockTopicComposer(ctx, tx, author); err != nil {
 			return err
 		}
-		payload := topicDraftPayload{Node: form.Node, Title: form.Title, Body: form.Body, Tags: form.Tags,
+		if form.Agent != "" {
+			nodeID, err := agentTopicNode(ctx, tx, author, form.Node)
+			if err != nil {
+				return err
+			}
+			if _, err := aiagents.ChooseReplyAccount(ctx, tx, nodeID, form.Agent); err != nil {
+				return err
+			}
+		}
+		payload := topicDraftPayload{Node: form.Node, Title: form.Title, Body: form.Body, Tags: form.Tags, Agent: form.Agent,
 			Markdown: form.Markdown, Enhance: form.Enhance, Activity: form.Activity}
 		if scheduledAt != nil {
 			settings, err := loadContentWriteSettings(ctx, tx, 0)
@@ -97,7 +108,8 @@ func (s store) saveTopicDraft(ctx context.Context, author int64, form topicForm,
 			err = tx.QueryRow(ctx, `INSERT INTO topic_drafts (author_id, submission, payload, scheduled_at)
 				SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM topics WHERE slug = $2)
 				AND NOT EXISTS (SELECT 1 FROM content_reviews WHERE author_id = $1 AND submission = $2 AND kind = 'topic')
-				ON CONFLICT DO NOTHING RETURNING revision`, author, form.Submission, payload, scheduledAt).Scan(&revision)
+				AND NOT EXISTS (SELECT 1 FROM ai_agent_jobs WHERE request_key = $5)
+				ON CONFLICT DO NOTHING RETURNING revision`, author, form.Submission, payload, scheduledAt, aiagents.TopicRequestKey(author, form.Submission)).Scan(&revision)
 		} else {
 			err = tx.QueryRow(ctx, `UPDATE topic_drafts SET payload = $4, scheduled_at = $5, retry_at = NULL, failure = '', revision = revision + 1
 				WHERE author_id = $1 AND submission = $2 AND revision = $3 RETURNING revision`,
@@ -140,18 +152,42 @@ func publishComposedTopic(ctx context.Context, tx pgx.Tx, author int64, form top
 	if err := checkTopicDraftUploads(ctx, tx, author, form); err != nil {
 		return 0, err
 	}
-	id, err := publishTopicTx(ctx, tx, author, form, 0)
-	if form.Draft.Revision == 0 || err != nil && !errors.Is(err, errContentQueued) {
+	var job aiagents.Job
+	publisher, submission := author, form.Submission
+	if form.Agent != "" {
+		nodeID, err := agentTopicNode(ctx, tx, author, form.Node)
+		if err != nil {
+			return 0, err
+		}
+		job, err = aiagents.StartTopic(ctx, tx, aiagents.Job{
+			NodeID: nodeID, OperatorID: author, Title: form.Title, Body: form.Body,
+		}, form.Agent, submission)
+		if err != nil {
+			return 0, err
+		}
+		publisher, form.Submission = job.AgentID, aiagents.Submission(job.ID)
+		form.aiJob, form.aiOperator = job.ID, author
+	}
+	id, err := publishTopicTx(ctx, tx, publisher, form, 0)
+	if err != nil && !errors.Is(err, errContentQueued) {
+		return 0, err
+	}
+	if job.ID != 0 {
+		if saveErr := finishAgentTopic(ctx, tx, job, id); saveErr != nil {
+			return 0, saveErr
+		}
+	}
+	if form.Draft.Revision == 0 {
 		return id, err
 	}
 	_, moveErr := tx.Exec(ctx, `UPDATE uploads SET topic_draft = NULL,
 		post_id = (SELECT id FROM posts WHERE topic_id = $3 AND position = 1),
-		content_review_id = (SELECT id FROM content_reviews WHERE $3 = 0 AND author_id = $2 AND kind = 'topic' AND submission = $1)
-		WHERE topic_draft = $1 AND owner_id = $2`, form.Submission, author, id)
+		content_review_id = (SELECT id FROM content_reviews WHERE $3 = 0 AND author_id = $4 AND kind = 'topic' AND submission = $5)
+		WHERE topic_draft = $1 AND owner_id = $2`, submission, author, id, publisher, form.Submission)
 	if moveErr != nil {
 		return 0, moveErr
 	}
-	if _, deleteErr := tx.Exec(ctx, `DELETE FROM topic_drafts WHERE submission = $1 AND author_id = $2`, form.Submission, author); deleteErr != nil {
+	if _, deleteErr := tx.Exec(ctx, `DELETE FROM topic_drafts WHERE submission = $1 AND author_id = $2`, submission, author); deleteErr != nil {
 		return 0, deleteErr
 	}
 	return id, err
@@ -202,7 +238,7 @@ func publishDueTopic(ctx context.Context, pool *pgxpool.Pool) (bool, error) {
 			return err
 		}
 		found = true
-		form.Node, form.Title, form.Body = payload.Node, payload.Title, payload.Body
+		form.Node, form.Title, form.Body, form.Agent = payload.Node, payload.Title, payload.Body, payload.Agent
 		form.Tags, form.Markdown, form.Activity = payload.Tags, payload.Markdown, payload.Activity
 		err = pgx.BeginFunc(ctx, tx, func(write pgx.Tx) error {
 			_, err := publishComposedTopic(ctx, write, author, form)
@@ -232,6 +268,10 @@ func scheduledTopicFailure(err error) string {
 	var body *postBodyLengthError
 	var title *postTitleLengthError
 	switch {
+	case errors.Is(err, aiagents.ErrDisabled), errors.Is(err, errAgentPermission):
+		return "发帖授权已失效，请重新选择发帖身份。"
+	case errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob):
+		return "所选账号不可用，请重新选择发帖身份。"
 	case errors.Is(err, errNodeUnavailable):
 		return "所选节点已不可用，请选择其他节点后重试。"
 	case errors.Is(err, errTrustPermission):

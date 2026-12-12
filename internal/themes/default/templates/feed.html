@@ -117,7 +117,6 @@
               {{if $showVerification}}{{template "verification-linked-mark" $author.Verification}}{{end}}
               <span class="card-author-handle mono">@{{.Username}}</span>
             </a>
-            {{if $author.AIAgent}}{{template "ai-agent-badge"}}{{end}}
             {{if and (not .AuthorRestriction) (index $.Ads.Partners .Username)}}{{template "ads-partner-mark"}}{{end}}
             {{if .AuthorRestriction}}{{template "member-restriction-badge" (restrictionBadge .AuthorRestriction .RestrictionEnds $.Site.Time (printf "restriction-card-%d" .ID))}}{{end}}
             {{with $author.ID}}{{template "member-uid" (memberUID . $look.Marked)}}{{end}}
@@ -138,7 +137,6 @@
             {{if $showVerification}}{{template "verification-linked-mark" $author.Verification}}{{end}}
             <span class="topic-author-handle">@{{.Username}}</span>
           </a>
-          {{if $author.AIAgent}}{{template "ai-agent-badge"}}{{end}}
           {{if and (not .AuthorRestriction) (index $.Ads.Partners .Username)}}{{template "ads-partner-mark"}}{{end}}
           {{if .AuthorRestriction}}{{template "member-restriction-badge" (restrictionBadge .AuthorRestriction .RestrictionEnds $.Site.Time (printf "restriction-list-%d" .ID))}}{{end}}
           <time datetime="{{dateTime .CreatedAt}}" title="{{$.Site.Time.Absolute .CreatedAt}}">

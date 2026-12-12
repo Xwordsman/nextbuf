@@ -84,10 +84,11 @@
       {{template "post-enhance-fields" .}}
     </div>
     <div class="new-topic-footer topic-composer-footer">
+      {{if or (.Site.AIAgents.CanReplyAs .User.ID) $form.Agent}}{{template "ai-reply-identity" .}}{{end}}
       <div class="topic-draft-status" aria-live="polite" data-topic-draft-status>
-        {{with $form.Draft.Failure}}<p class="field-error">定时发布失败 · {{.}}</p>
+        {{- with $form.Draft.Failure}}<p class="field-error">定时发布失败 · {{.}}</p>
         {{else}}{{with $form.Draft.ScheduledAt}}<p class="field-note">定时于 <time datetime="{{dateTime .}}">{{$.Site.Time.Absolute .}}</time> 发布，保存草稿可取消定时。</p>
-        {{else}}{{if $form.Draft.Revision}}<p class="field-note">草稿已保存</p>{{end}}{{end}}{{end}}
+        {{else}}{{if $form.Draft.Revision}}<p class="field-note">草稿已保存</p>{{end}}{{end}}{{end -}}
       </div>
       <div class="topic-footer-actions">
         <button class="btn-outline-sm" type="submit" name="intent" value="draft" formnovalidate>保存草稿</button>

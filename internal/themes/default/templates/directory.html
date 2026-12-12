@@ -72,7 +72,6 @@
     <div class="profile-name-line">
       <div class="profile-display-name">
         <h1 id="member-profile-name" data-shop-tone="{{$look.Color}}">{{$profile.Name}}</h1>
-        {{if $profile.AIAgent}}{{template "ai-agent-badge"}}{{end}}
         {{template "verification-mark" $profile.Verification}}
       </div>
       {{template "member-restriction-badge" (restrictionBadge $profile.Restriction $profile.RestrictionEnds .Site.Time "restriction-profile")}}

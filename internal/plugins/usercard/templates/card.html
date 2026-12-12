@@ -35,7 +35,6 @@
           <span class="member-card-name-text">{{.Profile.Name}}</span>
           {{template "verification-linked-mark" .Profile.Verification}}
         </a>
-        {{if .Profile.AIAgent}}{{template "ai-agent-badge"}}{{end}}
       </div>
       <a class="member-card-handle" href="{{.ProfileURL}}">@{{.Username}}</a>
       <div class="member-card-meta">

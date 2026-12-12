@@ -360,7 +360,7 @@ func saveEditTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form edi
 		item := reviewPayload{Title: form.Title, Body: form.Body, Markdown: form.Markdown, Node: form.Node, Position: form.Position,
 			Revision: form.Revision, MetadataOnly: form.MetadataOnly, CanMove: form.CanMove,
 			AdminEdit: form.Admin, FrontStaffEdit: form.FrontStaff, TitleChanged: firstPost && form.Title != topic.title, BodyChanged: bodyChanged}
-		if err := filterSubmission(ctx, tx, settings, "edit", form.Submission, actorID, topicID, &item, form.uploads); err != nil {
+		if err := filterSubmission(ctx, tx, settings, "edit", form.Submission, actorID, topicID, &item, form.uploads, actorID); err != nil {
 			return err
 		}
 		form.Title, form.Body = item.Title, item.Body

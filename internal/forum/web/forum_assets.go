@@ -88,12 +88,12 @@ func buildForumAssets() (assets struct {
 		defaulttheme.ThreadTimelineURL, tip.ScriptURL, defaulttheme.ThreadReplyURL,
 		defaulttheme.ReplyActionsURL, defaulttheme.ThreadMoveURL, defaulttheme.ThreadReportURL,
 		defaulttheme.ThreadShareURL, defaulttheme.ThreadHighlightURL, postenhance.LotteryDetailScriptURL,
-		defaulttheme.ThreadScrollURL, defaulttheme.ThreadRelatedURL, aiagents.ReplyScriptURL,
+		defaulttheme.ThreadScrollURL, defaulttheme.ThreadRelatedURL,
 	)
 	assets.member = bundle("member", ".js", "\n;\n",
 		defaulttheme.PrivatePanelURL, blackhouse.ScriptURL, defaulttheme.MemberAccountURL,
 		defaulttheme.TopicComposerURL, onlineusers.ScriptURL, checkin.AutomaticScriptURL,
-		defaulttheme.TrustReadingURL,
+		defaulttheme.TrustReadingURL, aiagents.ReplyScriptURL,
 	)
 	return assets
 }
