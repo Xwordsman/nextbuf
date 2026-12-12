@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"{{if .IsAuthPage}} class="auth-document"{{end}} data-theme="{{.ThemeMode}}" data-avatar-shape="{{.Site.AvatarShape}}" data-online-dot-pulse="{{.Site.OnlineUsers.DotPulse}}">
+<html lang="zh-CN"{{if or .IsAuthPage .OAuth.Authorization}} class="auth-document"{{end}} data-theme="{{.ThemeMode}}" data-avatar-shape="{{.Site.AvatarShape}}" data-online-dot-pulse="{{.Site.OnlineUsers.DotPulse}}">
 <head>
   {{template "head" .PageTitle}}
   <link rel="stylesheet" href="{{.Stylesheet}}">
@@ -21,6 +21,7 @@
   {{- with .Canonical}}
   <link rel="canonical" href="{{.}}">
   {{- end}}
+  {{- if not .OAuth.Authorization}}
   {{- if or .Form.CaptchaKey .Registration.CaptchaKey}}
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
   {{- end}}
@@ -56,11 +57,14 @@
   {{- if .IsOAuthPortal}}
   <script src="{{oauthPortalScript}}" defer></script>
   {{- end}}
+  {{- end}}
 </head>
 <body class="forum-site{{if .IsAuthPage}} auth-site{{else if .IsHomeFeed}} home-feed{{end}}">
   <div class="navigation-progress" aria-hidden="true" hidden></div>
   <a class="skip-link" href="#main">跳到正文</a>
-  {{- if .IsAuthPage}}
+  {{- if .OAuth.Authorization}}
+  {{template "oauth-consent" .}}
+  {{- else if .IsAuthPage}}
   {{template "auth-page" .}}
   {{- else}}
   {{if ne .Kind "maintenance"}}{{template "site-header" .}}{{end}}
@@ -193,8 +197,6 @@
       {{template "tip-receipt" .}}
     {{- else if eq .Kind "shop" "shop-inventory" "shop-history"}}
       {{template "shop-public" .}}
-    {{- else if eq .Kind "oauth"}}
-      {{template "oauth-consent" .}}
     {{- else if eq .Kind "pay"}}
       {{template "pay-public" .}}
     {{- else if eq .Kind "enhancement-wins"}}
@@ -222,7 +224,7 @@
   {{if and .CanManageBlackhouse (ne .Kind "blackhouse-manage")}}{{template "blackhouse-management-dialog" .}}{{end}}
   {{if or .ActivitySuccess .IsMemberSettings (eq .Kind "thread") .AdminPage .CurrentNodeMembership.ID .CanManageBlackhouse}}{{template "toast" .ActivitySuccess}}{{end}}
   {{- end}}
-  {{if not .AdminPage}}{{template "site-footer" .}}{{end}}
+  {{if and (not .AdminPage) (not .OAuth.Authorization)}}{{template "site-footer" .}}{{end}}
   {{with .CustomCodeURL}}<iframe title="站点统计" src="{{.}}" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>{{end}}
 </body>
 </html>

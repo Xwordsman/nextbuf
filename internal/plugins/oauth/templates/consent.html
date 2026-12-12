@@ -1,0 +1,50 @@
+{{define "oauth-consent"}}
+<main id="main" class="oauth-consent-page" tabindex="-1">
+  <section class="oauth-consent-card" aria-labelledby="oauth-consent-title">
+    <header class="oauth-consent-header">
+      <div class="oauth-consent-bridge" aria-hidden="true">
+        <span class="oauth-consent-brand">{{template "brand-image" .}}</span>
+        <span class="oauth-consent-connector"><span class="icon ti-link"></span></span>
+        <span class="oauth-consent-app icon ti-layout-grid"></span>
+      </div>
+      <h1 id="oauth-consent-title">授权给 <b>{{.OAuth.Client.Name}}</b></h1>
+      <p>允许此应用使用你的 {{.SiteName}} 账号登录</p>
+      {{with .OAuth.Client.Description}}<p class="oauth-consent-description">{{.}}</p>{{end}}
+    </header>
+    <div class="oauth-consent-body">
+      <div class="oauth-consent-account">
+        {{template "member-avatar" (.User.Avatar 40)}}
+        <div class="oauth-consent-identity">
+          <div class="oauth-consent-name"><strong>{{or .User.Name .User.Username}}</strong> <span>@{{.User.Username}}</span></div>
+          <div class="oauth-consent-account-details">{{template "member-uid" (memberUID .User.ID false)}} <span>{{.Site.TrustLabel .User.Trust}}</span></div>
+        </div>
+        <span class="oauth-consent-current">当前账号</span>
+      </div>
+
+      <section aria-labelledby="oauth-consent-scopes-title">
+        <h2 id="oauth-consent-scopes-title">此应用将获得以下权限</h2>
+        <ul class="oauth-consent-scopes" role="list">
+          {{range .OAuth.Scopes}}
+          <li>
+            <span class="icon {{if eq . "email"}}ti-mail{{else if eq . "profile"}}ti-photo{{else}}ti-user{{end}}" aria-hidden="true"></span>
+            <div><strong>{{template "oauth-scope-label" .}}</strong><p>{{template "oauth-scope" .}}</p></div>
+          </li>
+          {{end}}
+        </ul>
+      </section>
+
+      <div class="oauth-consent-return">
+        <span class="icon ti-link" aria-hidden="true"></span>
+        <div><span>授权后返回</span><code>{{.OAuth.Request.Redirect}}</code></div>
+      </div>
+      <form method="post" action="{{.OAuth.Request.URL}}" class="oauth-consent-actions">
+        <input type="hidden" name="consent" value="{{.OAuth.Consent}}">
+        <button class="btn-outline-sm" type="submit" name="decision" value="deny">取消</button>
+        <button class="button button-primary" type="submit" name="decision" value="approve">同意授权</button>
+      </form>
+      <p class="oauth-consent-note"><span class="icon ti-lock" aria-hidden="true"></span>你可以在「授权记录」中随时撤销授权。</p>
+    </div>
+  </section>
+  <a class="oauth-consent-home" href="/">{{template "icon-home"}} 返回 {{.SiteName}} 首页</a>
+</main>
+{{end}}
