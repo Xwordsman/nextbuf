@@ -21,7 +21,7 @@
           {{template "member-uid" (memberUID .User.ID $look.Marked)}}
           {{with $member}}
           {{template "author-trust-level" .}}
-          {{with .Title}}<span class="profile-title" data-title-style="{{$member.Style}}">{{.}}</span>{{end}}
+          {{template "member-title" (memberTitle .Title .Style)}}
           {{end}}
         </div>
       </div>

@@ -121,6 +121,10 @@
 <span class="profile-pill uid-badge{{if .Gold}} shop-uid-gold{{end}}">UID {{.ID}}</span>
 {{- end}}
 
+{{define "member-title" -}}
+{{if .Text}}<span class="profile-title" data-title-style="{{.Style}}">{{.Text}}</span>{{end}}
+{{- end}}
+
 {{define "author-trust-level" -}}
 {{if .ShowLevel}}<span class="profile-pill profile-level" data-level="{{.Level}}" title="信任等级">{{.TrustNumber}} {{.TrustName}}</span>{{end}}
 {{- end}}

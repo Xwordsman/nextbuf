@@ -79,7 +79,7 @@
       {{template "member-uid" (memberUID $profile.ID $look.Marked)}}
       {{template "author-trust-level" $profile}}
       {{if $profile.Admin}}<span class="profile-pill profile-role">管理员</span>{{end}}
-      {{with $profile.Title}}<span class="profile-title" data-title-style="{{$profile.Style}}">{{.}}</span>{{end}}
+      {{template "member-title" (memberTitle $profile.Title $profile.Style)}}
       {{with $look.Number}}<span class="profile-pill">靓号 #{{.}}</span>{{end}}
     </div>
     {{template "member-restriction-notice" ($profile.RestrictionNotice .Site.Time)}}

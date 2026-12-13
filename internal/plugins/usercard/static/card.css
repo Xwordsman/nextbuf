@@ -93,7 +93,7 @@
   border-color: transparent;
 }
 
-.member-card-chip, .member-card-meta .profile-title {
+.member-card-chip, :where(.member-card-meta) .profile-title {
   padding: 1px 7px;
   border-radius: 999px;
   font-size: 11px;

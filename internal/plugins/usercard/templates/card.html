@@ -41,7 +41,7 @@
         {{template "member-uid" (memberUID .Profile.ID .Appearance.Marked)}}
         {{if not .Settings.HideLevel}}{{template "author-trust-level" .Profile}}{{end}}
         {{if .Appearance.Number}}<span class="member-card-chip">靓号 #{{.Appearance.Number}}</span>{{end}}
-        {{if .Profile.Title}}<span class="profile-title" data-title-style="{{.Profile.Style}}">{{.Profile.Title}}</span>{{end}}
+        {{template "member-title" (memberTitle .Profile.Title .Profile.Style)}}
       </div>
     </div>
   </div>

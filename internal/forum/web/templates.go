@@ -85,6 +85,7 @@ func loadPageTemplates() *template.Template {
 		"themeFragment":             themeFragment,
 		"memberAvatar":              memberAvatar,
 		"memberUID":                 memberUID,
+		"memberTitle":               memberTitle,
 		"replyLikesMenu":            func(count int64, url string) replyLikesMenuData { return replyLikesMenuData{Count: count, URL: url} },
 		"threadShareMenu":           threadShareMenu,
 		"topicParticipantAvatar":    topicParticipantAvatar,
@@ -151,6 +152,20 @@ type uidView struct {
 
 func memberUID(id int64, gold bool) uidView {
 	return uidView{ID: id, Gold: gold}
+}
+
+type memberTitleView struct {
+	Text, Style string
+}
+
+func memberTitle(text, style string) memberTitleView {
+	switch text {
+	case "种子用户":
+		style = "holographic-flow"
+	case "创始会员":
+		style = "rainbow-flow"
+	}
+	return memberTitleView{Text: text, Style: style}
 }
 
 func memberAvatar(username, _, key string, size int, class, frame string, online ...bool) avatarView {
