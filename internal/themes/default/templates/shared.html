@@ -311,8 +311,8 @@
 {{end}}
 {{define "node-official-badge"}}<span class="node-official-badge">官方</span>{{end}}
 {{define "new-topic-url"}}/topics/new{{with .ActiveNode}}?node={{.}}{{end}}{{end}}
-{{define "brand-mark"}}<span class="site-mark" aria-hidden="true">{{template "icon-brand"}}</span>{{end}}
-{{define "brand-image"}}{{with .Site.LogoURL}}<img class="brand-logo" src="{{.}}" alt="" referrerpolicy="no-referrer">{{else}}<span class="brand-mark">{{template "icon-brand"}}</span>{{end}}{{end}}
+{{define "brand-mark"}}<img class="brand-mark" src="{{defaultLogo}}" width="34" height="34" alt="">{{end}}
+{{define "brand-image"}}{{with .Site.LogoURL}}<img class="brand-logo" src="{{.}}" alt="" referrerpolicy="no-referrer">{{else}}{{template "brand-mark"}}{{end}}{{end}}
 
 {{define "site-footer"}}
 <footer class="site-footer">

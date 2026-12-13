@@ -37,6 +37,8 @@ func loadPageTemplates() *template.Template {
 		"forumThreadScript":         func() string { return forumAssets.thread.path },
 		"forumMemberScript":         func() string { return forumAssets.member.path },
 		"stylesheet":                func() string { return defaulttheme.StylesheetURL },
+		"defaultLogo":               func() string { return defaulttheme.LogoURL },
+		"defaultFavicon":            func() string { return defaulttheme.FaviconURL },
 		"communityAccessPage":       func() communityDocument { return communityAccessPage },
 		"attachmentField":           postAttachmentField,
 		"threadReportScript":        func() string { return defaulttheme.ThreadReportURL },

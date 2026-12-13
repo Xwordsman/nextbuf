@@ -242,24 +242,12 @@ input:focus-visible {
   color: var(--text-primary);
 }
 
-:is(.brand-mark, .site-mark) {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background-color: var(--text-primary);
-  color: var(--button-ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.brand-mark {
+  display: block;
   flex-shrink: 0;
 }
 
-.brand-mark .icon {
-  --icon-size: 23px;
-}
-
 .topbar .brand { font-size: 17px; }
-.topbar .brand-mark .icon { --icon-size: 20px; }
 
 .topbar-center {
   display: flex;
@@ -2428,7 +2416,6 @@ input:focus-visible {
 }
 .community-page-header .brand-logo { height: 48px; max-width: min(120px, 25%); }
 .community-page-header .brand-mark { flex: 0 0 50px; width: 50px; height: 50px; }
-.community-page-header .brand-mark .icon { font-size: 24px; }
 .community-page-header h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.25; }
 .community-page-summary { margin: 8px 0 0; color: var(--text-secondary); line-height: 1.65; }
 .community-access > .community-page-header { padding: 24px var(--community-padding) 6px; border: 0; }
@@ -2779,7 +2766,6 @@ html[data-theme="dark"] { color-scheme: dark; }
 .mobile-menu-btn .icon { --icon-size: 20px; }
 .search-icon .icon, .widget-title .icon, .menu-item .icon { --icon-size: 15px; }
 .search-clear .icon { --icon-size: 13px; }
-:is(.brand-mark, .site-mark) .icon { --icon-size: 18px; }
 button:disabled { cursor: default; }
 .nav-link:disabled:hover { background: transparent; }
 .topbar-count {
@@ -3565,6 +3551,10 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .topbar-right { grid-area: 1 / 2; }
   .topbar-left { gap: 5px; }
   .brand { gap: 7px; }
+  .topbar .brand:has(.brand-mark) { flex: 1; container-type: inline-size; }
+  @container (width < 108px) {
+    .brand-mark + .brand-name { display: none; }
+  }
   .topbar-right { gap: 3px; }
   .search-box { max-width: none; }
   .feed-tab { font-size: 12px; padding-inline: 6px; }
@@ -3583,6 +3573,7 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .view-btn { width: 32px; justify-content: center; }
 }
 @media (max-width: 360px) {
+  .topbar { padding-inline: 6px; }
   .topbar .icon-btn { width: 30px; }
 }
 @media (max-width: 340px) {

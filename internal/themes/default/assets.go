@@ -113,6 +113,12 @@ var participantAvatars embed.FS
 //go:embed static/profile-cover.jpg
 var profileCover []byte
 
+//go:embed static/logo.png
+var logo []byte
+
+//go:embed static/favicon.png
+var favicon []byte
+
 var iconFontURL = fmt.Sprintf("/assets/tabler-icons-%x.woff2", sha256.Sum256(iconFont))
 var sansFontURL = fmt.Sprintf("/assets/plus-jakarta-sans-latin-%x.woff2", sha256.Sum256(sansFont))
 var monoFontURL = fmt.Sprintf("/assets/jetbrains-mono-latin-%x.woff2", sha256.Sum256(monoFont))
@@ -147,6 +153,8 @@ var AdminSettingsURL = fmt.Sprintf("/assets/admin-settings-%x.js", sha256.Sum256
 var LinkSettingsURL = fmt.Sprintf("/assets/link-settings-%x.js", sha256.Sum256(linkSettingsScript))
 var TrustReadingURL = fmt.Sprintf("/assets/trust-reading-%x.js", sha256.Sum256(trustReadingScript))
 var ProfileCoverURL = fmt.Sprintf("/assets/default-profile-cover-%x.jpg", sha256.Sum256(profileCover))
+var LogoURL = "/assets/logo-" + themes.AssetVersion(logo) + ".png"
+var FaviconURL = "/assets/favicon-" + themes.AssetVersion(favicon) + ".png"
 
 func RegisterAssets(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+StylesheetURL, serveAsset("forum.css", "text/css; charset=utf-8", stylesheet))
@@ -178,6 +186,8 @@ func RegisterAssets(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+LinkSettingsURL, serveAsset("link-settings.js", "text/javascript; charset=utf-8", linkSettingsScript))
 	mux.HandleFunc("GET "+TrustReadingURL, serveAsset("trust-reading.js", "text/javascript; charset=utf-8", trustReadingScript))
 	mux.HandleFunc("GET "+ProfileCoverURL, serveAsset("profile-cover.jpg", "image/jpeg", profileCover))
+	mux.HandleFunc("GET "+LogoURL, serveAsset("logo.png", "image/png", logo))
+	mux.HandleFunc("GET "+FaviconURL, serveAsset("favicon.png", "image/png", favicon))
 	demoFiles, _ := fs.Sub(demoImages, "static/demo")
 	mux.Handle("GET /assets/demo/{filename}", http.StripPrefix("/assets/demo/", http.FileServerFS(demoFiles)))
 	avatarFiles, _ := fs.Sub(participantAvatars, "static/avatars")

@@ -18,18 +18,18 @@
       </div>
       <div class="form-field">
         <label for="logo-url">网站 Logo</label>
-        <input id="logo-url" name="logo_url" value="{{.Values.LogoURL}}" maxlength="2048" placeholder="/assets/logo.png" autocapitalize="none" spellcheck="false" aria-describedby="image-url-help{{if index .Errors "logo_url"}} logo-url-error{{end}}"{{if index .Errors "logo_url"}} aria-invalid="true"{{end}}>
+        <input id="logo-url" name="logo_url" value="{{.Values.LogoURL}}" maxlength="2048" placeholder="留空使用默认 Logo" autocapitalize="none" spellcheck="false" aria-describedby="image-url-help{{if index .Errors "logo_url"}} logo-url-error{{end}}"{{if index .Errors "logo_url"}} aria-invalid="true"{{end}}>
         <input name="logo_file" type="file" accept="image/png" aria-label="上传网站 Logo" aria-describedby="image-url-help">
-        {{with .Values.LogoURL}}<img class="settings-image-preview" src="{{.}}" alt="已保存的 Logo">{{end}}
+        <img class="settings-image-preview" src="{{or .Values.LogoURL defaultLogo}}" alt="{{if .Values.LogoURL}}已保存的{{else}}默认{{end}} Logo">
         {{with index .Errors "logo_url"}}<p class="form-error" id="logo-url-error">{{.}}</p>{{end}}
       </div>
       <div class="form-field">
         <label for="favicon-url">网站 Favicon</label>
-        <input id="favicon-url" name="favicon_url" value="{{.Values.FaviconURL}}" maxlength="2048" placeholder="/assets/favicon.ico" autocapitalize="none" spellcheck="false" aria-describedby="image-url-help{{if index .Errors "favicon_url"}} favicon-url-error{{end}}"{{if index .Errors "favicon_url"}} aria-invalid="true"{{end}}>
+        <input id="favicon-url" name="favicon_url" value="{{.Values.FaviconURL}}" maxlength="2048" placeholder="留空使用默认 Favicon" autocapitalize="none" spellcheck="false" aria-describedby="image-url-help{{if index .Errors "favicon_url"}} favicon-url-error{{end}}"{{if index .Errors "favicon_url"}} aria-invalid="true"{{end}}>
         <input name="favicon_file" type="file" accept="image/png" aria-label="上传网站 Favicon" aria-describedby="image-url-help">
-        {{with .Values.FaviconURL}}<img class="settings-image-preview favicon-preview" src="{{.}}" alt="已保存的 Favicon">{{end}}
+        <img class="settings-image-preview favicon-preview" src="{{or .Values.FaviconURL defaultFavicon}}" alt="{{if .Values.FaviconURL}}已保存的{{else}}默认{{end}} Favicon">
         {{with index .Errors "favicon_url"}}<p class="form-error" id="favicon-url-error">{{.}}</p>{{end}}
-        <p class="field-hint" id="image-url-help">可填写图片地址，或上传 2 MB 以内的静态 PNG。保存后显示预览。清空地址并保存即可移除图片。</p>
+        <p class="field-hint" id="image-url-help">可填写图片地址，或上传 2 MB 以内的静态 PNG。清空地址并保存可恢复默认图标。</p>
       </div>
     </div>
   </fieldset>

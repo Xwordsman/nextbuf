@@ -15,9 +15,7 @@
   {{- if .NoIndex}}
   <meta name="robots" content="noindex">
   {{- end}}
-  {{- with .Site.FaviconURL}}
-  <link rel="icon" href="{{.}}">
-  {{- end}}
+  <link rel="icon" href="{{or .Site.FaviconURL defaultFavicon}}">
   {{- with .Canonical}}
   <link rel="canonical" href="{{.}}">
   {{- end}}
