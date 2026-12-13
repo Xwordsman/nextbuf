@@ -1,3 +1,124 @@
+.pay-cashier {
+  --receipt-padding: clamp(18px, 5vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(0, 492px);
+  place-content: center;
+  gap: 12px;
+  min-height: 100dvh;
+  padding: 24px 14px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-receipt {
+  min-width: 0;
+  padding: 22px var(--receipt-padding) var(--receipt-padding);
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  box-shadow: var(--surface-shadow), 0 12px 36px -18px light-dark(#37240824, #0008);
+}
+
+.pay-receipt-header, .pay-receipt-header h1, .pay-receipt-status, .pay-receipt-alert a, .pay-cashier-home {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pay-receipt-header { justify-content: space-between; gap: 12px; }
+.pay-receipt-header h1 { margin: 0; gap: 9px; font-size: 17px; line-height: 1.35; }
+.pay-receipt-header .brand-mark { width: 30px; height: 30px; }
+.pay-receipt-header small {
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pay-receipt-status { color: var(--text-muted); font-size: 13px; white-space: nowrap; }
+.pay-receipt-status.is-paid { color: var(--positive); }
+
+.pay-receipt-total { padding-block: 34px 30px; text-align: center; }
+.pay-receipt-total p { margin: 0; color: var(--text-secondary); font-size: 15px; }
+.pay-receipt-total bdi { color: var(--text-primary); font-weight: 650; }
+.pay-receipt-amount {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 7px;
+  margin-block-start: 7px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.pay-receipt-amount strong { font-size: 44px; font-weight: 700; }
+.pay-receipt-amount strong.is-long { font-size: 34px; }
+
+.pay-receipt-details {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding-block: 24px 0;
+  border-block-start: 1px dashed var(--border-strong);
+}
+.pay-receipt-details::before, .pay-receipt-details::after {
+  content: "";
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-page);
+}
+.pay-receipt-details::before { left: calc(-11px - var(--receipt-padding)); }
+.pay-receipt-details::after { right: calc(-11px - var(--receipt-padding)); }
+.pay-receipt-details > div { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px; align-items: baseline; }
+.pay-receipt-details dt { color: var(--text-muted); }
+.pay-receipt-details dd { margin: 0; text-align: end; font-weight: 500; }
+.pay-receipt-details code { font: 13px/1.5 var(--font-mono); word-break: break-all; text-wrap: balance; user-select: all; }
+
+.pay-receipt-account {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-block-start: 22px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--border);
+}
+.pay-receipt-account > div:last-child { text-align: end; }
+.pay-receipt-account > div > span { display: block; color: var(--text-muted); font-size: 12px; }
+.pay-receipt-account strong { font-weight: 650; word-break: keep-all; }
+.pay-receipt-action, .pay-receipt-alert { margin-block-start: 22px; min-height: 48px; border-radius: var(--radius-md); }
+.pay-receipt-action { width: 100%; font-size: 15px; }
+.pay-receipt-alert {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 14px;
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--warning) 9%, var(--bg-canvas));
+  font-size: 13px;
+}
+.pay-receipt-alert a { gap: 4px; min-height: 44px; font-weight: 600; }
+.pay-receipt-alert a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pay-cashier-home { justify-self: center; min-height: 44px; color: var(--text-muted); font-size: 13px; }
+.pay-cashier-home:hover { color: var(--text-primary); }
+
+@media (max-width: 480px) {
+  .pay-receipt-total { padding-block: 26px; }
+  .pay-receipt-amount strong { font-size: 36px; }
+  .pay-receipt-amount strong.is-long { font-size: 26px; }
+  .pay-receipt-header h1 { gap: 6px; font-size: 15px; }
+  .pay-receipt-header small { padding-inline-start: 7px; font-size: 13px; }
+  .pay-receipt-alert { gap: 6px; padding-inline: 10px; }
+}
+
 .pay-portal {
   --pay-padding: clamp(16px, 2.5vw, 30px);
   display: grid;

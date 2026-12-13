@@ -1,25 +1,64 @@
-{{define "pay-public"}}
-{{$payment := .Pay}}
-<section class="panel single-panel">
-  <h1>{{.Title}}</h1>
-  {{template "pay-result" .}}
-  {{if $payment.Cashier}}
-  {{$order := $payment.Order}}
-  <dl class="settings-fields">
-    <div><dt>商品</dt><dd>{{$order.Name}}</dd></div>
-    <div><dt>商户</dt><dd>{{$order.MerchantName}}</dd></div>
-    <div><dt>商户订单号</dt><dd><code>{{$order.Reference}}</code></dd></div>
-    <div><dt>订单金额</dt><dd>{{$order.Currency}} {{$order.Money}}</dd></div>
-    <div><dt>支付金额</dt><dd><strong>{{$order.Coins}} {{.Site.Points.Name}}</strong></dd></div>
-    {{if not (or $order.Paid $order.Closed)}}<div><dt>可用余额</dt><dd>{{$payment.Balance}} {{.Site.Points.Name}}</dd></div>{{end}}
-  </dl>
-  {{if $order.Paid}}<p class="settings-notice" role="status">支付成功。</p><a class="btn-outline-sm" href="{{payOrdersPath}}">查看订单</a>
-  {{else if $order.Closed}}<p class="settings-notice" role="status">该订单已关闭。</p>
-  {{else}}<form method="post" action="{{payCashierPath}}{{$order.Trade}}">
-    <button class="button button-primary" type="submit" name="action" value="pay"{{if .User.Silenced}} disabled{{end}}>确认支付</button>
-  </form>{{end}}
-  {{end}}
-</section>
+{{define "pay-cashier"}}
+{{$order := .Pay.Order}}
+<main id="main" class="pay-cashier" tabindex="-1">
+  <section class="pay-receipt" aria-labelledby="pay-title">
+    <header class="pay-receipt-header">
+      <h1 id="pay-title">{{template "brand-image" .}}<span>{{.SiteName}}</span><small>收银台</small></h1>
+      {{if $order.Paid}}<span class="pay-receipt-status is-paid" role="status"><span class="icon ti-check" aria-hidden="true"></span>支付成功</span>
+      {{else if $order.Closed}}<span class="pay-receipt-status" role="status"><span class="icon ti-x" aria-hidden="true"></span>已关闭</span>
+      {{else if and $order.Trade (not .Pay.Issue)}}<span class="pay-receipt-status"><span class="icon ti-clock" aria-hidden="true"></span>待支付</span>{{end}}
+    </header>
+
+    {{if not $order.Trade}}
+    <div class="pay-receipt-alert" role="alert"><span class="icon ti-info-circle" aria-hidden="true"></span><span>{{.Pay.Issue}}</span></div>
+    {{else}}
+    <div class="pay-receipt-total">
+      <p>{{if $order.Paid}}已向 <bdi>{{$order.MerchantName}}</bdi> 付款{{else if $order.Closed}}商户 <bdi>{{$order.MerchantName}}</bdi>{{else}}向 <bdi>{{$order.MerchantName}}</bdi> 付款{{end}}</p>
+      <div class="pay-receipt-amount">
+        <strong{{if ge $order.Coins 1000000000}} class="is-long"{{end}}>{{wealthNumber $order.Coins}}</strong>
+        <span>{{.Site.Points.Name}}</span>
+      </div>
+    </div>
+
+    <dl class="pay-receipt-details">
+      <div><dt>商品</dt><dd><bdi>{{$order.Name}}</bdi></dd></div>
+      <div><dt>订单金额</dt><dd>{{$order.Currency}} {{$order.Money}}</dd></div>
+      <div><dt>商户订单号</dt><dd><code>{{$order.Reference}}</code></dd></div>
+    </dl>
+
+    {{if $order.Paid}}
+    <a class="button button-primary pay-receipt-action" href="{{payOrdersPath}}">查看订单<span class="icon ti-arrow-right" aria-hidden="true"></span></a>
+    {{else if not $order.Closed}}
+    {{template "pay-cashier-payment" .}}
+    {{end}}
+    {{end}}
+  </section>
+  <a class="pay-cashier-home" href="/">{{template "icon-home"}}返回社区</a>
+</main>
+{{end}}
+
+{{define "pay-cashier-payment"}}
+{{$unit := .Site.Points.Name}}
+<div class="pay-receipt-account">
+  {{template "member-avatar" (.User.Avatar 40)}}
+  <div><span>付款账号</span><strong>@{{.User.Username}}</strong></div>
+  <div><span>可用余额</span><strong>{{wealthNumber .User.PointBalance}} {{$unit}}</strong></div>
+</div>
+{{if or .Pay.Issue .User.Silenced .Pay.Shortfall}}
+<div class="pay-receipt-alert" role="alert">
+  <span class="icon ti-info-circle" aria-hidden="true"></span>
+  <span>
+    {{if .Pay.Issue}}{{.Pay.Issue}}
+    {{else if .User.Silenced}}当前账号处于禁言中，暂时无法支付。
+    {{else}}余额不足，还差 <strong>{{wealthNumber .Pay.Shortfall}} {{$unit}}</strong>{{end}}
+  </span>
+  <a href="{{payCashierPath}}{{.Pay.Order.Trade}}"><span class="icon ti-refresh" aria-hidden="true"></span>刷新</a>
+</div>
+{{else}}
+<form method="post" action="{{payCashierPath}}{{.Pay.Order.Trade}}">
+  <button class="button button-primary pay-receipt-action" type="submit" name="action" value="pay"><span class="icon ti-lock" aria-hidden="true"></span>确认支付</button>
+</form>
+{{end}}
 {{end}}
 
 {{define "pay-tabs"}}

@@ -26,7 +26,7 @@ type payView struct {
 	Base, Issue, Key, Notice               string
 	RSAPrivateKey                          string
 	PointsName, RateInput                  string
-	MerchantID, Balance                    int64
+	MerchantID, Shortfall                  int64
 	ApplyIssue                             string
 	OrdersTab, DocsTab, Cashier, ApplyOpen bool
 }
@@ -138,7 +138,7 @@ func (app *web) payGateway(w http.ResponseWriter, r *http.Request) {
 	page := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 	issue := func(status int, message string) {
 		if page == "submit.php" {
-			app.render(w, r, status, view{Kind: "pay", Title: "开放支付", Pay: payView{Issue: message}})
+			app.render(w, r, status, view{Kind: "pay", Title: "开放支付", Pay: payView{Cashier: true, Issue: message}})
 			return
 		}
 		protocolJSON(w, status, map[string]any{"code": -1, "msg": message})
@@ -250,13 +250,14 @@ func (app *web) payCashier(w http.ResponseWriter, r *http.Request, actor session
 		return
 	}
 	ctx := r.Context()
-	data := view{Kind: "pay", Title: "开放支付收银台", User: actor, Pay: payView{Cashier: true, Balance: actor.PointBalance}}
 	order, err := pay.Cashier(ctx, app.store.pool, trade, actor.ID)
 	if err != nil {
 		app.contentError(w, r, err)
 		return
 	}
-	data.Pay.Order = order
+	data := view{Kind: "pay", Title: "开放支付收银台", User: actor, Pay: payView{
+		Cashier: true, Order: order, Shortfall: max(0, order.Coins-actor.PointBalance),
+	}}
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
 		if !parseForm(w, r) || r.PostForm.Get("action") != "pay" {
