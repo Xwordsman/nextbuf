@@ -19,6 +19,22 @@
   <div id="topic-composer-content" class="topic-composer-content" data-composer-content></div>
 </dialog>
 <button class="topic-composer-resume" type="button" aria-controls="topic-composer" data-composer-resume hidden>{{template "icon-edit"}} <span>继续编辑</span></button>
+<dialog class="member-account-dialog composer-discard" data-composer-discard closedby="any" aria-labelledby="composer-discard-title" aria-describedby="composer-discard-note">
+  <form method="dialog">
+    <button class="icon-btn" value="cancel" aria-label="关闭弹窗" title="关闭弹窗">{{template "icon-close"}}</button>
+    <div class="composer-discard-message">
+      {{template "icon-edit"}}
+      <div>
+        <h2 id="composer-discard-title">放弃编辑？</h2>
+        <p id="composer-discard-note"></p>
+      </div>
+    </div>
+    <div class="composer-discard-actions">
+      <button class="btn-outline-sm" value="discard">放弃编辑</button>
+      <button class="btn-primary-sm" value="continue" autofocus>继续编辑</button>
+    </div>
+  </form>
+</dialog>
 {{end}}
 
 {{define "new-topic-form"}}

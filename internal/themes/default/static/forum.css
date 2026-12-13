@@ -4966,6 +4966,37 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 .topic-composer-resume[hidden] { display: none; }
 .topic-composer-resume:hover { background: var(--bg-hover); }
+.composer-discard {
+  width: min(392px, calc(100% - 32px));
+  padding: 24px;
+}
+.composer-discard::backdrop { background: rgb(20 16 12 / 34%); backdrop-filter: blur(2px); }
+.composer-discard .icon-btn { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; color: var(--text-muted); }
+.composer-discard-message { display: flex; align-items: flex-start; gap: 14px; }
+.composer-discard-message > .icon {
+  --icon-size: 22px;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.composer-discard-message h2 { margin: 0 24px 6px 0; font-size: 18px; line-height: 1.35; }
+.composer-discard-message p { margin: 0; }
+.composer-discard-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.composer-discard-actions button { justify-content: center; height: 38px; padding-inline: 18px; border-radius: var(--radius-sm); font-size: 14px; }
+.composer-discard-actions .btn-outline-sm:hover { color: var(--danger); border-color: currentColor; background: var(--danger-soft); }
+.composer-discard-actions .btn-primary-sm { background: var(--accent); color: var(--accent-on); }
+.composer-discard-actions .btn-primary-sm:hover { background: var(--accent-hover); }
+@media (max-width: 440px) {
+  .composer-discard { padding: 20px; }
+  .composer-discard-message { gap: 12px; }
+  .composer-discard-actions button { flex: 1; height: 44px; padding-inline: 4px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer-discard[open] { animation: composer-discard-enter 150ms ease-out; }
+  @keyframes composer-discard-enter { from { transform: translateY(4px) scale(.98); opacity: 0; } }
+}
 @keyframes topic-composer-enter { from { transform: translateY(16px); opacity: 0; } }
 @media (max-width: 768px) {
   html:has(.topic-composer:modal) { overflow: hidden; }

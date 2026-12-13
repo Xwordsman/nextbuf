@@ -516,6 +516,7 @@
   const resizeHandle = composer.querySelector('[data-composer-resize]');
   const minimize = composer.querySelector('[data-composer-minimize]');
   const resume = document.querySelector('[data-composer-resume]');
+  const discardDialog = document.querySelector('[data-composer-discard]');
   const mobile = matchMedia('(max-width: 768px)');
   const split = matchMedia('(min-width: 900px)');
   let trigger;
@@ -606,9 +607,34 @@
     target.focus({ preventScroll: true });
   }
 
-  function closeComposer(restoreFocus = true) {
-    const discardMessage = editURL ? '要放弃尚未保存的修改吗？' : '要放弃尚未发布的内容吗？';
-    if (submitting || (hasDraft() && !window.confirm(discardMessage))) return false;
+  function confirmDiscard() {
+    discardDialog.querySelector('p').textContent = editURL
+      ? '未保存的修改将丢失，原帖不受影响。'
+      : '关闭后，未保存的内容将丢失。';
+    return new Promise(resolve => {
+      // A queued close event can arrive after the next prompt has already opened.
+      function finish(event) {
+        event.preventDefault();
+        discardDialog.removeEventListener('submit', finish);
+        discardDialog.removeEventListener('cancel', finish);
+        discardDialog.close();
+        resolve(event.submitter?.value);
+      }
+      discardDialog.addEventListener('submit', finish);
+      discardDialog.addEventListener('cancel', finish);
+      discardDialog.showModal();
+    });
+  }
+
+  async function closeComposer(restoreFocus = true) {
+    if (submitting || discardDialog.open) return false;
+    if (hasDraft()) {
+      const choice = await confirmDiscard();
+      if (choice !== 'discard') {
+        if (composer.open || choice === 'continue') showComposer();
+        return false;
+      }
+    }
     request?.abort();
     request = undefined;
     editURL = undefined;
@@ -778,7 +804,7 @@
 
   async function openComposer(link) {
     const nextEditURL = link.dataset.composeTopic ? link.href : undefined;
-    if (editURL !== nextEditURL && !closeComposer(false)) return;
+    if (editURL !== nextEditURL && !(await closeComposer(false))) return;
     if (content.firstElementChild || request) {
       showComposer();
       return;
