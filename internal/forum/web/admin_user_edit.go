@@ -46,12 +46,10 @@ var (
 
 func (s store) adminUserDetails(ctx context.Context, id int64) (adminUserDetails, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+adminUserColumns+`, u.profile_title, u.admin_edit_revision,
-		days.visits, (SELECT count(*) FROM trust_topic_visits WHERE user_id = u.id), days.posts, days.seconds, days.last_visit
-		FROM users u JOIN admin_groups g ON g.id = u.admin_group_id CROSS JOIN LATERAL (
-			SELECT count(*) AS visits, COALESCE(sum(posts_read), 0) AS posts, COALESCE(sum(reading_seconds), 0) AS seconds,
-			       COALESCE(to_char(max(day), 'YYYY-MM-DD'), '') AS last_visit
-			FROM trust_visit_days WHERE user_id = u.id
-		) days WHERE u.id = $1 AND NOT u.is_bot`, id)
+		days.visits, (SELECT count(*) FROM trust_topic_visits WHERE user_id = u.id), days.posts, days.seconds,
+		COALESCE(to_char(days.last_day, 'YYYY-MM-DD'), '')
+		FROM users u JOIN admin_groups g ON g.id = u.admin_group_id
+		JOIN trust_reading_totals days ON days.user_id = u.id WHERE u.id = $1 AND NOT u.is_bot`, id)
 	if err != nil {
 		return adminUserDetails{}, err
 	}

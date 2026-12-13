@@ -126,14 +126,14 @@ func (s store) profileActivity(ctx context.Context, userID int64, showLikesGiven
 		(SELECT count(*) FROM trust_post_reads v JOIN posts p ON p.id = v.post_id
 		 JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
 		 WHERE v.user_id = $1 AND p.position > 1 AND `+publicProfilePost+`),
-		COALESCE(sum(reading_seconds), 0), count(*),
+		seconds, visits,
 		(SELECT count(*) FROM posts p JOIN reply_reactions r ON r.post_id = p.id AND r.kind = 'like'
 		 JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
 		 WHERE p.author_id = $1 AND `+publicProfilePost+`),
 		CASE WHEN $2::boolean THEN (SELECT count(*) FROM reply_reactions r JOIN posts p ON p.id = r.post_id
 		 JOIN topics t ON t.id = p.topic_id JOIN nodes n ON n.id = t.node_id
 		 WHERE r.user_id = $1 AND r.kind = 'like' AND `+publicProfilePost+`) ELSE 0 END
-		FROM trust_visit_days WHERE user_id = $1`, userID, showLikesGiven).
+		FROM trust_reading_totals WHERE user_id = $1`, userID, showLikesGiven).
 		Scan(&activity.Topics, &activity.Replies, &activity.TopicsRead, &activity.RepliesRead,
 			&activity.ReadingSeconds, &activity.VisitDays, &activity.LikesReceived, &activity.LikesGiven)
 	return activity, err

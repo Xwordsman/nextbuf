@@ -18,6 +18,7 @@ type Rules struct {
 	Report, EditTopic               bool
 	Topics, Posts, Minutes, Days    int
 	Replies, LikesGiven, LikesGot   int
+	CumulativePromotion             bool
 	WindowDays, GraceDays           int
 	TopicPercent, TopicCap          int
 	PostPercent, PostCap            int
@@ -51,10 +52,14 @@ func DefaultRules() [5]Rules {
 }
 
 func ForLevel(level int, override *Rules) Rules {
-	if override != nil {
-		return *override
+	if override == nil {
+		return DefaultRules()[level]
 	}
-	return DefaultRules()[level]
+	rules := *override
+	if level == 3 && rules.WindowDays <= 0 {
+		rules.WindowDays = max(DefaultRules()[3].WindowDays, rules.Days)
+	}
+	return rules
 }
 
 func LoadRules(ctx context.Context, pool *pgxpool.Pool) ([5]Rules, error) {
@@ -70,7 +75,7 @@ func LoadRules(ctx context.Context, pool *pgxpool.Pool) ([5]Rules, error) {
 		if err := rows.Scan(&level, &override); err != nil {
 			return rules, err
 		}
-		rules[level] = override
+		rules[level] = ForLevel(level, &override)
 	}
 	return rules, rows.Err()
 }

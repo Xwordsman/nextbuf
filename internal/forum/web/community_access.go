@@ -218,19 +218,29 @@ func accessPromotion(level, initial int, rule trust.Rules) string {
 		if initial != 0 {
 			return "基础等级"
 		}
-	case 1, 2:
-		conditions = append(conditions, "自动评估")
+	case 1, 2, 3:
+		if level == 3 && !rule.CumulativePromotion {
+			return fmt.Sprintf("累计打开 %d 个主题、阅读 %d 个帖子，并通过最近 %d 天的活跃考核", rule.Topics, rule.Posts, rule.WindowDays)
+		}
+		conditions = append(conditions, "按累计数据自动评估")
 		if rule.Topics > 0 || rule.Posts > 0 {
 			conditions = append(conditions, fmt.Sprintf("打开 %d 个主题，阅读 %d 个帖子", rule.Topics, rule.Posts))
 		}
-		if rule.Minutes > 0 {
+		if level == 3 && rule.Minutes > 0 {
+			conditions = append(conditions, fmt.Sprintf("阅读满 %d 分钟", rule.Minutes))
+		} else if rule.Minutes > 0 {
 			conditions = append(conditions, fmt.Sprintf("阅读与注册时长均满 %d 分钟", rule.Minutes))
 		}
-		if level == 2 && (rule.Days > 0 || rule.Replies > 0 || rule.LikesGiven > 0 || rule.LikesGot > 0) {
-			conditions = append(conditions, fmt.Sprintf("访问 %d 天，回复 %d 个主题，送出 %d 个赞并收到 %d 个赞", rule.Days, rule.Replies, rule.LikesGiven, rule.LikesGot))
+		if level >= 2 && (rule.Days > 0 || rule.Replies > 0 || rule.LikesGiven > 0 || rule.LikesGot > 0) {
+			unit := "个主题"
+			if rule.CumulativePromotion {
+				unit = "条"
+			}
+			conditions = append(conditions, fmt.Sprintf("访问 %d 天，回复 %d %s，送出 %d 个赞并收到 %d 个赞", rule.Days, rule.Replies, unit, rule.LikesGiven, rule.LikesGot))
 		}
-	case 3:
-		return fmt.Sprintf("累计打开 %d 个主题、阅读 %d 个帖子，并通过最近 %d 天的活跃考核", rule.Topics, rule.Posts, rule.WindowDays)
+		if level == 3 {
+			conditions = append(conditions, "当前或近六个月内无未经人工解除的禁言或停权记录")
+		}
 	case 4:
 		return "管理员授予"
 	}

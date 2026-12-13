@@ -72,6 +72,45 @@ func TestProgressBeforeFinalReadingSecond(t *testing.T) {
 	}
 }
 
+func TestCumulativePromotionProgress(t *testing.T) {
+	rules := Rules{CumulativePromotion: true, Topics: 100, Posts: 300, Minutes: 300, Days: 50,
+		Replies: 10, LikesGiven: 30, LikesGot: 20}
+	stats := trustStats{topics: 143, posts: 1198, seconds: 18000, days: 50,
+		replies: 10, likesGiven: 143, likesGot: 25, likeUsers: 2}
+	preview := Progress{Level: 2, Target: 3}
+	preview.basicMetrics(stats, rules, nil, time.Now())
+	preview.summarize()
+	if preview.Percent != 100 || len(preview.Metrics) != 7 || !basicTrustMet(rules, stats) {
+		t.Fatalf("cumulative requirements met: %+v", preview)
+	}
+	for _, change := range []func(*trustStats){
+		func(s *trustStats) { s.days-- },
+		func(s *trustStats) { s.seconds-- },
+		func(s *trustStats) { s.penalized = true },
+	} {
+		incomplete := stats
+		change(&incomplete)
+		preview := Progress{Level: 2, Target: 3}
+		preview.basicMetrics(incomplete, rules, nil, time.Now())
+		preview.summarize()
+		if preview.Unmet != 1 || preview.Percent >= 100 || basicTrustMet(rules, incomplete) {
+			t.Fatalf("preview and promotion must both reject %+v: %+v", incomplete, preview)
+		}
+	}
+}
+
+func TestRegularWindowFallback(t *testing.T) {
+	rules := DefaultRules()[3]
+	rules.WindowDays = 0
+	if got := ForLevel(3, &rules); got.WindowDays != 100 || got.CumulativePromotion {
+		t.Fatalf("invalid rolling window: %+v", got)
+	}
+	rules.WindowDays = 75
+	if got := ForLevel(3, &rules); got != rules {
+		t.Fatalf("custom rule changed: %+v", got)
+	}
+}
+
 func TestProgressRetentionRoundsUp(t *testing.T) {
 	rules := DefaultRules()[3]
 	minimum := regularMinimums(rules, 42, 46, true)

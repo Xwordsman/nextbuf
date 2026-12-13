@@ -18,6 +18,8 @@ INSERT INTO trust_visit_days (user_id, day, reading_seconds, posts_read)
 SELECT uid, (to_timestamp(last_read_time) AT TIME ZONE 'UTC')::date, sum(read_seconds), sum(last_read_floor)
 FROM php_topic_reads GROUP BY 1, 2;
 
+SELECT php_legacy.restore_reading_history();
+
 INSERT INTO post_reports (id, post_id, reporter_id, reason, kind, created_at, resolved_at, resolved_by, resolution)
 OVERRIDING SYSTEM VALUE
 SELECT r.report_id, m.post_id, r.uid, concat_ws('：', NULLIF(r.reason, ''), NULLIF(r.content, '')), 'other', to_timestamp(r.create_time),

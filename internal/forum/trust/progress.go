@@ -13,6 +13,7 @@ type Progress struct {
 	Level, Target       int
 	Name, TargetName    string
 	Locked, InGrace     bool
+	CumulativePromotion bool
 	WindowDays          int
 	Met, Unmet, Percent int
 	Status              []AccountStatus
@@ -25,7 +26,7 @@ type AccountStatus struct {
 }
 
 type Metric struct {
-	Name                                string
+	Name, Detail                        string
 	Current, Target, Remaining, Percent int
 }
 
@@ -61,17 +62,19 @@ func Preview(ctx context.Context, pool *pgxpool.Pool, id int64) (Progress, error
 		target := ForLevel(p.Target, next)
 		p.TargetName = target.Name
 		now := time.Now().UTC()
-		if p.Level < 2 {
-			stats, err := lifetimeTrustStats(ctx, tx, id, p.Level == 1)
+		if p.Level < 3 {
+			rules = target
+		}
+		p.CumulativePromotion = rules.CumulativePromotion
+		if p.Level == 3 && (p.Locked || p.CumulativePromotion) {
+			return nil
+		}
+		if p.Level < 2 || p.CumulativePromotion {
+			stats, err := lifetimeTrustStats(ctx, tx, id, rules, p.Target)
 			if err != nil {
 				return err
 			}
-			p.basicMetrics(stats, target, user.registered, now)
-			return nil
-		}
-		if p.Level == 2 {
-			rules = target
-		} else if p.Locked {
+			p.basicMetrics(stats, rules, user.registered, now)
 			return nil
 		}
 		p.InGrace = user.inGrace(now, rules)
@@ -95,29 +98,41 @@ func Preview(ctx context.Context, pool *pgxpool.Pool, id int64) (Progress, error
 }
 
 func (p *Progress) basicMetrics(s trustStats, r Rules, registered *time.Time, now time.Time) {
-	if registered != nil && now.Before(registered.Add(time.Duration(r.Minutes)*time.Minute)) {
+	if p.Target == 3 {
+		p.penaltyStatus(s)
+	} else if registered != nil && now.Before(registered.Add(time.Duration(r.Minutes)*time.Minute)) {
 		p.Status = append(p.Status, AccountStatus{fmt.Sprintf("注册未满 %d 分钟", r.Minutes), "当前", false})
 	}
 	if r.Minutes > 0 {
 		// Display whole minutes, but count partial minutes in the progress bar.
-		p.Metrics = append(p.Metrics, Metric{"阅读时长 (分钟)", s.seconds / 60, r.Minutes,
-			max(0, r.Minutes-s.seconds/60), min(100, s.seconds*100/(r.Minutes*60))})
+		p.Metrics = append(p.Metrics, Metric{Name: "阅读时长 (分钟)", Current: s.seconds / 60, Target: r.Minutes,
+			Remaining: max(0, r.Minutes-s.seconds/60), Percent: min(100, s.seconds*100/(r.Minutes*60))})
 	}
 	p.metric("进入话题", s.topics, r.Topics)
 	p.metric("阅读帖子", s.posts, r.Posts)
 	p.metric("访问天数", s.days, r.Days)
 	p.metric("送出的赞", s.likesGiven, r.LikesGiven)
-	p.metric("收到的赞", s.likesGot, r.LikesGot)
-	p.metric("回复话题", s.replies, r.Replies)
+	if received := p.metric("收到的赞", s.likesGot, r.LikesGot); received != nil && r.CumulativePromotion {
+		received.Detail = fmt.Sprintf("获赞人数 %d", s.likeUsers)
+	}
+	if r.CumulativePromotion {
+		p.metric("回复条数", s.replies, r.Replies)
+	} else {
+		p.metric("回复话题", s.replies, r.Replies)
+	}
 }
 
-func (p *Progress) regularMetrics(s trustStats, r Rules, minimum trustStats) {
-	p.WindowDays = r.WindowDays
+func (p *Progress) penaltyStatus(s trustStats) {
 	if s.penalized {
 		p.Status = append(p.Status, AccountStatus{"有禁言或封禁记录", "近 6 个月内", false})
 	} else {
 		p.Status = append(p.Status, AccountStatus{"未被禁言或封禁", "近 6 个月内", true})
 	}
+}
+
+func (p *Progress) regularMetrics(s trustStats, r Rules, minimum trustStats) {
+	p.WindowDays = r.WindowDays
+	p.penaltyStatus(s)
 	p.Status = append(p.Status, AccountStatus{
 		Title:  fmt.Sprintf("已确认举报 · %d 个帖子，%d 人", s.flagged, s.reporters),
 		Detail: fmt.Sprintf("近 %d 天内，分别不超过 %d", r.WindowDays, r.MaxFlags),
@@ -135,10 +150,13 @@ func (p *Progress) regularMetrics(s trustStats, r Rules, minimum trustStats) {
 	p.metric("获赞天数", s.likeDays, minimum.likeDays)
 }
 
-func (p *Progress) metric(name string, current, target int) {
-	if target > 0 {
-		p.Metrics = append(p.Metrics, Metric{name, current, target, max(0, target-current), min(100, current*100/target)})
+func (p *Progress) metric(name string, current, target int) *Metric {
+	if target <= 0 {
+		return nil
 	}
+	p.Metrics = append(p.Metrics, Metric{Name: name, Current: current, Target: target,
+		Remaining: max(0, target-current), Percent: min(100, current*100/target)})
+	return &p.Metrics[len(p.Metrics)-1]
 }
 
 func (p *Progress) summarize() {

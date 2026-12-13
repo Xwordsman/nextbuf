@@ -62,7 +62,8 @@ UPDATE trust_settings t SET settings = t.settings || jsonb_build_object(
     'Minutes', COALESCE((p.requirements->>'read_time_mins')::int,0), 'Days', COALESCE((p.requirements->>'active_days')::int,0),
     'Replies', COALESCE((p.requirements->>'replies_count')::int,0), 'LikesGiven', COALESCE((p.requirements->>'likes_given')::int,0),
     'LikesGot', COALESCE((p.requirements->>'likes_received')::int,0),
-    'WindowDays', 0, 'GraceDays', 0, 'TopicPercent', 0, 'TopicCap', 0, 'PostPercent', 0, 'PostCap', 0, 'MaxFlags', 0)
+    'CumulativePromotion', p.level IN (2, 3),
+    'WindowDays', CASE WHEN p.level = 3 THEN greatest(100, (p.requirements->>'active_days')::int) ELSE 0 END)
 FROM php_legacy.source_rows src CROSS JOIN LATERAL jsonb_to_record(src.payload::jsonb)
     raw(level smallint, name text, permissions text, requirements text)
 CROSS JOIN LATERAL (SELECT raw.level, raw.name, raw.permissions::jsonb, raw.requirements::jsonb) p

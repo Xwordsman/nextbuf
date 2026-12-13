@@ -44,8 +44,19 @@
       {{else if eq .Level 4}}<p class="field-hint">该等级由管理员在下方授予。</p>
       {{else}}
         {{if lt .Level 3}}<p class="field-hint">会员打开主题时，根据此前的阅读和参与记录评估晋升。</p>{{end}}
-        {{if eq .Level 3}}<p class="field-hint">当前或近六个月内开始且未经人工解除的禁言、停权会影响晋升及保级。保护期内暂缓降级。</p>{{end}}
-        <div class="settings-fields">{{template "trust-numbers" .Promotion}}</div>
+        {{if eq .Level 3}}<p class="field-hint">当前或近六个月内开始且未经人工解除的禁言、停权会影响晋升。累计晋升后保留等级。滚动考核会在保护期结束后复核保级条件，窗口、保护期、阅读比例、封顶和举报上限仅用于滚动考核。</p>{{end}}
+        <div class="settings-fields">
+          {{if or (eq .Level 2) (eq .Level 3)}}
+          <div class="form-field">
+            <label for="trust-mode">{{if eq .Level 3}}考核方式{{else}}回复统计方式{{end}}</label>
+            <select id="trust-mode" name="promotion_mode">
+              <option value="standard"{{if not .Rules.CumulativePromotion}} selected{{end}}>{{if eq .Level 3}}滚动考核{{else}}参与的不同他人主题数{{end}}</option>
+              <option value="cumulative"{{if .Rules.CumulativePromotion}} selected{{end}}>{{if eq .Level 3}}累计晋升{{else}}累计回复条数{{end}}</option>
+            </select>
+          </div>
+          {{end}}
+          {{template "trust-numbers" .Promotion}}
+        </div>
       {{end}}
     </fieldset>
     <fieldset class="settings-group">

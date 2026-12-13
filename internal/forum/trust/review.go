@@ -64,7 +64,7 @@ func (user trustCandidate) promoteBasic(ctx context.Context, tx pgx.Tx) (bool, e
 	if user.registered != nil && time.Since(*user.registered) < time.Duration(rules.Minutes)*time.Minute {
 		return false, nil
 	}
-	stats, err := lifetimeTrustStats(ctx, tx, user.id, user.level == 1)
+	stats, err := lifetimeTrustStats(ctx, tx, user.id, rules, user.level+1)
 	if err != nil || !basicTrustMet(rules, stats) {
 		return false, err
 	}
@@ -155,7 +155,15 @@ func reviewBatch(ctx context.Context, pool *pgxpool.Pool) error {
 		countsLoaded := false
 		for _, user := range candidates {
 			level := user.level
-			if !user.inGrace(now, rules) {
+			if rules.CumulativePromotion && level == 2 {
+				stats, err := lifetimeTrustStats(ctx, tx, user.id, rules, 3)
+				if err != nil {
+					return err
+				}
+				if basicTrustMet(rules, stats) {
+					level = 3
+				}
+			} else if !rules.CumulativePromotion && !user.inGrace(now, rules) {
 				if !countsLoaded {
 					windowTopics, windowPosts, err = windowCounts(ctx, tx, since)
 					if err != nil {
@@ -200,24 +208,31 @@ func windowCounts(ctx context.Context, tx pgx.Tx, since time.Time) (int, int, er
 	return windowTopics, windowPosts, err
 }
 
-func lifetimeTrustStats(ctx context.Context, tx pgx.Tx, id int64, engagement bool) (trustStats, error) {
+const recentPenalty = `EXISTS (SELECT 1 FROM member_penalties WHERE user_id = $1 AND revoked_at IS NULL
+	AND (ends_at > now() OR created_at > now() - interval '6 months'))`
+
+func lifetimeTrustStats(ctx context.Context, tx pgx.Tx, id int64, rules Rules, target int) (trustStats, error) {
 	var stats trustStats
 	err := tx.QueryRow(ctx, `SELECT
 		(SELECT count(*) FROM trust_topic_visits v JOIN topics t ON t.id = v.topic_id
 		 WHERE v.user_id = $1 AND t.deleted_at IS NULL),
-		COALESCE(sum(posts_read), 0), COALESCE(sum(reading_seconds), 0), count(*)
-		FROM trust_visit_days WHERE user_id = $1`, id).Scan(&stats.topics, &stats.posts, &stats.seconds, &stats.days)
-	if err != nil || !engagement {
+		posts, seconds, visits FROM trust_reading_totals WHERE user_id = $1`, id).
+		Scan(&stats.topics, &stats.posts, &stats.seconds, &stats.days)
+	if err != nil || target == 1 {
 		return stats, err
 	}
 	err = tx.QueryRow(ctx, `SELECT
-		(SELECT count(DISTINCT p.topic_id) FROM posts p JOIN topics t ON t.id = p.topic_id
-		 WHERE p.author_id = $1 AND p.position > 1 AND p.counts_for_trust AND t.deleted_at IS NULL AND t.author_id <> $1),
+		(SELECT CASE WHEN $2 THEN count(*) ELSE count(DISTINCT p.topic_id) END
+		 FROM posts p JOIN topics t ON t.id = p.topic_id
+		 WHERE p.author_id = $1 AND p.position > 1 AND p.counts_for_trust AND t.deleted_at IS NULL
+		 AND ($2 OR t.author_id <> $1)),
 		(SELECT count(*) FROM reply_reactions l JOIN posts p ON p.id = l.post_id JOIN topics t ON t.id = p.topic_id
 		 WHERE l.user_id = $1 AND l.kind = 'like' AND p.counts_for_trust AND t.deleted_at IS NULL),
-		(SELECT count(*) FROM posts p JOIN reply_reactions l ON l.post_id = p.id AND l.kind = 'like'
-		 JOIN topics t ON t.id = p.topic_id WHERE p.author_id = $1 AND p.counts_for_trust AND t.deleted_at IS NULL)`, id).
-		Scan(&stats.replies, &stats.likesGiven, &stats.likesGot)
+		count(*), count(DISTINCT l.user_id), $3 AND `+recentPenalty+`
+		FROM posts p JOIN reply_reactions l ON l.post_id = p.id AND l.kind = 'like'
+		JOIN topics t ON t.id = p.topic_id WHERE p.author_id = $1 AND p.counts_for_trust AND t.deleted_at IS NULL`,
+		id, rules.CumulativePromotion, target == 3).
+		Scan(&stats.replies, &stats.likesGiven, &stats.likesGot, &stats.likeUsers, &stats.penalized)
 	return stats, err
 }
 
@@ -226,7 +241,7 @@ func windowTrustStats(ctx context.Context, tx pgx.Tx, id int64, since time.Time)
 	err := tx.QueryRow(ctx, `SELECT
 		(SELECT count(*) FROM trust_topic_visits v JOIN topics t ON t.id = v.topic_id
 		 WHERE v.user_id = $1 AND t.deleted_at IS NULL),
-		(SELECT COALESCE(sum(posts_read), 0) FROM trust_visit_days WHERE user_id = $1),
+		(SELECT posts FROM trust_reading_totals WHERE user_id = $1),
 		(SELECT count(*) FROM trust_topic_visits v JOIN topics t ON t.id = v.topic_id
 		 WHERE v.user_id = $1 AND t.deleted_at IS NULL
 		 AND (v.first_seen_at AT TIME ZONE 'UTC')::date > ($2::timestamptz AT TIME ZONE 'UTC')::date),
@@ -238,8 +253,7 @@ func windowTrustStats(ctx context.Context, tx pgx.Tx, id int64, since time.Time)
 		(SELECT count(*) FROM reply_reactions l JOIN posts p ON p.id = l.post_id JOIN topics t ON t.id = p.topic_id
 		 WHERE l.user_id = $1 AND l.kind = 'like' AND p.counts_for_trust AND t.deleted_at IS NULL AND l.created_at > $2),
 		received.total, received.users, received.days, flags.posts, flags.reporters,
-		EXISTS (SELECT 1 FROM member_penalties WHERE user_id = $1 AND revoked_at IS NULL
-		 AND (ends_at > now() OR created_at > now() - interval '6 months'))
+		`+recentPenalty+`
 		FROM (SELECT count(*) AS total, count(DISTINCT l.user_id) AS users,
 			count(DISTINCT (l.created_at AT TIME ZONE 'UTC')::date) AS days
 			FROM posts p JOIN topics t ON t.id = p.topic_id JOIN reply_reactions l ON l.post_id = p.id AND l.kind = 'like'
@@ -256,7 +270,7 @@ func windowTrustStats(ctx context.Context, tx pgx.Tx, id int64, since time.Time)
 }
 
 func basicTrustMet(r Rules, s trustStats) bool {
-	return s.topics >= r.Topics && s.posts >= r.Posts && s.seconds >= r.Minutes*60 && s.days >= r.Days &&
+	return !s.penalized && s.topics >= r.Topics && s.posts >= r.Posts && s.seconds >= r.Minutes*60 && s.days >= r.Days &&
 		s.replies >= r.Replies && s.likesGiven >= r.LikesGiven && s.likesGot >= r.LikesGot
 }
 
