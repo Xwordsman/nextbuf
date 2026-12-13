@@ -31,7 +31,7 @@
         <input id="enhance-lottery-reply" name="lottery_reply_text" type="text" maxlength="120" value="{{$s.LotteryReplyText}}" required>
         <p class="field-hint">购票前向参与者展示。适用于新抽奖和进行中的购票抽奖，每人每帖只回复一次。</p>
       </div>
-      <label class="settings-check"><input type="checkbox" name="lottery_reply_bump"{{if $s.LotteryReplyBump}} checked{{end}}> 自动回复提升主题（每个主题每 10 分钟最多一次）</label>
+      <label class="settings-check"><input type="checkbox" name="lottery_reply_bump"{{if $s.LotteryReplyBump}} checked{{end}}> 每条抽奖自动回复都按最新回复时间提升主题</label>
       <label class="settings-check"><input type="checkbox" name="lottery_reply_rewards"{{if $s.LotteryReplyRewards}} checked{{end}}> 按回帖规则奖励参与者和楼主</label>
       <label class="settings-check"><input type="checkbox" name="lottery_reply_trust"{{if $s.LotteryReplyTrust}} checked{{end}}> 自动回复计入信任等级考核</label>
       <label class="settings-check"><input type="checkbox" name="lottery_reply_notify"{{if $s.LotteryReplyNotify}} checked{{end}}> 自动回复通知楼主和关注主题的会员</label>

@@ -413,13 +413,7 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 				return err
 			}
 		}
-		bump := form.purchase == nil
-		if form.purchase != nil && form.lotterySettings.LotteryReplyBump {
-			bump, err = postenhance.BumpLotteryReply(ctx, tx, topic.id)
-			if err != nil {
-				return err
-			}
-		}
+		bump := form.purchase == nil || form.lotterySettings.LotteryReplyBump
 		if err := tx.QueryRow(ctx, `
 			UPDATE topics SET reply_count = reply_count + 1,
 				last_activity_at = GREATEST(last_activity_at, (SELECT created_at FROM posts WHERE id = $2)),

@@ -217,12 +217,6 @@ func Join(ctx context.Context, tx pgx.Tx, a Activity, userID, postID int64, leve
 	return err == nil, err
 }
 
-func BumpLotteryReply(ctx context.Context, tx pgx.Tx, topicID int64) (bool, error) {
-	updated, err := tx.Exec(ctx, `UPDATE post_enhancements SET last_reply_bump_at=clock_timestamp()
-		WHERE topic_id=$1 AND (last_reply_bump_at IS NULL OR last_reply_bump_at <= clock_timestamp() - interval '10 minutes')`, topicID)
-	return updated.RowsAffected() == 1, err
-}
-
 // LockCancellationUsers runs before the caller takes any user locks for this transaction.
 func LockCancellationUsers(ctx context.Context, tx pgx.Tx, topicID, actorID int64, includePostRewards bool) error {
 	_, err := tx.Exec(ctx, `SELECT u.id FROM users u WHERE u.id IN (
