@@ -11,6 +11,7 @@
         <label class="settings-check"><input type="checkbox" name="preview"{{if $form.Values.Preview}} checked{{end}}> 实时预览</label>
         <label class="settings-check"><input type="checkbox" name="fullscreen"{{if $form.Values.Fullscreen}} checked{{end}}> 全屏编辑</label>
         <label class="settings-check"><input type="checkbox" name="attachments"{{if $form.Values.Attachments}} checked{{end}}> 工具栏显示附件入口</label>
+        <label class="settings-check"><input type="checkbox" name="require_reply_text"{{if $form.Values.RequireReplyText}} checked{{end}}> 图片回复必须附带文字</label>
         <div class="form-field"><label for="markdown-theme-color">主题色</label><input id="markdown-theme-color" name="theme_color" value="{{$form.Values.ThemeColor}}" maxlength="7" placeholder="default"></div>
         <div class="form-field"><label for="markdown-emoji-groups">表情分组</label><textarea id="markdown-emoji-groups" name="emoji_groups" rows="12" spellcheck="false" aria-describedby="markdown-emoji-hint">{{$form.GroupsJSON}}</textarea><p class="field-hint" id="markdown-emoji-hint">每组包含 key、name、type 和 items，排版使用 grid 或 kaomoji。items 支持数组或 PHP 版字符串，网格项用空白分隔，颜文字每行一个。留空恢复默认分组，填 [] 隐藏表情入口。</p></div>
       </div>

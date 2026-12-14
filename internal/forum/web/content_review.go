@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -49,8 +50,9 @@ type adminContentReviewView struct {
 }
 
 type contentWriteSettings struct {
-	security securitySettings
-	posting  postingSettings
+	security         securitySettings
+	posting          postingSettings
+	requireReplyText bool
 }
 
 func writableNodeID(ctx context.Context, tx pgx.Tx, slug string, reviewID int64) (int64, error) {
@@ -69,8 +71,9 @@ func loadContentWriteSettings(ctx context.Context, tx pgx.Tx, reviewID int64) (c
 	if reviewID > 0 {
 		return settings, nil
 	}
-	err := tx.QueryRow(ctx, `SELECT security_settings, topic_min_length, reply_min_length, title_min_length FROM site_settings WHERE singleton FOR SHARE`).
-		Scan(&settings.security, &settings.posting.TopicMinLength, &settings.posting.ReplyMinLength, &settings.posting.TitleMinLength)
+	err := tx.QueryRow(ctx, `SELECT security_settings, topic_min_length, reply_min_length, title_min_length,
+		COALESCE((markdown_settings->>'require_reply_text')::boolean, false) FROM site_settings WHERE singleton FOR SHARE`).
+		Scan(&settings.security, &settings.posting.TopicMinLength, &settings.posting.ReplyMinLength, &settings.posting.TitleMinLength, &settings.requireReplyText)
 	return settings, err
 }
 
@@ -113,7 +116,15 @@ func filterSubmission(ctx context.Context, tx pgx.Tx, settings contentWriteSetti
 	if kind == "reply" {
 		minLength = settings.posting.ReplyMinLength
 	}
+	imageReply := body != nil && item.Markdown && (kind == "reply" || kind == "edit" && item.Position > 1) && strings.Contains(*body, "![")
+	if imageReply {
+		// Apply the minimum to the filtered text, excluding image markup.
+		minLength = 0
+	}
 	queued, err := settings.security.filterContent(title, body, minLength, settings.posting.TitleMinLength, item.Markdown)
+	if err == nil && imageReply {
+		err = checkImageReply(*body, settings.posting.ReplyMinLength, settings.requireReplyText)
+	}
 	if err != nil || !queued {
 		return err
 	}
@@ -126,15 +137,21 @@ func filterSubmission(ctx context.Context, tx pgx.Tx, settings contentWriteSetti
 	if err := saveUploads(ctx, tx, uploads, uploadOwner, nil, &id, ""); err != nil {
 		return err
 	}
+	if err := (uploadTarget{review: id}).syncImages(ctx, tx, uploadOwner, item.Body, item.Markdown, false); err != nil {
+		return err
+	}
 	return errContentQueued
 }
 
-func saveContentUploads(ctx context.Context, tx pgx.Tx, uploads []pendingUpload, owner, post, reviewID int64) error {
+func saveContentUploads(ctx context.Context, tx pgx.Tx, uploads []pendingUpload, owner, post, reviewID int64, body string, markdown, replacing bool) error {
 	if reviewID > 0 {
-		_, err := tx.Exec(ctx, `UPDATE uploads SET post_id = $1, content_review_id = NULL WHERE content_review_id = $2`, post, reviewID)
+		if _, err := tx.Exec(ctx, `UPDATE uploads SET post_id = $1, content_review_id = NULL WHERE content_review_id = $2`, post, reviewID); err != nil {
+			return err
+		}
+	} else if err := saveUploads(ctx, tx, uploads, owner, &post, nil, ""); err != nil {
 		return err
 	}
-	return saveUploads(ctx, tx, uploads, owner, &post, nil, "")
+	return (uploadTarget{post: post}).syncImages(ctx, tx, owner, body, markdown, replacing)
 }
 
 func (app *web) contentQueued(w http.ResponseWriter, r *http.Request, actor sessionUser) {
@@ -181,7 +198,8 @@ func (app *web) adminContentReviews(w http.ResponseWriter, r *http.Request, acto
 			}
 			seeOther(w, r, back)
 			return
-		case errors.Is(err, errAgentPermission), errors.Is(err, aiagents.ErrDisabled), errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob), errors.Is(err, aiagents.ErrTarget), errors.Is(err, aiagents.ErrSkip),
+		case errors.Is(err, errPostFileLimit), errors.Is(err, errInlineImage),
+			errors.Is(err, errAgentPermission), errors.Is(err, aiagents.ErrDisabled), errors.Is(err, aiagents.ErrAccount), errors.Is(err, aiagents.ErrJob), errors.Is(err, aiagents.ErrTarget), errors.Is(err, aiagents.ErrSkip),
 			errors.Is(err, postenhance.ErrDisabled), errors.Is(err, postenhance.ErrLotteryLimits), errors.Is(err, postenhance.ErrLotteryTime),
 			errors.Is(err, postenhance.ErrClosed), errors.Is(err, postenhance.ErrFull), errors.Is(err, postenhance.ErrDenied),
 			errors.Is(err, postenhance.ErrLotteryLevel), errors.Is(err, postenhance.ErrLotteryTickets), errors.Is(err, postenhance.ErrLotteryChanged), errors.Is(err, postenhance.ErrReply):

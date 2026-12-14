@@ -274,7 +274,7 @@ func (app *web) createTopic(w http.ResponseWriter, r *http.Request, actor sessio
 		case errors.Is(err, errUploadQuota):
 			issues["form"] = err.Error()
 			renderErrors(http.StatusTooManyRequests)
-		case errors.Is(err, errPostFileLimit):
+		case errors.Is(err, errPostFileLimit), errors.Is(err, errInlineImage):
 			issues["form"] = err.Error()
 			renderErrors(http.StatusUnprocessableEntity)
 		case errors.Is(err, errTopicDraftChanged):
@@ -541,7 +541,7 @@ func publishTopicTx(ctx context.Context, tx pgx.Tx, actorID int64, form topicFor
 				return err
 			}
 		}
-		if err := saveContentUploads(ctx, tx, form.uploads, uploadOwner, postID, reviewID); err != nil {
+		if err := saveContentUploads(ctx, tx, form.uploads, uploadOwner, postID, reviewID, form.Body, form.Markdown, false); err != nil {
 			return err
 		}
 		if err := notifyMentions(ctx, tx, postID, actorID, form.Body, form.Markdown, nil); err != nil {

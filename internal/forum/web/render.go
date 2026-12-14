@@ -340,7 +340,8 @@ func (app *web) render(w http.ResponseWriter, r *http.Request, status int, data 
 	if w.Header().Get("Content-Security-Policy") == "" {
 		allowSiteFrames := data.CustomCodeURL != "" || data.MailForm.Templates
 		imageSources := data.Site.imageSources()
-		if data.Kind == "ads-apply" || data.Kind == "ads-order" || data.Kind == "admin-ads" && data.Ads.Filter == "new" {
+		if data.User.ID != 0 && data.Site.Markdown.Enabled && data.Site.Uploads.PostFileLimit() > 0 ||
+			data.Kind == "ads-apply" || data.Kind == "ads-order" || data.Kind == "admin-ads" && data.Ads.Filter == "new" {
 			imageSources += " blob:"
 		}
 		policy := pageCSP(imageSources, allowSiteFrames)

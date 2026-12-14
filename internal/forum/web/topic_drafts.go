@@ -43,7 +43,7 @@ func (s store) topicDraft(ctx context.Context, author int64, siteTime timeSettin
 	draft := &form.Draft
 	err := s.pool.QueryRow(ctx, `SELECT d.submission, d.revision, d.scheduled_at, d.failure, d.payload,
 		COALESCE((SELECT jsonb_agg(jsonb_build_object('key', u.key, 'name', u.original_name, 'media_type', u.media_type)
-			ORDER BY u.created_at, u.key) FROM uploads u WHERE u.topic_draft = d.submission), '[]')
+			ORDER BY u.created_at, u.key) FROM uploads u WHERE u.topic_draft = d.submission AND NOT u.inline_image), '[]')
 		FROM topic_drafts d WHERE d.author_id = $1`, author).
 		Scan(&form.Submission, &draft.Revision, &draft.ScheduledAt, &draft.Failure, &payload, &draft.Files)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -121,6 +121,7 @@ func (s store) saveTopicDraft(ctx context.Context, author int64, form topicForm,
 		if err != nil {
 			return err
 		}
+		form.Draft.Revision = revision
 		if err := checkTopicDraftUploads(ctx, tx, author, form); err != nil {
 			return err
 		}
@@ -131,12 +132,15 @@ func (s store) saveTopicDraft(ctx context.Context, author int64, form topicForm,
 func checkTopicDraftUploads(ctx context.Context, tx pgx.Tx, author int64, form topicForm) error {
 	if len(form.removeFiles) != 0 {
 		if _, err := tx.Exec(ctx, `UPDATE uploads SET topic_draft = NULL, delete_after = statement_timestamp()
-			WHERE topic_draft = $1 AND owner_id = $2 AND key = ANY($3)`, form.Submission, author, form.removeFiles); err != nil {
+			WHERE topic_draft = $1 AND owner_id = $2 AND NOT inline_image AND key = ANY($3)`, form.Submission, author, form.removeFiles); err != nil {
 			return err
 		}
 	}
 	if form.Draft.Revision == 0 {
 		return nil
+	}
+	if err := (uploadTarget{draft: form.Submission}).syncImages(ctx, tx, author, form.Body, form.Markdown, true); err != nil {
+		return err
 	}
 	var limit, saved int
 	err := tx.QueryRow(ctx, `SELECT COALESCE((upload_settings->>'post_limit')::int, $3),
@@ -151,6 +155,13 @@ func checkTopicDraftUploads(ctx context.Context, tx pgx.Tx, author int64, form t
 func publishComposedTopic(ctx context.Context, tx pgx.Tx, author int64, form topicForm) (int64, error) {
 	if err := checkTopicDraftUploads(ctx, tx, author, form); err != nil {
 		return 0, err
+	}
+	if form.Draft.Revision > 0 {
+		// Reclaim the draft images against the filtered body in this transaction.
+		if _, err := tx.Exec(ctx, `UPDATE uploads SET topic_draft = NULL, delete_after = statement_timestamp() + interval '24 hours'
+			WHERE inline_image AND topic_draft = $1 AND owner_id = $2`, form.Submission, author); err != nil {
+			return 0, err
+		}
 	}
 	var job aiagents.Job
 	publisher, submission := author, form.Submission
@@ -278,7 +289,7 @@ func scheduledTopicFailure(err error) string {
 		return "你的账号当前无法发布主题。"
 	case errors.Is(err, errSubmissionTaken):
 		return "发布标识已被占用。"
-	case errors.As(err, &rate), errors.As(err, &body), errors.As(err, &title), errors.Is(err, errPostFileLimit),
+	case errors.As(err, &rate), errors.As(err, &body), errors.As(err, &title), errors.Is(err, errPostFileLimit), errors.Is(err, errInlineImage),
 		errors.Is(err, errSensitiveContent), errors.Is(err, errInvalidFilteredContent), errors.Is(err, errReviewRejected),
 		errors.Is(err, points.ErrInsufficient), errors.Is(err, postenhance.ErrDisabled),
 		errors.Is(err, postenhance.ErrInvalid), errors.Is(err, postenhance.ErrLotteryTime), errors.Is(err, postenhance.ErrLotteryLimits):

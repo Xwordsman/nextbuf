@@ -16,6 +16,7 @@ type Attachment struct {
 	MediaType string `json:"media_type"`
 	Directory string `json:"directory,omitempty"`
 	Legacy    bool   `json:"legacy,omitempty"`
+	Inline    bool   `json:"inline,omitempty"`
 }
 
 func (u Attachment) URL() string   { return UploadURLPrefix + u.Key }

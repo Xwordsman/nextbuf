@@ -120,7 +120,7 @@
 {{if or $uploads.PostFileLimit .TopicForm.Draft.Files}}
 <div class="topic-upload-tools" role="group" aria-label="图片和附件">
   {{if $uploads.PostFileLimit}}
-  {{with $uploads.Accept true}}<label class="topic-upload-button" title="上传图片">{{template "icon-photo"}}<span class="sr-only">上传图片</span><input class="sr-only" type="file" name="attachments" accept="{{.}}" multiple></label>{{end}}
+  {{with $uploads.Accept true}}<label class="topic-upload-button" title="上传图片">{{template "icon-photo"}}<span class="sr-only">上传图片</span><input class="sr-only" type="file" name="attachments" data-topic-images accept="{{.}}" multiple></label>{{end}}
   <label class="topic-upload-button" title="上传附件">{{template "icon-paperclip"}}<span class="sr-only">上传附件</span><input class="sr-only" type="file" name="attachments" accept="{{$uploads.Accept false}}" multiple></label>
   <output class="topic-file-count" aria-live="polite" data-file-count></output>
   {{end}}

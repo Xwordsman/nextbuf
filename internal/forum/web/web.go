@@ -97,6 +97,7 @@ func newHandler(pool *pgxpool.Pool, hub *liveHub, cache *redis.Client) http.Hand
 	registerPluginRoute(mux, "GET", checkInPath, app.checkInPage)
 	registerPluginRoute(mux, "POST", checkInPath, app.memberOnly(app.submitCheckIn))
 	registerPluginRoute(mux, "POST", markdownPreviewPath, app.memberOnly(app.previewMarkdown))
+	registerPluginRoute(mux, "POST", markdownImagePath, app.memberRoute(app.uploadInlineImage, false))
 	registerPluginRoute(mux, "POST", markdownEditablePath, app.memberOnly(app.previewMarkdown))
 	registerPluginRoute(mux, "GET", markdownMentionsPath, app.memberOnly(app.markdownMentionSuggestions))
 	registerPluginRoute(mux, "GET", markdownTagsPath, app.memberOnly(app.markdownTagSuggestions))

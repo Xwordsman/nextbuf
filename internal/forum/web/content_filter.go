@@ -8,13 +8,35 @@ import (
 	"unicode"
 
 	"golang.org/x/net/html"
+
+	"nextbuf/internal/plugins/markdown"
 )
 
 var (
 	errSensitiveContent       = errors.New("内容包含敏感词，请修改后重新提交。")
 	errInvalidFilteredContent = errors.New("净化后的标题或正文为空，或超过长度限制，请修改后重新提交。")
 	errContentQueued          = errors.New("内容已提交审核，审核通过后将公开显示。")
+	errImageReplyText         = errors.New("图片回复需要附带文字。")
 )
+
+func checkImageReply(body string, minimum int, requireText bool) error {
+	images, text := markdown.ImageContent(body)
+	if len(images) == 0 {
+		// A literal example or an incomplete image link is still a text reply.
+		text = body
+	}
+	length := nonWhitespaceLength(text)
+	if len(images) > 0 && length == 0 {
+		if requireText {
+			return errImageReplyText
+		}
+		return nil
+	}
+	if length < minimum {
+		return &postBodyLengthError{min: minimum}
+	}
+	return nil
+}
 
 type postBodyLengthError struct{ min int }
 

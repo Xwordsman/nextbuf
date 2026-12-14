@@ -134,7 +134,46 @@
   color: var(--text-primary);
 }
 .markdown-emoji-menu:popover-open { display: flex; flex-direction: column; }
-.markdown-emoji-menu:not([data-emoji-positioned]) { visibility: hidden; }
+:is(.markdown-emoji-menu, .markdown-image-menu):not([data-menu-positioned]) { visibility: hidden; }
+.markdown-image-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-popover);
+}
+.markdown-image-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  font-size: 14px;
+}
+.markdown-image-menu button:hover { background: var(--bg-hover); }
+.markdown-uploads:empty { display: none; }
+.markdown-uploads {
+  flex: none;
+  overflow: auto;
+  max-height: 112px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.markdown-uploads > div { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.markdown-uploads img { width: 36px; height: 36px; object-fit: cover; border-radius: 5px; }
+.markdown-uploads span { flex: 1; overflow-wrap: anywhere; }
+.markdown-uploads button { color: var(--accent); }
+.markdown-uploads button:last-child { color: var(--text-secondary); }
+.markdown-uploads > div:has(button:not([hidden]):first-of-type) span { color: var(--danger); }
+.markdown-rich img[src^="blob:"] { opacity: .65; }
 .markdown-emoji-header { padding: 10px 14px 6px; color: var(--text-secondary); font-size: 12px; user-select: none; }
 .markdown-emoji-body {
   height: 205px;
@@ -192,7 +231,7 @@
   .markdown-emoji-menu { width: 320px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .markdown-emoji-menu[data-emoji-positioned] { animation: markdown-emoji-reveal 0.18s ease-out; }
+  .markdown-emoji-menu[data-menu-positioned] { animation: markdown-emoji-reveal 0.18s ease-out; }
   .markdown-emoji-items[data-emoji-layout="grid"] button { transition: transform 0.1s, background 0.1s; }
   .markdown-emoji-items[data-emoji-layout="grid"] button:hover { transform: scale(1.22); }
   @keyframes markdown-emoji-reveal {

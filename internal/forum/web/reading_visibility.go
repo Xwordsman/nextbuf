@@ -86,7 +86,7 @@ func (app *web) loadThreadVisibility(r *http.Request, data *view) error {
 			source := uploadReferences(post.Body)
 			visible := uploadReferences(markdown.ProjectVisibility(item.parts, item.access.allows))
 			post.Uploads = slices.DeleteFunc(post.Uploads, func(upload media.Attachment) bool {
-				return (upload.Legacy || source[upload.Key]) && !visible[upload.Key]
+				return (upload.Inline || upload.Legacy || source[upload.Key]) && !visible[upload.Key]
 			})
 		}
 		protected[post.Position] = item
@@ -124,6 +124,16 @@ func (data view) VisibilityEntry(post topics.Post) *threadPostEntry {
 		return nil
 	}
 	return &threadPostEntry{Page: &data, Post: post}
+}
+
+func (entry threadPostEntry) Attachments() []media.Attachment {
+	var files []media.Attachment
+	for _, file := range entry.Uploads {
+		if !file.Inline {
+			files = append(files, file)
+		}
+	}
+	return files
 }
 
 func (entry threadPostEntry) HasVisibility() bool {

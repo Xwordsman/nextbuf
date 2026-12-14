@@ -25,12 +25,13 @@ import (
 const ID = "markdown-editor"
 
 type Settings struct {
-	Enabled     bool         `json:"enabled"`
-	Preview     bool         `json:"preview"`
-	Fullscreen  bool         `json:"fullscreen"`
-	Attachments bool         `json:"attachments"`
-	ThemeColor  string       `json:"theme_color"`
-	EmojiGroups []EmojiGroup `json:"emoji_groups"`
+	Enabled          bool         `json:"enabled"`
+	Preview          bool         `json:"preview"`
+	Fullscreen       bool         `json:"fullscreen"`
+	Attachments      bool         `json:"attachments"`
+	RequireReplyText bool         `json:"require_reply_text"`
+	ThemeColor       string       `json:"theme_color"`
+	EmojiGroups      []EmojiGroup `json:"emoji_groups"`
 }
 
 type EmojiGroup struct {
@@ -139,7 +140,8 @@ func ReadSettings(form url.Values) Form {
 	settings := Settings{
 		Enabled: form.Has("enabled"), Preview: form.Has("preview"),
 		Fullscreen: form.Has("fullscreen"), Attachments: form.Has("attachments"),
-		ThemeColor: strings.ToLower(strings.TrimSpace(form.Get("theme_color"))),
+		RequireReplyText: form.Has("require_reply_text"),
+		ThemeColor:       strings.ToLower(strings.TrimSpace(form.Get("theme_color"))),
 	}
 	result := Form{Values: settings, GroupsJSON: form.Get("emoji_groups")}
 	if settings.ThemeColor != "" && settings.ThemeColor != "default" && !editorColor.MatchString(settings.ThemeColor) {

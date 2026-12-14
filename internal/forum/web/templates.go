@@ -70,6 +70,7 @@ func loadPageTemplates() *template.Template {
 		"verifiedAvatar":            verifiedAvatar,
 		"markdownScript":            func() string { return markdown.ScriptURL },
 		"markdownPreviewPath":       func() string { return markdownPreviewPath },
+		"markdownImagePath":         func() string { return markdownImagePath },
 		"markdownEditablePath":      func() string { return markdownEditablePath },
 		"markdownMentionsPath":      func() string { return markdownMentionsPath },
 		"markdownTagsPath":          func() string { return markdownTagsPath },

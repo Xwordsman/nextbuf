@@ -86,6 +86,8 @@ func (app *web) readUploadForm(w http.ResponseWriter, r *http.Request, avatar bo
 	field := "attachments"
 	if avatar {
 		count, perFile, field = 1, settings.AvatarMB, "avatar"
+	} else if r.URL.Path == markdownImagePath {
+		count, perFile = min(count, 1), settings.ImageMB
 	}
 	// Allow slow file uploads while keeping the normal timeout for other forms.
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(80 * time.Second))
@@ -316,7 +318,7 @@ func saveUploads(ctx context.Context, tx pgx.Tx, uploads []pendingUpload, ownerI
 	if limit > 0 && used+len(uploads) > limit {
 		return errUploadQuota
 	}
-	if (postID != nil || reviewID != nil || draft != "") && len(uploads) > postLimit {
+	if (postID != nil || reviewID != nil || draft != "" || uploads[0].Inline) && len(uploads) > postLimit {
 		return errPostFileLimit
 	}
 	root, err := os.OpenRoot(".")
@@ -341,9 +343,11 @@ func (u *pendingUpload) save(ctx context.Context, tx pgx.Tx, root *os.Root, owne
 	for range 5 {
 		// Skip names held by concurrent uploads instead of waiting for them while
 		// this transaction might already hold a different name in the same batch.
-		insert, err := tx.Exec(ctx, `INSERT INTO uploads (key, owner_id, post_id, is_avatar, directory, original_name, media_type, content_review_id, topic_draft)
-			SELECT $1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, '') WHERE pg_try_advisory_xact_lock(hashtextextended($1, 0))
-			ON CONFLICT (key) DO NOTHING`, u.Key, ownerID, postID, postID == nil && reviewID == nil && draft == "", u.directory, u.Name, u.MediaType, reviewID, draft)
+		avatar := !u.Inline && postID == nil && reviewID == nil && draft == ""
+		insert, err := tx.Exec(ctx, `INSERT INTO uploads (key, owner_id, post_id, is_avatar, directory, original_name, media_type, content_review_id, topic_draft, inline_image, delete_after)
+			SELECT $1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, ''), $10, CASE WHEN $10 THEN statement_timestamp() + interval '24 hours' END
+			WHERE pg_try_advisory_xact_lock(hashtextextended($1, 0))
+			ON CONFLICT (key) DO NOTHING`, u.Key, ownerID, postID, avatar, u.directory, u.Name, u.MediaType, reviewID, draft, u.Inline)
 		if err != nil {
 			return err
 		}
@@ -432,7 +436,7 @@ func (app *web) readUpload(w http.ResponseWriter, r *http.Request, actor session
 	var directory, name, mediaType string
 	var topicID, postAuthorID, topicAuthorID, nodeID int64
 	var protectedBody string
-	var legacy bool
+	var inlineOrLegacy bool
 	entryVersion := currentSite(r).AdminEntryVersion
 	canReview := actor.IsAdmin && (entryVersion == 0 || actor.AdminEntryVersion == entryVersion)
 	err := app.store.pool.QueryRow(ctx, `
@@ -440,7 +444,7 @@ func (app *web) readUpload(w http.ResponseWriter, r *http.Request, actor session
 		       COALESCE(t.author_id, 0), COALESCE(t.node_id, 0),
 		       CASE WHEN p.body_markdown AND (`+topics.PublicPostBody+`) <> p.body THEN p.body || E'\n\n' || COALESCE((
 				SELECT string_agg(body, E'\n\n' ORDER BY created_at, id) FROM php_legacy.topic_appendices WHERE post_id = p.id), '') ELSE '' END,
-		       EXISTS (SELECT 1 FROM php_legacy.upload_files old WHERE old.upload_key = f.key)
+		       f.inline_image OR EXISTS (SELECT 1 FROM php_legacy.upload_files old WHERE old.upload_key = f.key)
 		FROM uploads f
 		JOIN users owner ON owner.id = f.owner_id
 		LEFT JOIN posts p ON p.id = f.post_id
@@ -448,14 +452,16 @@ func (app *web) readUpload(w http.ResponseWriter, r *http.Request, actor session
 		LEFT JOIN topics t ON t.id = p.topic_id
 		LEFT JOIN nodes n ON n.id = t.node_id
 		LEFT JOIN content_reviews c ON c.id = f.content_review_id
-		WHERE f.key = $1 AND f.delete_after IS NULL AND CASE WHEN $5::bigint <> 0 THEN t.id = $5 AND NOT f.is_avatar
+		WHERE f.key = $1 AND ($5::bigint = 0 AND f.inline_image AND f.owner_id = $3 AND f.post_id IS NULL
+			AND f.content_review_id IS NULL AND (f.delete_after > statement_timestamp() OR f.topic_draft IS NOT NULL)
+		OR f.delete_after IS NULL AND CASE WHEN $5 <> 0 THEN t.id = $5 AND NOT f.is_avatar
 		ELSE (f.is_avatar AND owner.avatar_key = f.key OR NOT f.is_avatar AND n.is_public AND NOT `+blackhouse.RestrictedContent+`
 			AND p.destroyed_at IS NULL AND ($2 OR t.deleted_at IS NULL AND p.deleted_at IS NULL
 				AND ($6 OR t.node_id = ANY($7::bigint[]) OR NOT t.is_hidden AND NOT p.is_hidden))
 			AND (p.position = 1 OR NOT EXISTS (SELECT 1 FROM user_blocks WHERE user_id = $3 AND blocked_id = p.author_id))
-			OR $4 AND c.id IS NOT NULL AND c.resolved_at IS NULL) END`,
+			OR $4 AND c.id IS NOT NULL AND c.resolved_at IS NULL) END)`,
 		key, actor.IsAdmin, actor.ID, canReview, adminTopicID, actor.patrolAll(), actor.scopedPatrol()).
-		Scan(&directory, &name, &mediaType, &topicID, &postAuthorID, &topicAuthorID, &nodeID, &protectedBody, &legacy)
+		Scan(&directory, &name, &mediaType, &topicID, &postAuthorID, &topicAuthorID, &nodeID, &protectedBody, &inlineOrLegacy)
 	if errors.Is(err, pgx.ErrNoRows) {
 		http.NotFound(w, r)
 		return
@@ -471,7 +477,7 @@ func (app *web) readUpload(w http.ResponseWriter, r *http.Request, actor session
 			return
 		}
 		parts := markdown.VisibilityParts(protectedBody)
-		if parts != nil && (legacy || uploadReferences(protectedBody)[key]) &&
+		if parts != nil && (inlineOrLegacy || uploadReferences(protectedBody)[key]) &&
 			!uploadReferences(markdown.ProjectVisibility(parts, access.allows))[key] {
 			http.NotFound(w, r)
 			return

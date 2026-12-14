@@ -24,6 +24,7 @@ export function initializeMarkdownEditor(editor) {
   let modeRequest;
   const suggestions = initializeSuggestions(editor, field, () => richEditor, insert, insertTagLink);
   const closeEmojiPicker = initializeEmojiPicker(editor, insert, () => suggestions?.close());
+  const images = initializeImages(editor, field, () => richEditor, insertTagLink, showModeStatus);
 
   function schedulePreview() {
     clearTimeout(timer);
@@ -231,6 +232,14 @@ export function initializeMarkdownEditor(editor) {
   toolbar.addEventListener('click', (event) => {
     const command = event.target.closest('[data-markdown-command]')?.dataset.markdownCommand;
     if (!command) return;
+    if (command === 'image' && images?.menu) return;
+    runCommand(command);
+  });
+  images?.menu?.querySelector('[data-image-link]').addEventListener('click', () => {
+    images.menu.hidePopover();
+    runCommand('image');
+  });
+  function runCommand(command) {
     if (command === 'mention') {
       suggestions?.startMention();
       return;
@@ -262,7 +271,7 @@ export function initializeMarkdownEditor(editor) {
       const targetLength = command === 'link' ? linkTarget.length : imageTarget.length;
       field.setSelectionRange(start + value.length - 1 - targetLength, start + value.length - 1);
     }
-  });
+  }
 
   toolbar.querySelector('[data-markdown-attach]')?.addEventListener('click', () => {
     const attachments = form.elements.attachments;
@@ -273,6 +282,7 @@ export function initializeMarkdownEditor(editor) {
   });
   field.addEventListener('input', schedulePreview);
   form.addEventListener('thread-reply-published', () => {
+    images?.clear();
     suggestions?.close();
     closeEmojiPicker?.();
     richEditor?.commands.clearContent(false);
@@ -285,6 +295,10 @@ export function initializeMarkdownEditor(editor) {
     if (!preview.hidden && matchMedia('(max-width: 899px)').matches) preview.scrollIntoView({ block: 'nearest' });
   });
   format.addEventListener('change', (event) => {
+    if (images?.busy()) {
+      modes.value = richEditor ? 'rich' : 'markdown';
+      return;
+    }
     closeEmojiPicker?.();
     if (event.target.value === 'rich') showRich(true);
     else showMarkdown();
@@ -326,6 +340,229 @@ export function initializeMarkdownEditor(editor) {
   }
 }
 
+function initializeImages(editor, field, getRich, insertMarkdown, showStatus) {
+  const menu = editor.querySelector('[data-image-upload]');
+  if (!menu) return;
+  const form = field.form;
+  const picker = menu.querySelector('input');
+  const limit = Number(menu.dataset.limit);
+  const size = Number(menu.dataset.size);
+  const allowed = picker.accept.split(',');
+  const pending = new Map();
+  const completed = new Map();
+  const list = document.createElement('div');
+  list.className = 'markdown-uploads';
+  list.setAttribute('aria-live', 'polite');
+  editor.querySelector('.markdown-editor-bar').after(list);
+
+  // Replace only the original placeholder. Other edits, selections and the
+  // order of images are independent of the order in which requests finish.
+  function replace(src, url) {
+    const rich = getRich();
+    if (rich) {
+      const { doc, tr } = rich.state;
+      doc.descendants((node, pos) => {
+        if (node.type.name !== 'image' || node.attrs.src !== src) return;
+        const start = tr.mapping.map(pos);
+        if (url) tr.setNodeMarkup(start, undefined, { ...node.attrs, src: url });
+        else tr.delete(start, start + node.nodeSize);
+      });
+      if (tr.docChanged) rich.view.dispatch(tr.setMeta('addToHistory', false));
+      return;
+    }
+    const target = url ? src : `![图片](${src})`;
+    for (const token of new Set([target, src])) {
+      let start = field.value.lastIndexOf(token);
+      while (start >= 0) {
+        field.setRangeText(url, start, start + token.length, 'preserve');
+        start = field.value.lastIndexOf(token);
+      }
+    }
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function release(item, url = '') {
+    pending.delete(item.src);
+    completed.set(item.src, url);
+    item.request?.abort();
+    URL.revokeObjectURL(item.src);
+    item.row.remove();
+    if (!pending.size) showStatus('');
+  }
+
+  async function upload(item) {
+    item.retry.hidden = true;
+    item.message.textContent = `正在上传 ${item.file.name}…`;
+    item.request = new AbortController();
+    const data = new FormData();
+    data.append('attachments', item.file);
+    try {
+      const response = await fetch(menu.dataset.imageUpload, {
+        method: 'POST', body: data, redirect: 'error', signal: item.request.signal,
+      });
+      const result = await response.json();
+      if (!pending.has(item.src)) return;
+      if (!response.ok || !result.url) {
+        item.message.textContent = result.error || '上传失败，请重试。';
+        item.retry.hidden = false;
+        return;
+      }
+      release(item, result.url);
+      replace(item.src, result.url);
+    } catch {
+      if (!item.request.signal.aborted) {
+        item.message.textContent = '上传失败，请检查网络和登录状态。';
+        item.retry.hidden = false;
+      }
+    }
+  }
+
+  function preview(file) {
+    const src = URL.createObjectURL(file);
+    const row = document.createElement('div');
+    const image = new Image();
+    image.src = src;
+    image.alt = file.name;
+    const message = document.createElement('span');
+    const retry = document.createElement('button');
+    const remove = document.createElement('button');
+    retry.type = remove.type = 'button';
+    retry.textContent = '重试';
+    remove.textContent = '删除';
+    row.append(image, message, retry, remove);
+    list.append(row);
+    const item = { file, src, row, message, retry };
+    pending.set(src, item);
+    retry.addEventListener('click', () => upload(item));
+    remove.addEventListener('click', () => {
+      release(item);
+      replace(src, '');
+    });
+    return item;
+  }
+
+  function add(files, drop) {
+    if (field.readOnly || !files.length) return;
+    const rich = getRich();
+    const before = field.value.slice(0, field.selectionStart);
+    const lineStart = before.lastIndexOf('\n') + 1;
+    const inCode = rich ? rich.isActive('codeBlock') || rich.isActive('code') :
+      form.elements.body_format.value === 'markdown' && inMarkdownCode(before.slice(0, lineStart), before.slice(lineStart), true);
+    if (inCode) {
+      showStatus('请在代码之外插入图片。');
+      return;
+    }
+    const attachments = [...form.querySelectorAll('input[name="attachments"]')];
+    const count = attachments.reduce((sum, input) => sum + input.files.length, 0);
+    const inserted = new Set(field.value.match(/\/assets\/uploads\/inline-[\w.-]+/g));
+    if (files.length + count + pending.size + inserted.size > limit) {
+      showStatus(`图片和附件合计最多 ${limit} 个，请减少后再上传。`);
+      return;
+    }
+    for (const file of files) {
+      if (!allowed.some(ext => file.name.toLowerCase().endsWith(ext))) {
+        showStatus(`图片格式不受支持，可上传 ${allowed.join('、')}。`);
+        return;
+      }
+      if (file.size > size * 1024 * 1024) {
+        showStatus(`单张图片不能超过 ${size} MB。`);
+        return;
+      }
+    }
+    showStatus('');
+    const items = files.map(preview);
+    if (rich) {
+      const chain = rich.chain().focus();
+      const at = drop && rich.view.posAtCoords({ left: drop.clientX, top: drop.clientY });
+      if (at) chain.setTextSelection(at.pos);
+      chain.insertContent(items.map(({ src }) => ({ type: 'image', attrs: { src, alt: '图片' } }))).run();
+    } else {
+      const markup = items.map(({ src }) => `![图片](${src})`).join('\n');
+      insertMarkdown(markup, field.selectionStart, field.selectionEnd);
+    }
+    for (const item of items) {
+      if (field.value.includes(item.src)) upload(item);
+      else release(item);
+    }
+  }
+
+  function busy() {
+    if (pending.size) {
+      showStatus('请等待图片上传完成，或重试、删除失败的图片。');
+      return true;
+    }
+    if (/!\[[^\]\n]*\]\(blob:/.test(field.value)) {
+      showStatus('临时图片已失效，请删除后重新粘贴。');
+      return true;
+    }
+    return false;
+  }
+
+  const trigger = editor.querySelector('[data-markdown-command="image"]');
+  if (menu.showPopover) initializeEditorMenu(editor, trigger, menu);
+  else menu.hidden = true;
+  menu.querySelector('[data-image-local]').addEventListener('click', () => {
+    menu.hidePopover();
+    picker.click();
+  });
+  for (const input of [picker, form.querySelector('[data-topic-images]')]) {
+    input?.addEventListener('change', () => {
+      const files = Array.from(input.files);
+      input.value = '';
+      add(files);
+    }, true);
+  }
+  const columns = editor.querySelector('.markdown-columns');
+  columns.addEventListener('paste', event => {
+    const data = event.clipboardData;
+    if (!data) return;
+    const clipboardFiles = data.files.length ? Array.from(data.files) :
+      Array.from(data.items || [], item => item.getAsFile()).filter(Boolean);
+    const files = clipboardFiles.filter(file => file.type.startsWith('image/') ||
+      !file.type && allowed.some(ext => file.name.toLowerCase().endsWith(ext)));
+    if (!files.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    add(files.map(file => {
+      if (file.name.includes('.')) return file;
+      const ext = file.type === 'image/jpeg' && allowed.includes('.jpg') ? 'jpg' : file.type.slice(6);
+      return new File([file], `image.${ext}`, { type: file.type });
+    }));
+  }, true);
+  columns.addEventListener('dragover', event => {
+    if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+  }, true);
+  columns.addEventListener('drop', event => {
+    if (!event.dataTransfer.files.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    add(Array.from(event.dataTransfer.files), event);
+  }, true);
+  field.addEventListener('input', () => {
+    for (const item of pending.values()) {
+      if (!field.value.includes(item.src)) release(item);
+    }
+    // Undo/redo may restore an earlier version of an uploaded placeholder.
+    if (field.value.includes('blob:')) {
+      for (const [src, url] of completed) {
+        if (field.value.includes(src)) queueMicrotask(() => replace(src, url));
+      }
+    }
+  });
+  form.addEventListener('submit', event => {
+    if (!busy()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  function clear() {
+    for (const item of pending.values()) release(item);
+    completed.clear();
+    showStatus('');
+  }
+  form.addEventListener('markdown-discard', clear);
+  return { busy, clear, menu: menu.showPopover ? menu : null };
+}
+
 function initializeEmojiPicker(editor, insert, onOpen) {
   const menu = editor.querySelector('.markdown-emoji-menu');
   if (!menu?.showPopover) return;
@@ -334,14 +571,32 @@ function initializeEmojiPicker(editor, insert, onOpen) {
   const body = menu.querySelector('.markdown-emoji-body');
   const content = body.querySelector('[data-emoji-content]');
   const groups = new Map([...body.querySelectorAll('template')].map(group => [group.dataset.emojiItems, group]));
-  const viewport = window.visualViewport;
-  let positionEvents;
 
   function select(tab) {
     for (const button of tabs) button.setAttribute('aria-pressed', String(button === tab));
     content.replaceChildren(groups.get(tab.dataset.emojiGroup).content.cloneNode(true));
     body.scrollTop = 0;
   }
+
+  const close = initializeEditorMenu(editor, trigger, menu, () => {
+    onOpen();
+    select(tabs[0]);
+  });
+  menu.addEventListener('click', event => {
+    const tab = event.target.closest('[data-emoji-group]');
+    if (tab) select(tab);
+    const item = event.target.closest('.markdown-emoji-items button');
+    if (item) insert(item.textContent);
+  });
+  content.addEventListener('mousedown', event => {
+    if (event.button === 0) event.preventDefault();
+  });
+  return close;
+}
+
+function initializeEditorMenu(editor, trigger, menu, onOpen) {
+  const viewport = window.visualViewport;
+  let positionEvents;
 
   function close() {
     positionEvents?.abort();
@@ -366,18 +621,17 @@ function initializeEmojiPicker(editor, insert, onOpen) {
     menu.style.maxHeight = `${Math.max(0, openAbove ? above : below)}px`;
     menu.style.left = `${Math.max(left, Math.min(anchor.right, left + width - 24) - menu.offsetWidth)}px`;
     menu.style.top = `${openAbove ? anchor.top - 8 - menu.offsetHeight : anchor.bottom + 8}px`;
-    menu.setAttribute('data-emoji-positioned', '');
+    menu.setAttribute('data-menu-positioned', '');
   }
 
   trigger.popoverTargetElement = menu;
   trigger.hidden = false;
   menu.addEventListener('beforetoggle', event => {
     if (event.newState === 'open') {
-      onOpen();
-      select(tabs[0]);
+      onOpen?.();
     } else {
       positionEvents?.abort();
-      menu.removeAttribute('data-emoji-positioned');
+      menu.removeAttribute('data-menu-positioned');
     }
   });
   menu.addEventListener('toggle', event => {
@@ -393,17 +647,9 @@ function initializeEmojiPicker(editor, insert, onOpen) {
     viewport?.addEventListener('scroll', position, options);
     editor.closest('dialog')?.addEventListener('close', close, options);
   });
-  menu.addEventListener('click', event => {
-    const tab = event.target.closest('[data-emoji-group]');
-    if (tab) select(tab);
-    const item = event.target.closest('.markdown-emoji-items button');
-    if (item) insert(item.textContent);
+  trigger.addEventListener('mousedown', event => {
+    if (event.button === 0) event.preventDefault();
   });
-  for (const target of [trigger, content]) {
-    target.addEventListener('mousedown', event => {
-      if (event.button === 0) event.preventDefault();
-    });
-  }
   editor.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.isComposing && menu.matches(':popover-open')) {
       event.preventDefault();
@@ -418,7 +664,7 @@ let suggestionListNumber = 0;
 const mentionToken = /(?:^|[^a-z0-9_@/\\])@([\p{L}\p{M}\p{N}_-]{0,64})$/iu;
 const tagToken = /(?:^|[^a-z0-9_@#＃/\\?=&:%])[#＃]([\p{L}\p{M}\p{N}_.+-]{0,24})$/iu;
 
-function inMarkdownCode(before, line) {
+function inMarkdownCode(before, line, allowQuote = false) {
   let fence = '';
   for (const previous of before.trimEnd().split('\n')) {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(previous);
@@ -427,7 +673,7 @@ function inMarkdownCode(before, line) {
     if (!fence && (run[0] === '~' || !rest.includes('`'))) fence = run;
     else if (fence && run[0] === fence[0] && run.length >= fence.length && !rest.trim()) fence = '';
   }
-  if (fence || /^(?: {4}|\t| {0,3}>)/.test(line)) return true;
+  if (fence || /^(?: {4}|\t)/.test(line) || !allowQuote && /^ {0,3}>/.test(line)) return true;
   let ticks = 0;
   for (const match of line.matchAll(/`+/g)) {
     if (ticks === match[0].length) ticks = 0;

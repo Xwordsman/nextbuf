@@ -15,6 +15,7 @@ import (
 
 const adminMarkdownPath = adminPluginsPath + "/" + markdown.ID
 const markdownPreviewPath = "/markdown/preview"
+const markdownImagePath = "/markdown/images"
 const markdownEditablePath = "/markdown/editable"
 const markdownMentionsPath = "/markdown/mentions"
 const markdownTagsPath = "/markdown/tags"

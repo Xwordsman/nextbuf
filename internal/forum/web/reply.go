@@ -125,7 +125,7 @@ func (app *web) submitReply(w http.ResponseWriter, r *http.Request, topic topics
 	case errors.Is(err, errUploadQuota):
 		form.Errors["form"] = err.Error()
 		return form, http.StatusTooManyRequests
-	case errors.Is(err, errPostFileLimit):
+	case errors.Is(err, errPostFileLimit), errors.Is(err, errInlineImage), errors.Is(err, errImageReplyText):
 		form.Errors["form"] = err.Error()
 		return form, http.StatusUnprocessableEntity
 	case errors.As(err, &rate):
@@ -364,7 +364,9 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 				return err
 			}
 		}
+		uploadOwner := actorID
 		if form.aiOperator != 0 {
+			uploadOwner = form.aiOperator
 			if err := checkAgentOperator(ctx, tx, form.aiOperator, actorID, topic, targetAuthor); err != nil {
 				return err
 			}
@@ -387,7 +389,7 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		}
 		if reviewID == 0 {
 			item := reviewPayload{Body: form.Body, Markdown: form.Markdown, Target: form.Target, LegacyLottery: form.legacyLottery, Purchase: form.purchase, AIJob: form.aiJob}
-			if err := filterSubmission(ctx, tx, settings, "reply", form.Submission, actorID, topicID, &item, form.uploads, actorID); err != nil {
+			if err := filterSubmission(ctx, tx, settings, "reply", form.Submission, actorID, topicID, &item, form.uploads, uploadOwner); err != nil {
 				return err
 			}
 			form.Body = item.Body
@@ -436,7 +438,7 @@ func publishReplyTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form
 		if err := points.ApplyPost(ctx, tx, pointSettings, topic.id, postID, actorID, topic.authorID, true); err != nil {
 			return err
 		}
-		if err := saveContentUploads(ctx, tx, form.uploads, actorID, postID, reviewID); err != nil {
+		if err := saveContentUploads(ctx, tx, form.uploads, uploadOwner, postID, reviewID, form.Body, form.Markdown, false); err != nil {
 			return err
 		}
 		if form.aiJob == 0 && form.purchase == nil {

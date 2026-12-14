@@ -639,6 +639,7 @@
     request = undefined;
     editURL = undefined;
     composer.close();
+    content.querySelector('form')?.dispatchEvent(new Event('markdown-discard'));
     content.replaceChildren();
     lastField = undefined;
     showStatus('');

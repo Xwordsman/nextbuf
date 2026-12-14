@@ -26,7 +26,14 @@
   <button type="button" data-markdown-command="code" title="代码块" aria-label="代码块">{{template "icon-terminal"}}</button>
   <button type="button" data-markdown-command="table" title="表格" aria-label="表格">{{template "icon-table"}}</button>
   <button type="button" data-markdown-command="rule" title="分隔线" aria-label="分隔线">{{template "icon-separator"}}</button>
-  <button type="button" data-markdown-command="image" title="图片链接" aria-label="图片链接">{{template "icon-photo"}}</button>
+  <button type="button" data-markdown-command="image" title="插入图片" aria-label="插入图片">{{template "icon-photo"}}</button>
+  {{if and .Site.Uploads.PostFileLimit (.Site.Uploads.Accept true) (not .EditForm.Stale)}}
+  <div class="markdown-image-menu" popover="auto" role="group" aria-label="插入图片" data-image-upload="{{markdownImagePath}}" data-limit="{{.Site.Uploads.PostFileLimit}}" data-size="{{.Site.Uploads.ImageMB}}">
+    <button type="button" data-image-local>{{template "icon-photo"}}上传本地图片</button>
+    <button type="button" data-image-link>{{template "icon-link"}}插入网络图片</button>
+    <input type="file" accept="{{.Site.Uploads.Accept true}}" multiple hidden>
+  </div>
+  {{end}}
   {{if and (ne .Kind "new-topic") .Site.Markdown.Attachments .Site.Uploads.PostFileLimit (not .EditForm.Stale)}}<button type="button" data-markdown-attach title="添加附件" aria-label="添加附件">{{template "icon-paperclip"}}</button>{{end}}
   <button type="button" data-markdown-command="mention" title="提及用户" aria-label="提及用户" hidden>{{template "icon-at"}}</button>
   {{with .Site.Markdown.Groups}}

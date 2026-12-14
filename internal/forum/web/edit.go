@@ -216,7 +216,7 @@ func (app *web) editPostForm(w http.ResponseWriter, r *http.Request, actor sessi
 	case errors.Is(err, errUploadQuota):
 		form.Errors["form"] = err.Error()
 		renderErrors(http.StatusTooManyRequests)
-	case errors.Is(err, errPostFileLimit):
+	case errors.Is(err, errPostFileLimit), errors.Is(err, errInlineImage), errors.Is(err, errImageReplyText):
 		form.Errors["form"] = err.Error()
 		renderErrors(http.StatusUnprocessableEntity)
 	case errors.As(err, &rate):
@@ -400,8 +400,13 @@ func saveEditTx(ctx context.Context, tx pgx.Tx, topicID, actorID int64, form edi
 			return err
 		}
 	}
-	if err := saveContentUploads(ctx, tx, form.uploads, actorID, postID, reviewID); err != nil {
+	if err := saveContentUploads(ctx, tx, form.uploads, actorID, postID, reviewID, form.Body, form.Markdown, bodyChanged); err != nil {
 		return err
+	}
+	if len(form.uploads) != 0 || reviewID != 0 {
+		if err := (uploadTarget{post: postID}).checkLimit(ctx, tx); err != nil {
+			return err
+		}
 	}
 	if actorID == authorID && (form.Body != body || form.Markdown != useMarkdown) {
 		if err := notifyMentions(ctx, tx, postID, actorID, form.Body, form.Markdown, mentionedUsernames(body, useMarkdown)); err != nil {
