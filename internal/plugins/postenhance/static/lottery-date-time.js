@@ -33,16 +33,27 @@ export function initializeLotteryDateTime(field, watchPickerPosition) {
   const [previousMonth, nextMonth] = calendar.querySelectorAll('[data-draw-month]');
   const timeShortcuts = [...clock.querySelectorAll('[data-draw-time]')];
   const confirm = find('[data-draw-confirm]');
-  const formatter = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: field.dataset.zone, dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
+  const formatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: field.dataset.zone, calendar: 'gregory', numberingSystem: 'latn', hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
   });
-  let selectedDay = input.value ? Date.parse(`${input.value.slice(0, 10)}T00:00:00Z`) : null;
-  let selectedTime = input.value ? Number(input.value.slice(11, 13)) * 60 + Number(input.value.slice(14, 16)) : null;
+
+  // Use UTC for arithmetic on site-local calendar fields, independent of locale formatting.
+  function wallTime(instant) {
+    const parts = {};
+    for (const { type, value } of formatter.formatToParts(instant)) {
+      if (type !== 'literal') parts[type] = Number(value);
+    }
+    return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  }
+
+  // Keep the native datetime-local field if the browser cannot supply the site time.
+  if (!formatter.formatToParts || !Number.isFinite(wallTime(Date.now()))) return;
+  const initial = input.valueAsNumber;
+  let selectedDay = Number.isFinite(initial) ? dayStart(initial) : null;
+  let selectedTime = selectedDay === null ? null : Math.floor((initial - selectedDay) / minute);
   let earliest, latest, today, firstDay, lastDay, month;
   let pendingDay, pendingTime, available;
-
-  // Represent calendar values in UTC for arithmetic, then resolve them in the site time zone.
-  const wallTime = instant => Date.parse(`${formatter.format(instant).replace(' ', 'T')}Z`);
 
   function updateBounds() {
     const now = Date.now();
